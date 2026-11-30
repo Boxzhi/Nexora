@@ -13,6 +13,13 @@ class HAEntityReader:
         from homeassistant.helpers import entity_registry
         return cls(hass.states,entity_registry.async_get(hass))
 
+    def reference(self,entity_id):
+        """Bind an explicitly configured name to its current stable identity."""
+        entry=self._registry.async_get(entity_id)
+        if entry is not None and entry.entity_id!=entity_id:
+            raise ValueError("Registry identity mismatch")
+        return EntityRef(entity_id,entry.id if entry else None)
+
     def _read(self,ref,attributes=None):
         if not isinstance(ref,EntityRef):
             raise ValueError("Invalid entity reference")

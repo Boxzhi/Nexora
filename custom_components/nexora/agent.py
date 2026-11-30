@@ -29,6 +29,7 @@ _LOGGER = logging.getLogger(__name__)
 class NexoraAgent(conversation.AbstractConversationAgent):
     def __init__(self, hass, entry_id, menu, fallback, bindings=None):
         self.hass, self.entry_id, self.menu, self.fallback = hass, entry_id, menu, fallback
+        self.native_lights = None  # opt-in alpha execution backend
         self.resolver = Resolver(bindings)
         self.resolver.extractor = BindingExtractor()
         self._resolve_lock = asyncio.Lock()
@@ -296,6 +297,19 @@ class NexoraAgent(conversation.AbstractConversationAgent):
             return candidate
         return None
 
+    async def _execute_registered(self,cap,reply,u,get_state,started,*,current=None):
+        # Both menu/scene and single-query routes share the native dispatch.
+        # Only the explicit built-in light capability IDs are eligible.
+        if self.native_lights is not None and self.native_lights.owns(cap.get("id")):
+            result=await self.native_lights.async_execute(self.hass,self.resolver,cap,reply,
+                u.language,intent.IntentResponse,current=current or (lambda:True))
+            self._record("native_lights","completed" if result.error is None else "error",started)
+            return result
+        kwargs={} if current is None else {"current":current}
+        return await execute_readonly(hass=self.hass,conversation_api=conversation,intent_api=intent,
+            handler_for=self._handler,resolver=self.resolver,cap=cap,reply=reply,u=u,
+            get_state=get_state,logger=_LOGGER,**kwargs)
+
     async def _execute_query_plan(self,plan,u,cid,key,generation,today,available,visible,get_state,started):
         self.menu.followups.clear(key)
         members=plan.primary+plan.supplements
@@ -324,9 +338,7 @@ class NexoraAgent(conversation.AbstractConversationAgent):
                 except (ValueError,KeyError,TypeError):
                     return ExecutionResult(error="查询日期无效。")
             reply=self.menu._query(step.capability,params)
-            return await execute_readonly(hass=self.hass,conversation_api=conversation,intent_api=intent,
-                handler_for=self._handler,resolver=self.resolver,cap=cap,reply=reply,u=u,
-                get_state=get_state,logger=_LOGGER,current=current)
+            return await self._execute_registered(cap,reply,u,get_state,started,current=current)
         run=await run_plan(plan,dispatch,current)
         def label(step):
             try:
@@ -492,11 +504,9 @@ class NexoraAgent(conversation.AbstractConversationAgent):
             return self._reply(u, cid, reply.text)
         self.menu.followups.clear(key)
         cap = self.menu.capabilities[reply.capability]
-        execution = await execute_readonly(
-            hass=self.hass, conversation_api=conversation, intent_api=intent,
-            handler_for=self._handler, resolver=self.resolver, cap=cap,
-            reply=reply, u=u, get_state=get_state, logger=_LOGGER,
-        )
+        execution = await self._execute_registered(cap,reply,u,get_state,started,
+            current=(lambda:self.menu.followups.is_current(key,generation)) if self.native_lights is not None
+                    and self.native_lights.owns(cap.get("id")) else None)
         if execution.error is not None:
             self._record(route,"error",started)
             return self._reply(u, cid, execution.error)

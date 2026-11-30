@@ -19,5 +19,16 @@
     "abort": {
       "already_configured": "Already configured"
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Nexora query backend",
+        "description": "Alpha experiment: read HA light entities directly. Keep the existing light sentences and Intent Script for mapping. Disable to restore the legacy backend.",
+        "data": {
+          "native_lights": "Enable native light queries (Alpha)"
+        }
+      }
+    }
   }
 }

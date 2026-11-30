@@ -6,6 +6,10 @@ from homeassistant.components import conversation
 class ConfigFlow(config_entries.ConfigFlow, domain="nexora"):
     VERSION = 1
 
+    @staticmethod
+    def async_get_options_flow(config_entry):
+        return NexoraOptionsFlow()
+
     async def async_step_user(self, user_input=None):
         errors = {}
         if self._async_current_entries():
@@ -31,3 +35,13 @@ class ConfigFlow(config_entries.ConfigFlow, domain="nexora"):
             vol.Optional("secondary_label", default=defaults.get("secondary_label", "第二账户")): str,
             vol.Optional("secondary", default=defaults.get("secondary", "")): str,
         }), errors=errors)
+
+class NexoraOptionsFlow(config_entries.OptionsFlow):
+    async def async_step_init(self,user_input=None):
+        if user_input is not None:
+            # Preserve unrelated current options.
+            return self.async_create_entry(title="",data={**self.config_entry.options,
+                "native_lights":user_input["native_lights"] is True})
+        return self.async_show_form(step_id="init",data_schema=vol.Schema({
+            vol.Required("native_lights",default=self.config_entry.options.get("native_lights",False)):bool
+        }))

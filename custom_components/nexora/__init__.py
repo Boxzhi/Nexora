@@ -60,8 +60,15 @@ async def async_setup_entry(hass, entry):
         _LOGGER.error("Nexora catalog initialization failed: %s", type(err).__name__)
         raise ConfigEntryNotReady("Invalid Nexora catalog") from err
     agent = NexoraAgent(hass, entry.entry_id, menu, entry.data["fallback_agent"], bindings)
+    if entry.options.get("native_lights") is True:
+        from .providers.lights.bridge import NativeLightsBridge
+        agent.native_lights=NativeLightsBridge()
     conversation.async_set_agent(hass, entry, agent)
+    entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
     return True
+
+async def _async_reload_entry(hass,entry):
+    await hass.config_entries.async_reload(entry.entry_id)
 
 async def async_unload_entry(hass, entry):
     conversation.async_unset_agent(hass, entry)
