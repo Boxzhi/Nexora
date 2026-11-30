@@ -67,6 +67,7 @@ class DeviceBinding:
     disposition: BindingDisposition = BindingDisposition.CANDIDATE
     device_id: str | None = None
     area_id: str | None = None
+    options: tuple[tuple[str, str | int | bool], ...] = ()
 
     def __post_init__(self):
         if not isinstance(self.target, TargetRef):
@@ -82,6 +83,20 @@ class DeviceBinding:
             raise ValueError("Invalid roles")
         if len({r.role for r in self.roles}) != len(self.roles):
             raise ValueError("Duplicate role")
+        if type(self.options) is not tuple or len(self.options)>32:
+            raise ValueError("Invalid binding options")
+        keys=set()
+        for pair in self.options:
+            if type(pair) is not tuple or len(pair)!=2:
+                raise ValueError("Invalid binding option")
+            key,value=pair
+            identifier(key)
+            if key in keys or type(value) not in (str,int,bool):
+                raise ValueError("Invalid binding option")
+            if type(value) is str and len(value)>1024:
+                raise ValueError("Binding option too long")
+            keys.add(key)
+        object.__setattr__(self,"options",tuple(sorted(self.options)))
         if self.disposition == BindingDisposition.ACTIVE and not self.roles:
             raise ValueError("Active binding requires a role")
         if self.disposition == BindingDisposition.EXCLUDED and self.roles:
