@@ -1,0 +1,100 @@
+"""Route fixed Home requests over one role-selected read-only state batch."""
+from dataclasses import dataclass
+from . import family,access,environment,presence,battery,safety,summary
+from .readings import read
+
+@dataclass(frozen=True,slots=True)
+class Evaluation:
+    speech:str
+    readings:object
+
+def family_ids(d):
+    return [e for ids in d["family"].values() for e in ids]
+
+def climate_ids(d,keys):
+    return [i[k] for i in d["climate"].values() for k in keys]
+
+def app_ids(d,running):
+    A=d["app"]
+    roles={"w":("power","phase","cycle","mode"),"m":("main",),"s":("main",),
+           "b":("heat","vent","blow","sterilize"),"a":("main","final","moving","speed","fault"),
+           "p":("main",),"f":("main",)}
+    ids=[A[k][role] for k,rs in roles.items() for role in rs]
+    if not running:
+        ids.append(d["heater"])
+    return ids
+
+def alert_ids(d,kind):
+    ids=[]
+    A=d["app"]
+    if kind in ("safety","faults","all"):
+        if kind!="faults":
+            ids.extend(d["water"].values())
+            ids.append(d["lock"])
+        ids.extend((A["b"]["fault"],A["a"]["fault"],d["protector"],A["p"]["fault"],A["p"]["bits"],
+                    A["w"]["power"],A["w"]["phase"],A["w"]["message"]))
+    if kind in ("utility","all"):
+        ids.extend(d["utility"].values())
+        ids.append(d["gasdebt"])
+    if kind=="all":
+        ids.extend((A["p"]["ppc"],A["p"]["ro"],*d["batteries"].values()))
+    return ids
+
+def select(req,d):
+    q,t=req.query,req.target
+    if q in ("family","family_count"):
+        return family,family_ids(d)
+    if q=="person":
+        return family,d["family"][t]
+    if q in ("lock","door","deadbolt","childlock","windows"):
+        return access,(d["lock"],d["lockevent"]) if q=="lock" else (d["lock"],)
+    if q in ("curtain","curtain_pos"):
+        return access,(d["curtains"][t],)
+    if q=="curtains":
+        return access,tuple(d["curtains"].values())
+    if q in ("lid","heater"):
+        return access,(d[q],)
+    if q=="temp" and t=="卫生间":
+        return environment,(d["app"]["b"]["main"],)
+    if q in ("temp","hum"):
+        return environment,(d["climate"][t][q],)
+    if q=="room_env":
+        return environment,tuple(d["climate"][t].values())
+    if q=="env":
+        return environment,climate_ids(d,("temp","hum"))
+    if q.startswith(("temp_","hum_")):
+        return environment,climate_ids(d,(q.split("_")[0],))
+    if q in ("presence","lux"):
+        return presence,(d["rooms"][t][q],)
+    if q.startswith("duration"):
+        i=d["rooms"][t]
+        return presence,(i["presence"],i["present"],i["absent"])
+    if q=="presence_all" or q in ("lux_all","lux_max","lux_min"):
+        k="presence" if q=="presence_all" else "lux"
+        return presence,tuple(i[k] for i in d["rooms"].values())
+    if q=="battery":
+        return battery,(d["batteries"][t],)
+    if q in ("batteries","battery_low"):
+        return battery,tuple(d["batteries"].values())
+    if q=="water":
+        return safety,(d["water"][t],)
+    if q=="water_all":
+        return safety,tuple(d["water"].values())
+    if q in ("utility","safety","faults","alerts"):
+        return safety,alert_ids(d,"all" if q=="alerts" else q)
+    if q=="lights":
+        return summary,tuple(d["lights"].values())
+    if q in ("apps_on","apps_running"):
+        return summary,app_ids(d,q=="apps_running")
+    if q=="overview":
+        return summary,[*family_ids(d),d["lock"],d["lockevent"],*d["lights"].values(),*app_ids(d,True),
+                        *climate_ids(d,("temp","hum")),*alert_ids(d,"all")]
+    raise ValueError("Unsupported home query")
+
+async def evaluate(req,bindings,reader):
+    module,ids=select(req,bindings.data)
+    r=await read(reader,bindings,ids)
+    speech=module.evaluate(req,bindings.data,r)
+    if not isinstance(speech,str) or not speech.strip():
+        raise ValueError("Empty Home reply")
+    return Evaluation(speech,r)
