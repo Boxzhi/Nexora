@@ -4,15 +4,16 @@ Extensible local intent and conversation engine for Home Assistant.
 
 [中文说明](README.zh-CN.md) · [Catalog protocol](docs/catalog.md)
 
-**v1.0.0-alpha.2** — experimental pre-release, not stable. Keep all nine original YAML files.
+**v1.0.0-alpha.3** — experimental pre-release candidate, not stable. Keep all nine original YAML files.
 
-## Alpha.2: native appliance and light query experiments
+## Alpha.3: native utility query experiment
 
-- Adds all 78 native appliance calculations (washer, AC, bathroom heater, airer, fan, purifier). Retains the 144 native light calculations from Alpha.1.
-- Settings → Devices & services → Nexora → Configure: enable **Enable native appliance queries (Alpha)** separately. Default OFF; existing light setting is preserved.
-- When enabled, registered appliance queries read HA states directly, not the LuxeApplianceQuery Intent Script. The verified legacy template still supplies local bindings and speech-only registration/sentences. Utility and Home retain the legacy backend. The standalone discovery coordinator is not the live binding authority.
-- Upgrade only Nexora and restart Core. Disable either option for independent rollback; if necessary install v1.0.0-alpha.1. Alpha.2 requires real HA and WeChat acceptance. F10 remains independently tracked.
-- [Appliance migration and acceptance](docs/native-appliances-v100.md) · [Appliance console probe](scripts/native_appliances_probe.js) · [Light migration](docs/native-lights-v100.md).
+- Adds all 136 registered native utility calculations (electricity 62, gas 44, water 22, aggregate 8), retaining 144 light and 78 appliance calculations. Home retains its legacy backend.
+- Settings → Devices & services → Nexora → Configure: enable **Enable native utility queries (Alpha)** independently. Default OFF; existing light/appliance settings are preserved.
+- Native utility requests read verified local entity and history cache snapshots, not LuxeUtilityQuery execution or vendor APIs. Exact template schema and catalog contracts are verified; unknown mapping fails closed. No household binding values are bundled.
+- The three history-cache entities still rely on the existing history package. Keep the Intent Scripts, custom sentences and history package; this release does not remove any YAML. Disable the utility option for rollback.
+- Upgrade only Nexora and restart Core. Compare the legacy and native utility console probes and download diagnostics after each. Actual HA and WeChat acceptance for Alpha.3 remains pending.
+- [Utility migration and acceptance](docs/native-utilities-v100.md) · [Utility console probe](scripts/native_utilities_probe.js) · [Appliance migration](docs/native-appliances-v100.md) · [Light migration](docs/native-lights-v100.md).
 
 ## Built-in catalogs
 
