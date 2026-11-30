@@ -29,7 +29,7 @@ class Bindings:
     electric: Mapping
     gas: Mapping
 
-def extract(source,reader):
+def extract(source,reader=None):
     if not isinstance(source,str) or len(source)>128000:
         raise ValueError("Invalid utility source")
     tree=Environment().parse(source.strip())
@@ -70,9 +70,17 @@ def extract(source,reader):
         raise ValueError("Invalid utility entity")
     if len(set(roles.values()))!=len(roles):
         raise ValueError("Overlapping utility entity roles")
-    refs={k:reader.reference(v) for k,v in roles.items()}
+    refs={k:reader.reference(v) if reader is not None else EntityRef(v) for k,v in roles.items()}
     if any(not isinstance(v,EntityRef) or v.attribute is not None for v in refs.values()):
         raise ValueError("Invalid utility entity reference")
     return Bindings(MappingProxyType(names),MappingProxyType(refs),
                     MappingProxyType({k:tuple(v) for k,v in em.items()}),
                     MappingProxyType({k:tuple(v) for k,v in gm.items()}))
+
+def bind_profile(profile,reader):
+    if not isinstance(profile,Bindings):
+        raise ValueError("Unverified utility profile")
+    refs={k:reader.reference(v.entity_id) for k,v in profile.refs.items()}
+    if any(not isinstance(v,EntityRef) or v.attribute is not None or v.entity_id!=profile.refs[k].entity_id for k,v in refs.items()):
+        raise ValueError("Utility entity reference mismatch")
+    return Bindings(profile.labels,MappingProxyType(refs),profile.electric,profile.gas)

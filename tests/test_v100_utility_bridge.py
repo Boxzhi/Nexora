@@ -1,0 +1,81 @@
+import unittest
+from types import SimpleNamespace as NS
+from importlib import import_module
+import test_v100_lights_bridge as lights
+from test_v100_utility_parity import SOURCE,NOW,profile,Reader
+from test_v100_ha_reader import Registry,entry,state
+
+class UtilityBridgeTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        lights.NativeBridgeTests.setUp(self)
+        self.light_backend=self.agent.native_lights
+        bindings=import_module("nexora_adapter_test.providers.utilities.bindings")
+        profile_obj=bindings.extract(SOURCE)
+        fake=Reader()
+        profile(fake,profile_obj,NOW,"normal")
+        entries=list(self.registry.entries)
+        for eid,(v,attrs) in fake.values.items():
+            st=state(eid,**attrs)
+            st.state=v
+            self.agent.hass.states[eid]=st
+            entries.append(entry(eid,"reg:"+eid))
+        self.registry=Registry(*entries)
+        mod=import_module("nexora_adapter_test.providers.utilities.bridge")
+        self.agent.native_utilities=mod.NativeUtilityBridge(lambda hass:self.reader(hass.states,self.registry),lambda hass:NOW)
+        self.agent.resolver.extractor.data["LuxeUtilityQuery"]=profile_obj
+
+    async def ask(self,q,cid="utility-native"):
+        return await lights.NativeBridgeTests.ask(self,q,cid)
+
+    async def test_native_balance_summary_and_history_no_intent_execution(self):
+        self.assertIn("70.60元",await self.ask("燃气余额是多少"))
+        await self.ask("exit")
+        text=await self.ask("所有账户概况")
+        self.assertIn("24.99元",text)
+        self.assertIn("93.92元",text)
+        self.it.async_handle.assert_not_awaited()
+        self.conv.async_converse.assert_not_awaited()
+        self.assertIn("native_utilities:completed",self.agent.diagnostics_snapshot())
+        cap=self.menu.capabilities["utility.electric.j.history.h_month_usage.h_month_usage_explicit"]
+        reply=self.menu._query(cap["id"],{"year":2026,"month":11})
+        result=await self.agent.native_utilities.async_execute(self.agent.hass,self.agent.resolver,cap,reply,
+            "zh-CN",self.it.IntentResponse,current=lambda:True)
+        self.assertIsNone(result.error)
+        self.assertIn("11.11度",result.response.as_dict()["speech"]["plain"]["speech"])
+
+    async def test_independent_rollback(self):
+        self.assertIn("70.60元",await self.ask("燃气余额是多少"))
+        await self.ask("exit")
+        self.agent.native_utilities=None
+        self.assertIn("83.36元",await self.ask("燃气余额是多少"))
+        self.assertEqual(self.calls,["utility.gas.basic.balance"])
+        self.assertIs(self.agent.native_lights,self.light_backend)
+
+    async def test_missing_mapping_and_tampered_contract_fail_closed(self):
+        backend=self.agent.native_utilities
+        cap=self.menu.capabilities["utility.gas.basic.balance"]
+        reply=self.menu._query(cap["id"],{})
+        args=(self.agent.hass,self.agent.resolver)
+        bad={**cap,"slots":{**cap["slots"],"utility_metric":"debt"}}
+        r=await backend.async_execute(*args,bad,reply,"zh-CN",self.it.IntentResponse,current=lambda:True)
+        self.assertIsNotNone(r.error)
+        del self.agent.resolver.extractor.data["LuxeUtilityQuery"]
+        r=await backend.async_execute(*args,cap,reply,"zh-CN",self.it.IntentResponse,current=lambda:True)
+        self.assertIn("映射不可用",r.error)
+        self.it.async_handle.assert_not_awaited()
+
+    async def test_superseded_no_fallback(self):
+        cap=self.menu.capabilities["utility.gas.basic.balance"]
+        r=await self.agent.native_utilities.async_execute(self.agent.hass,self.agent.resolver,cap,self.menu._query(cap["id"],{}),
+            "zh-CN",self.it.IntentResponse,current=lambda:False)
+        self.assertIn("会话已更新",r.error)
+        self.it.async_handle.assert_not_awaited()
+
+    def test_extractor_refresh_and_changed_schema(self):
+        extractor=import_module("nexora_adapter_test.binding_extractor").BindingExtractor()
+        handler=NS(intent_type="LuxeUtilityQuery",config={"speech":{"text":NS(template=SOURCE)}})
+        self.assertEqual(extractor.refresh([handler]),{"LuxeUtilityQuery"})
+        self.assertIn("LuxeUtilityQuery",extractor.data)
+        handler.config["speech"]["text"].template=SOURCE.replace("7200","3600")
+        extractor.refresh([handler])
+        self.assertNotIn("LuxeUtilityQuery",extractor.data)

@@ -1,0 +1,47 @@
+"""Opt-in native utility bridge, with no legacy execution on native failure."""
+import asyncio
+from datetime import datetime
+from zoneinfo import ZoneInfo
+from ...executor import ExecutionResult
+from ...data_access.ha_reader import HAEntityReader
+from .bindings import bind_profile
+from .contract import registry,request_for
+from .provider import evaluate
+
+class NativeUtilityBridge:
+    def __init__(self,reader_factory=HAEntityReader.from_hass,clock=None):
+        self.reader_factory=reader_factory
+        self.clock=clock or (lambda hass:datetime.now(ZoneInfo(hass.config.time_zone)))
+        self.registry=registry()
+        self._profile=None
+        self._bindings=None
+
+    def owns(self,cid):
+        return cid in self.registry
+
+    async def async_execute(self,hass,resolver,cap,reply,language,response_factory,*,current):
+        try:
+            if not current():
+                return ExecutionResult(error="查询会话已更新。")
+            now=self.clock(hass)
+            request=request_for(cap,reply,self.registry,now.date())
+            profile=resolver.extractor.data.get("LuxeUtilityQuery")
+            if profile is None:
+                return ExecutionResult(error="内置水电气映射不可用，请保留原有意图库或关闭内置水电气模式。")
+            reader=self.reader_factory(hass)
+            if profile is not self._profile:
+                self._bindings=bind_profile(profile,reader)
+                self._profile=profile
+            async with asyncio.timeout(5):
+                result=await evaluate(request,self._bindings,reader,now)
+            if not current():
+                return ExecutionResult(error="查询会话已更新。")
+            if resolver.extractor.data.get("LuxeUtilityQuery") is not profile:
+                return ExecutionResult(error="内置水电气映射已更新，请重新发送。")
+            response=response_factory(language=language)
+            response.async_set_speech(result.speech)
+            return ExecutionResult(response=response)
+        except TimeoutError:
+            return ExecutionResult(error="内置水电气查询超时。")
+        except Exception:
+            return ExecutionResult(error="内置水电气查询暂时失败，请检查映射及数据源。")

@@ -176,7 +176,7 @@ class BindingExtractor:
     def refresh(self,handlers):
         sources={}
         for h in handlers:
-            if h.intent_type not in SCHEMAS:
+            if h.intent_type not in SCHEMAS and h.intent_type!="LuxeUtilityQuery":
                 continue
             speech=h.config.get("speech")
             template=speech.get("text") if isinstance(speech,dict) else None
@@ -187,7 +187,14 @@ class BindingExtractor:
         for k in changed:
             self.data.pop(k,None)
             if k in sources:
-                value=extract(sources[k],k)
+                if k=="LuxeUtilityQuery":
+                    try:
+                        from .providers.utilities.bindings import extract as extract_utility
+                        value=extract_utility(sources[k])
+                    except Exception:
+                        value=None
+                else:
+                    value=extract(sources[k],k)
                 if value is not None:
                     self.data[k]=value
         self.sources=sources

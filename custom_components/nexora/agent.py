@@ -31,6 +31,7 @@ class NexoraAgent(conversation.AbstractConversationAgent):
         self.hass, self.entry_id, self.menu, self.fallback = hass, entry_id, menu, fallback
         self.native_lights = None  # opt-in alpha execution backend
         self.native_appliances = None
+        self.native_utilities = None
         self.resolver = Resolver(bindings)
         self.resolver.extractor = BindingExtractor()
         self._resolve_lock = asyncio.Lock()
@@ -300,7 +301,8 @@ class NexoraAgent(conversation.AbstractConversationAgent):
 
     def _native_backend(self,cap):
         for name,backend in (("native_lights",self.native_lights),
-                             ("native_appliances",self.native_appliances)):
+                             ("native_appliances",self.native_appliances),
+                             ("native_utilities",self.native_utilities)):
             if backend is not None and backend.owns(cap.get("id")):
                 return name,backend
         return None
