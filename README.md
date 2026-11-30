@@ -4,7 +4,15 @@ Extensible local intent and conversation engine for Home Assistant.
 
 [中文说明](README.zh-CN.md) · [Catalog protocol](docs/catalog.md)
 
-**v0.5.7-preview** — pre-release for independent HA testing, not a stable release. Requires the corresponding existing read-only intent libraries; Nexora does not provide supplier data or control devices.
+**v1.0.0-alpha.1** — experimental pre-release, not a stable release. Keep all existing intent libraries and history packages.
+
+## Alpha.1: native light query experiment
+
+- Adds the typed provider, entity-reader, discovery and binding contracts.
+- In Settings → Devices & services → Nexora → Configure, enable **Enable native light queries (Alpha)** to run registered light queries directly against HA state snapshots. It is OFF by default. The verified existing light template supplies the local mapping and native sentences still resolve fixture IDs; no light Intent Script is executed by the enabled backend.
+- Other modules, scene navigation, and WeChat formatting retain the legacy path. The discovery coordinator is not yet the live binding authority. No original YAML can be removed in this release.
+- Disable the option to restore the old backend; rollback to v0.5.7-preview if needed. Upgrade only Nexora and restart HA Core. Actual HA and WeChat acceptance is pending.
+- [Alpha light acceptance and migration contract](docs/native-lights-v100.md) · [Read-only console probe](scripts/native_lights_probe.js)
 
 ## Built-in catalogs
 
