@@ -1,0 +1,57 @@
+name: Publish Nexora v1.0.0-alpha.1
+on:
+  push:
+    branches:
+      - release/v1.0.0-alpha.1
+    paths:
+      - .github/workflows/publish-v100-alpha1.yml
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: nexora-v100-alpha1-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    if: github.repository == 'Boxzhi/Nexora' && github.ref == 'refs/heads/release/v1.0.0-alpha.1'
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: Boxzhi/Nexora
+      RELEASE_TAG: v1.0.0-alpha.1
+      RELEASE_SHA: c81a1ed6cda9bc8638eb0faca677052f6c8e0a7e
+    steps:
+      - name: Verify fixed candidate and publish prerelease
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/commits/$RELEASE_SHA" --jq .sha | grep -Fx "$RELEASE_SHA"
+          gh api "repos/$GH_REPO/actions/runs/46350741515" --jq .head_sha | grep -Fx "$RELEASE_SHA"
+          gh api "repos/$GH_REPO/actions/runs/46350741515/jobs" --jq '.jobs[] | select(.name == "tests" or .name == "hassfest") | .name + ":" + .conclusion' > checks.txt
+          grep -Fx 'tests:success' checks.txt
+          grep -Fx 'hassfest:success' checks.txt
+          if gh release view "$RELEASE_TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+            echo "Release already exists; refusing overwrite."
+            exit 1
+          fi
+          if gh api "repos/$GH_REPO/git/ref/tags/$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Tag already exists; refusing reuse."
+            exit 1
+          fi
+          cat > release-notes.md <<'EOF'
+          ## v1.0.0-alpha.1
+          - 首个内置灯光查询实验版：直接读取 HA 实体，迁移单灯状态、亮度、色温和全屋/区域9类指标。
+          - Nexora 配置中启用「启用内置灯光查询（Alpha）」；默认关闭。启用时已注册灯光查询不调用 LuxeLightQuery，关闭恢复原后端。
+          - 统一核心模型、设备发现、绑定基础设施已建设；本版仍使用已验证的原有灯光模板映射及句式定位设备。其他三类业务保持旧路径。不要删除原有9个 YAML。
+          ## 复核
+          - 固定候选 c81a1ed：510项 Python、4项 JS 测试通过，144项灯光能力 × 8种状态共1152项原模板对照，37项场景 × 4种状态共148项菜单及自然语言对照全部一致。
+          - 443项原始能力、150项原场景、776条注册短语回归通过。Hassfest 通过；HACS 8/10（原有 Topics、Brands 未通过）。
+          - 实际 HA 和微信验收待执行。F10 外部路由仍独立跟踪。
+          ## 升级及回滚
+          - 仅升级 Nexora，重启 Core。先用默认旧后端验证，再打开 Alpha 开关并执行 scripts/native_lights_probe.js，下载诊断确认 native_lights:completed。
+          - 关闭开关恢复旧查询，必要时回滚 v0.5.7-preview；所有原始 YAML、其他集成和配置保持原样。
+          - 参见 docs/native-lights-v100.md。
+          EOF
+          gh release create "$RELEASE_TAG" --repo "$GH_REPO" --target "$RELEASE_SHA" --title "Nexora v1.0.0-alpha.1" --prerelease --latest=false --notes-file release-notes.md
+          gh release view "$RELEASE_TAG" --repo "$GH_REPO" --json url,tagName,isPrerelease,isDraft
