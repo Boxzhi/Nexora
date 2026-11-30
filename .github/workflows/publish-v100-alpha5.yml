@@ -1,0 +1,57 @@
+name: Publish Nexora v1.0.0-alpha.5
+on:
+  push:
+    branches:
+      - release/v1.0.0-alpha.5
+    paths:
+      - .github/workflows/publish-v100-alpha5.yml
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: nexora-v100-alpha5-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    if: github.repository == 'Boxzhi/Nexora' && github.ref == 'refs/heads/release/v1.0.0-alpha.5'
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: Boxzhi/Nexora
+      RELEASE_TAG: v1.0.0-alpha.5
+      RELEASE_SHA: 781a6a04c29936b57e83e44f452203e42552e021
+    steps:
+      - name: Verify fixed candidate and publish prerelease
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/commits/$RELEASE_SHA" --jq .sha | grep -Fx "$RELEASE_SHA"
+          gh api "repos/$GH_REPO/actions/runs/46404801981" --jq .head_sha | grep -Fx "$RELEASE_SHA"
+          gh api "repos/$GH_REPO/actions/runs/46404801981/jobs" --jq '.jobs[] | select(.name == "tests" or .name == "hassfest") | .name + ":" + .conclusion' > checks.txt
+          grep -Fx 'tests:success' checks.txt
+          grep -Fx 'hassfest:success' checks.txt
+          if gh release view "$RELEASE_TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+            echo "Release already exists; refusing overwrite."
+            exit 1
+          fi
+          if gh api "repos/$GH_REPO/git/ref/tags/$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Tag already exists; refusing reuse."
+            exit 1
+          fi
+          cat > release-notes.md <<'EOF'
+          ## v1.0.0-alpha.5
+          - 新增85项全屋状态 Native 计算，443项注册只读能力均已实现内置计算。
+          - 新增独立全屋状态开关，默认关闭，保留灯光、家电、水电气开关原值。
+          - 保留24个全屋状态场景、150个全量场景、原有9个 YAML；未实现的窗户状态继续隐藏。
+          - 修复 ES3 持续时间绑定依赖；原有 Wi-Fi、门锁、故障、安全及家电运行语义保持不变。
+          ## 复核
+          - 固定候选 781a6a0：594项 Python 测试通过；1615项原始模板回复对照、23个可见整合场景对照、16种开关配置组合通过。
+          - JavaScript 回归及语法检查、Hassfest 通过；HACS 8/10（原有 Topics、Brands 问题）。Alpha.5 实机验收待完成。
+          ## 升级
+          - 仅升级 Nexora 并重启 Core。前三个 Native 后端保持开启，全屋状态先关闭，执行 scripts/native_home_probe.js 采集旧版基线。
+          - 然后开启全屋状态 Native，重复专项验收并下载诊断。继续保留全部9个 YAML；不代表已解除 YAML 依赖。
+          - 参见 docs/native-home-v100.md。
+          EOF
+          gh release create "$RELEASE_TAG" --repo "$GH_REPO" --target "$RELEASE_SHA" --title "Nexora v1.0.0-alpha.5" --prerelease --latest=false --notes-file release-notes.md
+          gh release view "$RELEASE_TAG" --repo "$GH_REPO" --json url,tagName,isPrerelease,isDraft
