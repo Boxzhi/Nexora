@@ -1,0 +1,101 @@
+{%- set rooms = {'ke_ting': '客厅', 'can_ting': '餐厅', 'zhu_wo': '主卧', 'ci_wo': '次卧', 'er_tong_fang': '儿童房', 'xuan_guan': '玄关', 'guo_dao': '过道', 'chu_fang': '厨房', 'wei_sheng_jian': '卫生间', 'yang_tai': '阳台'} -%}
+{%- set query = light_query | default('') -%}
+{%- set entity = luxe_light_id | default('') -%}
+{%- set scope_id = luxe_light_scope | default('') -%}
+{%- if query in ['single_state','brightness','temperature'] -%}
+  {%- if entity not in lights -%}未识别到指定灯具。
+  {%- else -%}
+    {%- set label = lights[entity][0] -%}
+    {%- set state = states(entity) -%}
+    {%- if state == 'unavailable' -%}{{ label }}当前不可用，暂时无法确认。
+    {%- elif state not in ['on','off'] -%}{{ label }}当前状态未知，暂时无法确认。
+    {%- elif query == 'single_state' -%}{{ label }}当前已{{ '开启' if state == 'on' else '关闭' }}。
+    {%- else -%}
+      {%- set modes = state_attr(entity,'supported_color_modes') or [] -%}
+      {%- set mode = state_attr(entity,'color_mode') -%}
+      {%- if query == 'brightness' -%}
+        {%- set dim_modes = ['brightness','color_temp','hs','xy','rgb','rgbw','rgbww','white'] -%}
+        {%- set cap = namespace(ok=false) -%}
+        {%- for m in modes if m in dim_modes -%}{%- set cap.ok = true -%}{%- endfor -%}
+        {%- if not modes -%}{{ label }}的亮度调节能力暂时无法确认。
+        {%- elif not cap.ok -%}{{ label }}不支持亮度调节。
+        {%- elif state == 'off' -%}{{ label }}当前已关闭，无法获取实时亮度。
+        {%- else -%}
+          {%- set value = state_attr(entity,'brightness') -%}
+          {%- if value is number and value is not boolean and 0 <= value <= 255 -%}{{ label }}当前亮度为{{ (value * 100 / 255) | round(0) | int }}%。
+          {%- else -%}{{ label }}当前亮度数据不可用。
+          {%- endif -%}
+        {%- endif -%}
+      {%- else -%}
+        {%- if not modes -%}{{ label }}的色温调节能力暂时无法确认。
+        {%- elif 'color_temp' not in modes -%}{{ label }}不支持色温调节。
+        {%- elif state == 'off' -%}{{ label }}当前已关闭，无法获取实时色温。
+        {%- elif mode != 'color_temp' -%}{{ label }}当前未处于色温模式，无法获取实时色温。
+        {%- else -%}
+          {%- set kelvin = state_attr(entity,'color_temp_kelvin') -%}
+          {%- set mired = state_attr(entity,'color_temp') -%}
+          {%- if kelvin is number and kelvin is not boolean and 0 < kelvin <= 100000 -%}{{ label }}当前色温为{{ kelvin | round(0) | int }} K。
+          {%- elif mired is number and mired is not boolean and 10 <= mired <= 1000000 -%}{{ label }}当前色温为{{ (1000000 / mired) | round(0) | int }} K。
+          {%- else -%}{{ label }}当前色温数据不可用。
+          {%- endif -%}
+        {%- endif -%}
+      {%- endif -%}
+    {%- endif -%}
+  {%- endif -%}
+{%- elif scope_id in rooms or scope_id == 'all' -%}
+  {%- set scope = '全屋' if scope_id == 'all' else rooms[scope_id] -%}
+  {%- set ns = namespace(on=[], off=[], unavailable=[], unknown=[], total=0) -%}
+  {%- for e, info in lights.items() if scope_id == 'all' or info[1] == scope_id -%}
+    {%- set ns.total = ns.total + 1 -%}
+    {%- if query != 'total' -%}
+      {%- set state = states(e) -%}
+      {%- if state == 'on' -%}{%- set ns.on = ns.on + [info[0]] -%}
+      {%- elif state == 'off' -%}{%- set ns.off = ns.off + [info[0]] -%}
+      {%- elif state == 'unavailable' -%}{%- set ns.unavailable = ns.unavailable + [info[0]] -%}
+      {%- else -%}{%- set ns.unknown = ns.unknown + [info[0]] -%}
+      {%- endif -%}
+    {%- endif -%}
+  {%- endfor -%}
+  {%- set on = ns.on | count -%}
+  {%- set off = ns.off | count -%}
+  {%- set offline = ns.unavailable | count -%}
+  {%- set unknown = ns.unknown | count -%}
+  {%- if query == 'total' -%}{{ scope }}共有{{ ns.total }}组灯具。
+  {%- elif query == 'list_on' -%}
+    {%- if on > 0 -%}{{ scope }}当前有{{ on }}组灯具开启：{{ ns.on | join('、') }}。
+    {%- elif offline + unknown == 0 -%}{{ scope }}{{ ns.total }}组灯具均已关闭。
+    {%- else -%}{{ scope }}暂未检测到开启的灯具。
+    {%- endif -%}
+  {%- elif query == 'list_off' -%}
+    {%- if off > 0 -%}{{ scope }}当前有{{ off }}组灯具关闭：{{ ns.off | join('、') }}。
+    {%- elif offline + unknown == 0 -%}{{ scope }}{{ ns.total }}组灯具均已开启。
+    {%- else -%}{{ scope }}暂未检测到关闭的灯具。
+    {%- endif -%}
+  {%- elif query == 'count_on' -%}{{ scope }}当前有{{ on }}组灯具开启。
+  {%- elif query == 'count_off' -%}{{ scope }}当前有{{ off }}组灯具关闭。
+  {%- elif query == 'all_off' -%}
+    {%- if on > 0 -%}没有，{{ scope }}还有{{ on }}组灯具开启：{{ ns.on | join('、') }}。
+    {%- elif offline + unknown > 0 -%}暂时无法确认{{ scope }}灯具是否全部关闭。
+    {%- else -%}是的，{{ scope }}{{ ns.total }}组灯具均已关闭。
+    {%- endif -%}
+  {%- elif query == 'all_on' -%}
+    {%- if off > 0 -%}没有，{{ scope }}还有{{ off }}组灯具关闭：{{ ns.off | join('、') }}。
+    {%- elif offline + unknown > 0 -%}暂时无法确认{{ scope }}灯具是否全部开启。
+    {%- else -%}是的，{{ scope }}{{ ns.total }}组灯具均已开启。
+    {%- endif -%}
+  {%- elif query == 'offline' -%}
+    {%- if offline == 0 -%}{{ scope }}暂未检测到不可用灯具。
+    {%- else -%}{{ scope }}有{{ offline }}组灯具不可用：{{ ns.unavailable | join('、') }}。
+    {%- endif -%}
+  {%- elif query == 'abnormal' -%}
+    {%- if offline + unknown == 0 -%}{{ scope }}所有灯具状态正常。
+    {%- else -%}{{ scope }}有{{ offline + unknown }}组灯具状态异常。
+    {%- endif -%}
+  {%- else -%}暂不支持该灯光查询。
+  {%- endif -%}
+  {%- if query in ['list_on','list_off','count_on','count_off','all_off','all_on','abnormal'] and offline > 0 -%}另有{{ offline }}组灯具不可用：{{ ns.unavailable | join('、') }}。
+  {%- endif -%}
+  {%- if query in ['list_on','list_off','count_on','count_off','all_off','all_on','offline','abnormal'] and unknown > 0 -%}另有{{ unknown }}组灯具状态未知：{{ ns.unknown | join('、') }}。
+  {%- endif -%}
+{%- else -%}暂不支持该灯光查询。
+{%- endif -%}
