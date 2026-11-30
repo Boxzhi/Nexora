@@ -24,11 +24,12 @@
     "step": {
       "init": {
         "title": "Nexora query backend",
-        "description": "Alpha experiment: native lights, appliances and utility queries can be enabled independently. Retain existing sentences, Intent Scripts and history caches. Disable an option to restore its legacy backend.",
+        "description": "Alpha experiment: native lights, appliances, utilities and home status queries can be enabled independently. Retain existing sentences, Intent Scripts and history caches. Disable an option to restore its legacy backend.",
         "data": {
           "native_lights": "Enable native light queries (Alpha)",
           "native_appliances": "Enable native appliance queries (Alpha)",
-          "native_utilities": "Enable native utility queries (Alpha)"
+          "native_utilities": "Enable native utility queries (Alpha)",
+          "native_home": "Enable native home status queries (Alpha)"
         }
       }
     }

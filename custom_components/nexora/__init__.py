@@ -71,6 +71,11 @@ async def async_setup_entry(hass, entry):
         from .providers.utilities.contract import registry
         contracts=await hass.async_add_executor_job(registry)
         agent.native_utilities=NativeUtilityBridge(contracts=contracts)
+    if entry.options.get("native_home") is True:
+        from .providers.home.bridge import NativeHomeBridge
+        from .providers.home.contract import registry
+        contracts=await hass.async_add_executor_job(registry)
+        agent.native_home=NativeHomeBridge(contracts=contracts)
     conversation.async_set_agent(hass, entry, agent)
     entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
     return True
