@@ -49,3 +49,18 @@ test('nested native failure takes priority over successful or missing data',()=>
  }
  assert.equal(utilityCtx.classifyForTest({speech:'暂无该月正式账单。',response_type:'action_done'}),'data_gap');
 });
+
+const homeSource=fs.readFileSync(path.join(__dirname,'native_home_probe.js'),'utf8');
+const homeCtx={document:{querySelector:()=>({hass:{}})},window:{}};
+vm.createContext(homeCtx);
+vm.runInContext(homeSource.replace(marker,' globalThis.classifyForTest=classify;return;'),homeCtx);
+test('Home native errors cannot be hidden within scene replies',()=>{
+ for(const suffix of ['内置全屋状态查询暂时失败，请检查映射及数据源。','内置全屋状态映射不可用，请保留原有全屋意图库。','内置全屋状态映射已更新，请重新发送。','内置全屋状态查询超时。','查询会话已更新。']){
+  for(const prefix of ['', '全屋概况\n\n家庭Wi-Fi：2位成员。\n门锁：','全屋概况\n\n数据不可用。\n门锁：']){
+   const speech=prefix+suffix;
+   assert.equal(classify(speech),'error');
+   assert.equal(homeCtx.classifyForTest({speech,response_type:'action_done'}),'error');
+  }
+ }
+ assert.equal(homeCtx.classifyForTest({speech:'入户门锁：状态无法确认。',response_type:'action_done'}),'data_gap');
+});

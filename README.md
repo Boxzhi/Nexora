@@ -4,16 +4,16 @@ Extensible local intent and conversation engine for Home Assistant.
 
 [中文说明](README.zh-CN.md) · [Catalog protocol](docs/catalog.md)
 
-**v1.0.0-alpha.4** — experimental pre-release candidate, not stable. Keep all nine original YAML files.
+**v1.0.0-alpha.5** — experimental pre-release, not stable. Keep all nine original YAML files.
 
-## Alpha.3: native utility query experiment
+## Alpha.5: native Home status queries
 
-- Adds all 136 registered native utility calculations (electricity 62, gas 44, water 22, aggregate 8), retaining 144 light and 78 appliance calculations. Home retains its legacy backend.
-- Settings → Devices & services → Nexora → Configure: enable **Enable native utility queries (Alpha)** independently. Default OFF; existing light/appliance settings are preserved.
-- Native utility requests read verified local entity and history cache snapshots, not LuxeUtilityQuery execution or vendor APIs. Exact template schema and catalog contracts are verified; unknown mapping fails closed. No household binding values are bundled.
-- The three history-cache entities still rely on the existing history package. Keep the Intent Scripts, custom sentences and history package; this release does not remove any YAML. Disable the utility option for rollback.
-- Upgrade only Nexora and restart Core. Compare the legacy and native utility console probes and download diagnostics after each. Actual HA and WeChat acceptance for Alpha.3 remains pending.
-- [Utility migration and acceptance](docs/native-utilities-v100.md) · [Utility console probe](scripts/native_utilities_probe.js) · [Appliance migration](docs/native-appliances-v100.md) · [Light migration](docs/native-lights-v100.md).
+- Adds all 85 Home status calculations; 443 registered read-only capabilities now have native computation implementations. All four native backends are independently opt-in; new Home option defaults OFF and existing options retain their values.
+- Enable **Enable native home status queries (Alpha)** in Nexora configuration. Native Home uses verified local template roles and selected immutable HA snapshots, not Intent Script execution; no private mapping or supplier I/O is bundled.
+- The 24 Home scenes and all original catalogs/sentences remain; unsupported windows are still hidden. Family Wi-Fi is only a presence reference, and powered-on is not running. Unknown states remain unknown.
+- Alpha.4 utility acceptance passed in reference HA; the live rollback matrix was explicitly skipped. Alpha.5 automated parity uses 19 source-derived profiles (1615 exact replies), 23 visible scene comparisons and hidden window verification. Live Home acceptance remains pending.
+- Keep the original nine YAML files, including history cache package, sentence lists and verified mapping templates. Stage 8 will address those dependencies separately.
+- [Home migration and acceptance](docs/native-home-v100.md) · [Home console probe](scripts/native_home_probe.js) · [Utility migration](docs/native-utilities-v100.md) · [Appliance migration](docs/native-appliances-v100.md) · [Light migration](docs/native-lights-v100.md).
 
 ## Built-in catalogs
 
