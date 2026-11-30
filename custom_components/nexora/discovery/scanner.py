@@ -41,6 +41,8 @@ class EntityInfo:
     hidden: bool
     available: bool
     color_modes: frozenset[str] | None = None
+    translation_key: str | None = None
+    supported_features: int | None = None
 
     @property
     def domain(self):
@@ -90,7 +92,8 @@ def scan(entity_entries,device_entries,area_entries,states):
             _text(e.device_class or e.original_device_class or attrs.get("device_class")),
             _text(e.unit_of_measurement or attrs.get("unit_of_measurement")),
             _text(e.entity_category),e.disabled_by is not None or bool(d and d.disabled),
-            e.hidden_by is not None,bool(s and s.state not in {"unknown","unavailable",""}),modes))
+            e.hidden_by is not None,bool(s and s.state not in {"unknown","unavailable",""}),modes,
+            _text(getattr(e,"translation_key",None)),getattr(e,"supported_features",None)))
     # YAML/template entities without registry entries are candidates only.
     for eid,s in sm.items():
         if eid in registered:
