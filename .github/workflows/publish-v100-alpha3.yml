@@ -1,0 +1,56 @@
+name: Publish Nexora v1.0.0-alpha.3
+on:
+  push:
+    branches:
+      - release/v1.0.0-alpha.3
+    paths:
+      - .github/workflows/publish-v100-alpha3.yml
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: nexora-v100-alpha3-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    if: github.repository == 'Boxzhi/Nexora' && github.ref == 'refs/heads/release/v1.0.0-alpha.3'
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: Boxzhi/Nexora
+      RELEASE_TAG: v1.0.0-alpha.3
+      RELEASE_SHA: 8b2b86513715b66ab1f9dd7d326e9efd843cf8d5
+    steps:
+      - name: Verify fixed candidate and publish prerelease
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/commits/$RELEASE_SHA" --jq .sha | grep -Fx "$RELEASE_SHA"
+          gh api "repos/$GH_REPO/actions/runs/46393902546" --jq .head_sha | grep -Fx "$RELEASE_SHA"
+          gh api "repos/$GH_REPO/actions/runs/46393902546/jobs" --jq '.jobs[] | select(.name == "tests" or .name == "hassfest") | .name + ":" + .conclusion' > checks.txt
+          grep -Fx 'tests:success' checks.txt
+          grep -Fx 'hassfest:success' checks.txt
+          if gh release view "$RELEASE_TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+            echo "Release already exists; refusing overwrite."
+            exit 1
+          fi
+          if gh api "repos/$GH_REPO/git/ref/tags/$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Tag already exists; refusing reuse."
+            exit 1
+          fi
+          cat > release-notes.md <<'EOF'
+          ## v1.0.0-alpha.3
+          - 新增136项水电气 Native 计算：国家电网62项、华润燃气44项、抚州水务22项、综合查询8项。
+          - 水电气后端独立开关默认关闭，保留灯光与家电设置；开启后不执行 LuxeUtilityQuery，关闭恢复旧后端。
+          - 保留443项注册能力、150个场景及原有9个 YAML。历史缓存及本地映射仍依赖现有配置。
+          ## 复核
+          - 固定候选 8b2b865：571项 Python 测试、JS 回归及语法检查通过；1360项原始模板对照、65个整合场景对照通过。
+          - Hassfest 通过；HACS 8/10（Topics、Brands 原有问题）。实机和微信验收待完成。
+          ## 升级与回滚
+          - 仅升级 Nexora，重启 Core。先保持水电气 Native 关闭，执行 scripts/native_utilities_probe.js 采集旧版基线，再开启并重复测试。
+          - 下载诊断核对 native_utilities:completed 与 native_utilities:error；关闭水电气开关即可独立回滚。不要删除 YAML。
+          - 参见 docs/native-utilities-v100.md。
+          EOF
+          gh release create "$RELEASE_TAG" --repo "$GH_REPO" --target "$RELEASE_SHA" --title "Nexora v1.0.0-alpha.3" --prerelease --latest=false --notes-file release-notes.md
+          gh release view "$RELEASE_TAG" --repo "$GH_REPO" --json url,tagName,isPrerelease,isDraft
