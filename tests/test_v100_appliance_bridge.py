@@ -12,7 +12,7 @@ class ApplianceBridgeTests(unittest.IsolatedAsyncioTestCase):
         self.appliance_data=provider_tests.data()
         # Device labels follow the original scene vocabulary; all entity IDs are synthetic.
         names={"w":"海尔洗衣机","m":"主卧空调","s":"次卧空调","b":"米家浴霸",
-               "a":"智能晾衣架","f":"餐厅风扇","p":"米家净水器"}
+               "a":"米家晾衣机","f":"餐厅风扇","p":"米家净水器"}
         for d,row in self.appliance_data.items():
             row["name"]=names[d]
         defaults={"w":{"power":"off","totalwater":"1234","totalenergy":"10.25","cycles":"123"},

@@ -16,7 +16,7 @@ NAME="测试洗衣机"
 DEFAULT=dict(power="on",cycle="on",phase="洗涤",mode="启动",program="混合2",
     hh="1",mm="5",door="off",lock="on",child="off",message="无",
     temp="30",spin="800",rinse="2",detergent="有",softener="无",
-    water="20",energy="0.15",totalwater="20539",totalenergy="107",cycles="645")
+    water="20",energy="0.15",totalwater="1234",totalenergy="10.25",cycles="123")
 
 def run(q,**changes):
     states={**DEFAULT,**changes}
@@ -37,8 +37,8 @@ class WasherTests(unittest.TestCase):
           "temp":"设定洗涤水温：30.0℃。","spin":"设定脱水转速：800.0转/分钟。",
           "rinse":"剩余漂洗：2.0次。","detergent":"洗涤剂余量：有。","softener":"柔顺剂余量：已用完。",
           "water":"本次周期用水：20.0升。","energy":"本次周期用电：0.15度。",
-          "totalwater":"设备报告累计用水：20539.0升。","totalenergy":"设备报告累计用电：107.0度。",
-          "cycles":"设备报告累计洗涤周期：645.0次。"}
+          "totalwater":"设备报告累计用水：1234.0升。","totalenergy":"设备报告累计用电：10.25度。",
+          "cycles":"设备报告累计洗涤周期：123.0次。"}
         self.assertEqual(set(expected),METRICS["w"])
         for q,text in expected.items():
             with self.subTest(q=q):
