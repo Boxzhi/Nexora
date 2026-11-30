@@ -68,6 +68,7 @@ class DeviceBinding:
     device_id: str | None = None
     area_id: str | None = None
     options: tuple[tuple[str, str | int | bool], ...] = ()
+    excluded_refs: tuple[EntityRef, ...] = ()
 
     def __post_init__(self):
         if not isinstance(self.target, TargetRef):
@@ -100,7 +101,13 @@ class DeviceBinding:
         if self.disposition == BindingDisposition.ACTIVE and not self.roles:
             raise ValueError("Active binding requires a role")
         if self.disposition == BindingDisposition.EXCLUDED and self.roles:
-            raise ValueError("Excluded binding must not expose entity references")
+            raise ValueError("Excluded binding must not expose executable roles")
+        if type(self.excluded_refs) is not tuple or not all(isinstance(e,EntityRef) for e in self.excluded_refs):
+            raise ValueError("Invalid exclusion references")
+        if self.excluded_refs and self.disposition != BindingDisposition.EXCLUDED:
+            raise ValueError("Exclusion references require an excluded binding")
+        if len({e.identity for e in self.excluded_refs})!=len(self.excluded_refs):
+            raise ValueError("Duplicate exclusion reference")
 
     def entities_for(self, role: str) -> tuple[EntityRef, ...]:
         if self.disposition != BindingDisposition.ACTIVE:

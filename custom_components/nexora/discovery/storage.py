@@ -29,6 +29,8 @@ def encode(snapshot):
          "name":b.name,"adapter_id":b.adapter_id,"origin":b.origin.value,
          "disposition":b.disposition.value,"device_id":b.device_id,"area_id":b.area_id,
          "options":[list(v) for v in b.options],
+         "excluded_refs":[{"entity_id":e.entity_id,"registry_id":e.registry_id,
+                           "attribute":e.attribute} for e in b.excluded_refs],
          "roles":[{"role":r.role,"entities":[{"entity_id":e.entity_id,
              "registry_id":e.registry_id,"attribute":e.attribute} for e in r.entities]}
              for r in b.roles]} for b in snapshot.bindings]}
@@ -39,7 +41,7 @@ def decode(value):
         raise ValueError("Unsupported binding storage schema")
     result=[]
     for b in _list(data["bindings"],MAX_BINDINGS):
-        _fields(b,"target kind name adapter_id origin disposition device_id area_id options roles")
+        _fields(b,"target kind name adapter_id origin disposition device_id area_id options roles excluded_refs")
         target=_fields(b["target"],"kind id")
         roles=[]
         for r in _list(b["roles"],128):
@@ -50,7 +52,9 @@ def decode(value):
         options=tuple(tuple(_list(v,2)) for v in _list(b["options"],32))
         result.append(DeviceBinding(TargetRef(TargetKind(target["kind"]),target["id"]),
             b["kind"],b["name"],b["adapter_id"],tuple(roles),BindingOrigin(b["origin"]),
-            BindingDisposition(b["disposition"]),b["device_id"],b["area_id"],options))
+            BindingDisposition(b["disposition"]),b["device_id"],b["area_id"],options,
+            tuple(EntityRef(**_fields(e,"entity_id registry_id attribute"))
+                for e in _list(b["excluded_refs"],512))))
     return BindingSnapshot(data["revision"],tuple(result))
 
 class BindingStorage:
@@ -106,5 +110,5 @@ def create_storage(hass,entry_id):
     if not entry_id.isascii() or not entry_id.replace("-","").replace("_","").isalnum():
         raise ValueError("Invalid config entry ID")
     return BindingStorage(Store(hass,SCHEMA,"nexora.bindings."+entry_id,
-        private=True,atomic_writes=True),lambda:hass.state not in
-        {CoreState.stopping,CoreState.final_write})
+        private=True,atomic_writes=True),lambda:hass.state in
+        {CoreState.starting,CoreState.running})
