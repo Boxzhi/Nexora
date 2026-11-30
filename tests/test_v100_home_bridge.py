@@ -1,4 +1,7 @@
 import unittest
+import json
+from pathlib import Path
+from test_v053_menu_regression import path_for
 from types import SimpleNamespace as NS
 from importlib import import_module
 from unittest.mock import AsyncMock
@@ -86,3 +89,44 @@ class HomeBridgeTests(unittest.IsolatedAsyncioTestCase):
         self.agent.resolver.invalidate()
         self.assertTrue(self.agent.resolver.needs_refresh("zh-CN"))
         self.assertIs(self.agent.resolver.extractor.data["LuxeHomeQuery"],self.home_data)
+
+    async def test_all_visible_home_scenes_vs_original_composed_replies(self):
+        expected=json.loads((Path(__file__).parent/"fixtures/v100_home_legacy_scene.json").read_text())
+        backend=self.agent.native_home
+        async def legacy(hass,domain,intent,slots,sentence,*args,**kwargs):
+            self.assertEqual(intent,"LuxeHomeQuery")
+            values={k:v["value"] for k,v in slots.items()}
+            key=values["luxe_home_query"]+"|"+values["luxe_home_target"]
+            response=self.it.IntentResponse("zh-CN")
+            response.async_set_speech(expected[key])
+            return response
+        self.it.async_handle=AsyncMock(side_effect=legacy)
+        visible=lambda cap:self.agent.resolver.status(cap,self.agent.hass.states.get)!="hidden"
+        scenes=[(cid,spec) for cid,spec in self.menu.scenes.items() if cid.startswith("scene.home.")]
+        self.assertEqual(len(scenes),24)
+        hidden=[cid for cid,_ in scenes if not self.menu._available(cid,visible)]
+        self.assertEqual(hidden,["scene.home.access.windows"])
+        compared=0
+        for cid,spec in scenes:
+            if cid in hidden:
+                continue
+            with self.subTest(scene=cid):
+                async def query():
+                    await self.ask("help")
+                    return await self.ask(path_for(self.menu,cid,"scene",visible))
+                self.agent.native_home=backend
+                calls=self.it.async_handle.await_count
+                before=self.agent.diagnostics_snapshot().get("native_home:completed",{}).get("count",0)
+                actual=await query()
+                self.assertEqual(self.it.async_handle.await_count,calls)
+                after=self.agent.diagnostics_snapshot().get("native_home:completed",{}).get("count",0)
+                self.assertEqual(after-before,len(spec.members))
+                self.agent.native_home=None
+                legacy_reply=await query()
+                self.assertEqual(self.it.async_handle.await_count-calls,len(spec.members))
+                self.assertEqual(actual,legacy_reply)
+                compared+=1
+        self.assertEqual(compared,23)
+        self.assertNotIn("native_home:error",self.agent.diagnostics_snapshot())
+        self.conv.async_converse.assert_not_awaited()
+        print("V100_NATIVE_HOME_SCENES=23; HIDDEN_WINDOWS=1")
