@@ -13,7 +13,7 @@
  const parameter=s=>/^请输入/.test(s);
  function classify(r){
   const s=r.speech;
-  if(!s||r.type==='error'||menu(s)||parameter(s)||/^(?:输入无效|无效选项|无效数字路径|当前没有有效菜单|该查询(?:已|当前)?不可用|该查询目标已变化|该问句与已安装意图库不匹配|查询参数与已安装意图库不一致|本地严格识别不可用|只读查询配置不可用|本地查询暂时失败|备用对话代理配置错误|会话已更新|该分类暂无已配置)/.test(s)||/对话暂时不可用|AI.{0,12}(?:不可用|失败|超时)|查询未完成|部分查询失败|部分失败|执行失败|查询失败|查询超时/.test(s))return 'error';
+  if(!s||r.type==='error'||menu(s)||parameter(s)||/^(?:输入无效|无效选项|无效数字路径|当前没有有效菜单|该查询(?:已|当前)?不可用|该查询目标已变化|该问句与已安装意图库不匹配|查询参数与已安装意图库不一致|本地严格识别不可用|只读查询配置不可用|本地查询暂时失败|备用对话代理配置错误|会话已更新|该分类暂无已配置)/.test(s)||/对话暂时不可用|AI.{0,12}(?:不可用|失败|超时)|内置(?:水电气|灯光|家电)(?:映射不可用|映射已更新|查询暂时失败|查询超时)|查询未完成|部分查询失败|部分失败|执行失败|查询失败|查询超时/.test(s))return 'error';
   // A verified washer-off limitation is not a supplier/sensor data gap.
   // Restrict this exception to the whole reply; mixed gaps keep priority.
   if(/^(?:海尔洗衣机 · [^\n]+\n\n)?(?:海尔洗衣机)?已关机，无法确认当前数据。$/.test(s.trim()))return 'state_limit';

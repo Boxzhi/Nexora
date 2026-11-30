@@ -4,7 +4,7 @@ Extensible local intent and conversation engine for Home Assistant.
 
 [中文说明](README.zh-CN.md) · [Catalog protocol](docs/catalog.md)
 
-**v1.0.0-alpha.3** — experimental pre-release candidate, not stable. Keep all nine original YAML files.
+**v1.0.0-alpha.4** — experimental pre-release candidate, not stable. Keep all nine original YAML files.
 
 ## Alpha.3: native utility query experiment
 

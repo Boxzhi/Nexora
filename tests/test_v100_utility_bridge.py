@@ -7,7 +7,7 @@ from datetime import timedelta
 from jinja2 import Environment
 from unittest.mock import AsyncMock
 from test_v053_menu_regression import path_for,INPUTS
-from test_v100_ha_reader import Registry,entry,state
+from test_v100_ha_reader import Registry,entry,state,TemplateListWrapper
 
 class UtilityBridgeTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
@@ -19,6 +19,13 @@ class UtilityBridgeTests(unittest.IsolatedAsyncioTestCase):
         self.now=NOW.replace(day=27)
         self.fake=fake
         profile(fake,profile_obj,self.now,"normal")
+        # Reproduce all six HA historical cache wrapper attributes.
+        for role in ('h.j','h.l','h.g'):
+            eid=profile_obj.refs[role].entity_id
+            attrs=fake.values[eid][1]
+            for key in ('daily','monthly','usage','charge'):
+                if key in attrs:
+                    attrs[key]=TemplateListWrapper(attrs[key])
         entries=list(self.registry.entries)
         for eid,(v,attrs) in fake.values.items():
             st=state(eid,**attrs)
@@ -127,3 +134,17 @@ class UtilityBridgeTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("native_utilities:error",self.agent.diagnostics_snapshot())
         self.conv.async_converse.assert_not_awaited()
         print("V100_NATIVE_UTILITY_SCENES=65")
+
+    async def test_invalid_snapshot_diagnostic_is_redacted_and_no_fallback(self):
+        backend=self.agent.native_utilities
+        profile=self.agent.resolver.extractor.data["LuxeUtilityQuery"]
+        eid=profile.refs["h.j"].entity_id
+        self.agent.hass.states[eid].attributes["daily"]=object()
+        cap=self.menu.capabilities["utility.electric.j.history.h_month_usage.h_month_usage_explicit"]
+        reply=self.menu._query(cap["id"],{"year":2026,"month":11})
+        with self.assertLogs("nexora_adapter_test.providers.utilities.bridge",level="WARNING") as logs:
+            r=await backend.async_execute(self.agent.hass,self.agent.resolver,cap,reply,"zh-CN",self.it.IntentResponse,current=lambda:True)
+        self.assertIn("查询暂时失败",r.error)
+        self.assertIn("phase=read_evaluate type=ValueError"," ".join(logs.output))
+        self.assertNotIn(eid," ".join(logs.output))
+        self.it.async_handle.assert_not_awaited()

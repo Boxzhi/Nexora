@@ -34,3 +34,18 @@ test('mixed washer shutdown plus verified lifetime counters is partial state lim
  assert.equal(classify(valid.replace('设备报告累计洗涤周期：234次。','')),'data_gap');
  assert.equal(classify(valid,'error'),'error');
 });
+
+const utilitySource=fs.readFileSync(path.join(__dirname,'native_utilities_probe.js'),'utf8');
+const utilityCtx={document:{querySelector:()=>({hass:{}})},window:{}};
+vm.createContext(utilityCtx);
+vm.runInContext(utilitySource.replace(marker,' globalThis.classifyForTest=classify;return;'),utilityCtx);
+test('nested native failure takes priority over successful or missing data',()=>{
+ for(const suffix of ['内置水电气查询暂时失败，请检查映射及数据源。','内置水电气映射不可用，请保留原有意图库。','内置水电气映射已更新，请重新发送。','内置水电气查询超时。']){
+  for(const prefix of ['', '账单\n\n余额：83.05元。\n用量：', '账单\n\n数据不可用。\n用量：']){
+   const speech=prefix+suffix;
+   assert.equal(classify(speech),'error');
+   assert.equal(utilityCtx.classifyForTest({speech,response_type:'action_done'}),'error');
+  }
+ }
+ assert.equal(utilityCtx.classifyForTest({speech:'暂无该月正式账单。',response_type:'action_done'}),'data_gap');
+});

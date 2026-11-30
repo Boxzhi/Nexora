@@ -1,10 +1,10 @@
-// Nexora 1.0.0-alpha.3 — utility read-only runtime acceptance, mode label is not a switch.
+// Nexora 1.0.0-alpha.4 — utility read-only runtime acceptance, mode label is not a switch.
 (async()=>{
  const hass=document.querySelector('home-assistant')?.hass;
  if(!hass)throw Error('找不到 HA 前端');
  if(window.__nexoraUtilitiesRunning)throw Error('验收已运行');
  window.__nexoraUtilitiesRunning=true;
- const report=window.__nexoraUtilitiesReport={version_expected:'1.0.0-alpha.3',mode_label:window.__nexoraUtilitiesMode||'unspecified',started_at:new Date().toISOString(),requests:0,rows:[],natural:[],cross_module:[],errors:[],passed:false,backend_diagnostics_required:true,manual_value_review_required:true};
+ const report=window.__nexoraUtilitiesReport={version_expected:'1.0.0-alpha.4',mode_label:window.__nexoraUtilitiesMode||'unspecified',started_at:new Date().toISOString(),requests:0,rows:[],natural:[],cross_module:[],errors:[],passed:false,backend_diagnostics_required:true,manual_value_review_required:true};
  const footer='回复数字选择，help 返回主菜单，exit 退出菜单。';
  const menu=s=>s.trimEnd().endsWith(footer);
  const choices=s=>[...s.matchAll(/^([1-9]|1[0-9]|20)\.\s+(.+)$/gm)].map(m=>({n:m[1],label:m[2].trim()}));
@@ -19,7 +19,7 @@
  function requireMenu(r){if(r.response_type!=='action_done'||!menu(r.speech))throw Error('菜单导航失败：'+r.speech);return r.speech;}
  function classify(r){
   const s=r.speech.trim();
-  if(r.response_type!=='action_done'||!s||menu(s)||parameter(s)||/^(?:输入无效|无效|当前没有有效菜单|该查询|本地查询|本地严格识别|只读查询|该问句|查询参数|查询会话|内置(?:水电气|灯光|家电)(?:映射|查询))/.test(s)||/查询未完成|部分查询失败|部分失败|查询失败|查询超时|执行失败|AI.{0,12}(?:失败|超时|不可用)/.test(s))return 'error';
+  if(r.response_type!=='action_done'||!s||menu(s)||parameter(s)||/^(?:输入无效|无效|当前没有有效菜单|该查询|本地查询|本地严格识别|只读查询|该问句|查询参数|查询会话|内置(?:水电气|灯光|家电)(?:映射|查询))/.test(s)||/内置(?:水电气|灯光|家电)(?:映射不可用|映射已更新|查询暂时失败|查询超时)|查询未完成|部分查询失败|部分失败|查询失败|查询超时|执行失败|AI.{0,12}(?:失败|超时|不可用)/.test(s))return 'error';
   if(/数据不可用|暂无.{0,12}(?:账单|数据|记录)|缓存尚未就绪|缓存非最新|数据非最新|数据尚未获取|缺失|重复记录|多条记录|超出.{0,16}(?:范围|覆盖)|暂无法确认|状态无法确认/.test(s))return 'data_gap';
   if(/未配置|不支持/.test(s))return 'capability_limit';
   return 'reply_received';
@@ -73,6 +73,6 @@
   if(agent&&cid)try{const r=await call('exit',true);if(r.response_type!=='action_done'||!r.speech.includes('已退出'))throw Error('退出清理失败');}catch(e){report.errors.push(e.message||String(e));}
   if(report.errors.length)report.passed=false;
   window.__nexoraUtilitiesRunning=false;
-  console.log('========== Nexora Alpha.3 水电气专项验收 ==========');console.log(JSON.stringify(report,null,2));
+  console.log('========== Nexora Alpha.4 水电气专项验收 ==========');console.log(JSON.stringify(report,null,2));
  }
 })();

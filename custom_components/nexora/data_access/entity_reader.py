@@ -30,7 +30,8 @@ def freeze(value, depth=0):
         if not all(isinstance(k,str) for k in value):
             raise ValueError("Attribute keys must be strings")
         return MappingProxyType({str.__str__(k):freeze(v,depth+1) for k,v in value.items()})
-    if type(value) in (tuple,list):
+    # HA template ResultWrapper subclasses list/tuple; copy the contents.
+    if isinstance(value,(tuple,list)):
         return tuple(freeze(v,depth+1) for v in value)
     if type(value) in (set,frozenset):
         return frozenset(freeze(v,depth+1) for v in value)

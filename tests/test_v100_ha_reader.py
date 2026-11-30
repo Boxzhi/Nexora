@@ -51,3 +51,30 @@ class ReaderTests(unittest.IsolatedAsyncioTestCase):
         self.assertIs(type(snap.value("supported_color_modes")[0]),str)
         self.assertIs(type(snap.value("color_mode")),str)
         self.assertIs(type(snap.value("supported_features")),int)
+
+
+class TemplateListWrapper(list):
+    def __str__(self):
+        return "rendered template text"
+
+class TemplateTupleWrapper(tuple):
+    pass
+
+class WrapperReaderTests(unittest.IsolatedAsyncioTestCase):
+    async def test_wrapper_snapshot_is_immutable_and_preserves_values(self):
+        for wrapper in (TemplateListWrapper,TemplateTupleWrapper):
+            row={"kind":"daily","period":"2026-11-28","usage":6.18,"charge":None}
+            raw=wrapper([row])
+            r=HAEntityReader({"sensor.cache":state("sensor.cache",daily=raw)},Registry())
+            snap=await r.async_read_selected((EntityRef("sensor.cache"),),frozenset({"daily"}))
+            values=snap[0].value("daily")
+            self.assertIs(type(values),tuple)
+            self.assertEqual(dict(values[0]),row)
+            row["usage"]=99
+            self.assertEqual(values[0]["usage"],6.18)
+            with self.assertRaises(TypeError):
+                values[0]["usage"]=0
+    async def test_arbitrary_unsupported_objects_still_rejected(self):
+        r=HAEntityReader({"sensor.cache":state("sensor.cache",daily=object())},Registry())
+        with self.assertRaisesRegex(ValueError,"Unsupported state attribute type"):
+            await r.async_read(EntityRef("sensor.cache"))
