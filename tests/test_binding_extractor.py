@@ -113,3 +113,8 @@ class ExtractTests(unittest.TestCase):
         self.assertEqual(r.assess(cap("windows"),lambda _:None)["reasons"],[{"code":"verified_window_branch_unimplemented"}])
         e.refresh([handler(HOME,home_source().replace("stub","changed"))])
         self.assertEqual(r.assess(cap("windows"),lambda _:None)["status"],"visible")
+
+    def test_duration_dependencies_include_es3_and_radar_sensors(self):
+        for kind in ("es3","radar"):
+            d={"rooms":{"玄关":{"kind":kind,"presence":"sensor.presence","present":"sensor.present","absent":"sensor.absent"}}}
+            self.assertEqual(b.home_binding(d,cap("duration","玄关")["slots"]),("sensor.presence","sensor.present","sensor.absent"))

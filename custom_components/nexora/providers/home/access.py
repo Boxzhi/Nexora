@@ -1,0 +1,59 @@
+"""Door and curtain state; historical events are never current state."""
+from datetime import datetime
+from .readings import fmt
+
+def timestamp(v):
+    try:
+        if not isinstance(v,str):
+            return None
+        d=datetime.fromisoformat(v.replace("Z","+00:00"))
+        # HA event state is timezone-aware. Reject malformed/naive event data.
+        return d.timestamp() if d.tzinfo is not None else None
+    except (ValueError,TypeError,OverflowError,OSError):
+        return None
+
+def lockstate(d,r):
+    s=r.state(d["lock"])
+    return next((x for x in ("已上锁","已开锁","门未关","门虚掩") if x in s),"状态无法确认")
+
+def lockreply(d,r,op):
+    s=r.state(d["lock"])
+    l=lockstate(d,r)
+    if op=="lock":
+        text="入户门锁："+l
+        if s=="unknown":
+            a=str(r.attr(d["lockevent"],"锁动作"))
+            if a in ("1","2") and timestamp(r.state(d["lockevent"])) is not None:
+                text+="；最近一次事件为"+("上锁" if a=="1" else "开锁")+"（历史记录，不代表当前状态）"
+        return text+"。"
+    if op=="door":
+        text=l if l in ("门未关","门虚掩") else "门锁报告已上锁，未配置独立入户门磁" if l=="已上锁" else "已开锁，但门是否关闭无法确认" if l=="已开锁" else "状态无法确认"
+        return "入户门："+text+"。"
+    key="反锁" if op=="deadbolt" else "童锁"
+    result="已开启" if l=="已上锁" and key+"：1" in s else "未开启" if l=="已上锁" and key+"：0" in s else "状态无法确认"
+    return "门锁"+key+"："+result+"。"
+
+def curtain(d,r,n,pos=False):
+    eid=d["curtains"][n]
+    state=r.state(eid)
+    label={"open":"打开","closed":"关闭","opening":"正在打开","closing":"正在关闭"}
+    text=n+"窗帘："+label.get(state,"状态无法确认")
+    if pos and state in label:
+        text+="，设备报告开合位置"+fmt(r.attr(eid,"current_position"),"%",0,100)
+    return text+"。"
+
+def evaluate(req,d,r):
+    q,t=req.query,req.target
+    if q in ("lock","door","deadbolt","childlock"):
+        return lockreply(d,r,q)
+    if q=="windows":
+        return "未配置窗户开合传感器，无法确认窗户状态。"+lockreply(d,r,"door")
+    if q=="curtains":
+        return "".join(curtain(d,r,n) for n in d["curtains"])
+    if q in ("curtain","curtain_pos"):
+        return curtain(d,r,t,q=="curtain_pos")
+    if q=="lid":
+        return "马桶盖："+{"关着":"打开","开着":"关闭"}.get(r.state(d["lid"]),"状态无法确认")+"。"
+    if q=="heater":
+        return "燃气热水器："+{"on":"已开启（不代表燃烧中）","off":"已关闭"}.get(r.state(d["heater"]),"状态无法确认")+"。"
+    raise ValueError("Unknown access query")

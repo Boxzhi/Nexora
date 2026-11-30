@@ -127,10 +127,8 @@ def home_binding(d,slots):
         if q=="presence":
             return _ids(_get(d,"rooms",t,"presence"))
         kind=_get(d,"rooms",t,"kind")
-        # ES3 duration uses last_changed; radar uses duration sensors.
-        if kind=="es3":
-            return _ids(_get(d,"rooms",t,"presence"))
-        if kind=="radar":
+        # Both ES3 and radar use device-reported duration sensors.
+        if kind in {"es3","radar"}:
             return _combine(*(_ids(_get(d,"rooms",t,k)) for k in ("presence","present","absent")))
         return UNKNOWN
     if q in {"water","battery","curtain","curtain_pos"}:
