@@ -1,0 +1,57 @@
+name: Publish Nexora v1.0.0-alpha.2
+on:
+  push:
+    branches:
+      - release/v1.0.0-alpha.2
+    paths:
+      - .github/workflows/publish-v100-alpha2.yml
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: nexora-v100-alpha2-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    if: github.repository == 'Boxzhi/Nexora' && github.ref == 'refs/heads/release/v1.0.0-alpha.2'
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: Boxzhi/Nexora
+      RELEASE_TAG: v1.0.0-alpha.2
+      RELEASE_SHA: fba2393250df72f82a15ea21b575a3a346ad3794
+    steps:
+      - name: Verify fixed candidate and publish prerelease
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/commits/$RELEASE_SHA" --jq .sha | grep -Fx "$RELEASE_SHA"
+          gh api "repos/$GH_REPO/actions/runs/46371400003" --jq .head_sha | grep -Fx "$RELEASE_SHA"
+          gh api "repos/$GH_REPO/actions/runs/46371400003/jobs" --jq '.jobs[] | select(.name == "tests" or .name == "hassfest") | .name + ":" + .conclusion' > checks.txt
+          grep -Fx 'tests:success' checks.txt
+          grep -Fx 'hassfest:success' checks.txt
+          if gh release view "$RELEASE_TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+            echo "Release already exists; refusing overwrite."
+            exit 1
+          fi
+          if gh api "repos/$GH_REPO/git/ref/tags/$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Tag already exists; refusing reuse."
+            exit 1
+          fi
+          cat > release-notes.md <<'EOF'
+          ## v1.0.0-alpha.2
+          - 新增78项内置家电计算：洗衣机、两台空调及聚合、浴霸、晾衣机、风扇、净水器。保留 Alpha.1 的144项内置灯光计算。
+          - 独立开关「启用内置家电查询（Alpha）」默认关闭；保留现有灯光开关。启用时注册家电查询直接读取 HA 实体，不执行 LuxeApplianceQuery；关闭恢复旧查询。
+          - 原始模板仍提供已验证的本地映射、意图注册及句式；水电气、全屋状态保留旧后端。不要删除原有9个 YAML。
+          ## 复核
+          - 固定候选 fba2393：556项 Python、4项 JS 测试通过。78项家电能力×8组状态=624项原始模板对照；24项场景×4组状态=96项数字菜单与自然语言对照全部一致。
+          - 灯光1152项能力对照、148项场景对照；原443项能力、150项场景、776条注册短语回归通过。Hassfest 通过，HACS 8/10（原有 Topics、Brands 未通过）。
+          - 真实 HA 和微信验收待进行，F10 仍独立跟踪。
+          ## 升级与回滚
+          - 仅升级 Nexora，重启 Core。保留灯光选项；先关闭内置家电开关执行 scripts/native_appliances_probe.js，再开启该开关重复测试。
+          - 下载诊断核对 native_appliances:completed 和 native_appliances:error。关闭家电开关即可回滚该后端，必要时回滚 v1.0.0-alpha.1。
+          - 参见 docs/native-appliances-v100.md。
+          EOF
+          gh release create "$RELEASE_TAG" --repo "$GH_REPO" --target "$RELEASE_SHA" --title "Nexora v1.0.0-alpha.2" --prerelease --latest=false --notes-file release-notes.md
+          gh release view "$RELEASE_TAG" --repo "$GH_REPO" --json url,tagName,isPrerelease,isDraft
