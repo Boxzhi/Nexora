@@ -63,6 +63,9 @@ async def async_setup_entry(hass, entry):
     if entry.options.get("native_lights") is True:
         from .providers.lights.bridge import NativeLightsBridge
         agent.native_lights=NativeLightsBridge()
+    if entry.options.get("native_appliances") is True:
+        from .providers.appliances.bridge import NativeApplianceBridge
+        agent.native_appliances=NativeApplianceBridge()
     conversation.async_set_agent(hass, entry, agent)
     entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
     return True

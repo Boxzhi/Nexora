@@ -24,9 +24,10 @@
     "step": {
       "init": {
         "title": "Nexora query backend",
-        "description": "Alpha experiment: read HA light entities directly. Keep the existing light sentences and Intent Script for mapping. Disable to restore the legacy backend.",
+        "description": "Alpha experiment: native light and appliance backends can be enabled separately. Retain existing sentences and Intent Scripts as binding sources. Disable either option to restore its legacy backend.",
         "data": {
-          "native_lights": "Enable native light queries (Alpha)"
+          "native_lights": "Enable native light queries (Alpha)",
+          "native_appliances": "Enable native appliance queries (Alpha)"
         }
       }
     }

@@ -30,6 +30,7 @@ class NexoraAgent(conversation.AbstractConversationAgent):
     def __init__(self, hass, entry_id, menu, fallback, bindings=None):
         self.hass, self.entry_id, self.menu, self.fallback = hass, entry_id, menu, fallback
         self.native_lights = None  # opt-in alpha execution backend
+        self.native_appliances = None
         self.resolver = Resolver(bindings)
         self.resolver.extractor = BindingExtractor()
         self._resolve_lock = asyncio.Lock()
@@ -297,13 +298,21 @@ class NexoraAgent(conversation.AbstractConversationAgent):
             return candidate
         return None
 
+    def _native_backend(self,cap):
+        for name,backend in (("native_lights",self.native_lights),
+                             ("native_appliances",self.native_appliances)):
+            if backend is not None and backend.owns(cap.get("id")):
+                return name,backend
+        return None
+
     async def _execute_registered(self,cap,reply,u,get_state,started,*,current=None):
         # Both menu/scene and single-query routes share the native dispatch.
-        # Only the explicit built-in light capability IDs are eligible.
-        if self.native_lights is not None and self.native_lights.owns(cap.get("id")):
-            result=await self.native_lights.async_execute(self.hass,self.resolver,cap,reply,
+        selected=self._native_backend(cap)
+        if selected is not None:
+            name,backend=selected
+            result=await backend.async_execute(self.hass,self.resolver,cap,reply,
                 u.language,intent.IntentResponse,current=current or (lambda:True))
-            self._record("native_lights","completed" if result.error is None else "error",started)
+            self._record(name,"completed" if result.error is None else "error",started)
             return result
         kwargs={} if current is None else {"current":current}
         return await execute_readonly(hass=self.hass,conversation_api=conversation,intent_api=intent,
@@ -505,8 +514,8 @@ class NexoraAgent(conversation.AbstractConversationAgent):
         self.menu.followups.clear(key)
         cap = self.menu.capabilities[reply.capability]
         execution = await self._execute_registered(cap,reply,u,get_state,started,
-            current=(lambda:self.menu.followups.is_current(key,generation)) if self.native_lights is not None
-                    and self.native_lights.owns(cap.get("id")) else None)
+            current=(lambda:self.menu.followups.is_current(key,generation))
+                    if self._native_backend(cap) is not None else None)
         if execution.error is not None:
             self._record(route,"error",started)
             return self._reply(u, cid, execution.error)

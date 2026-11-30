@@ -24,9 +24,10 @@
     "step": {
       "init": {
         "title": "Nexora 查询后端",
-        "description": "Alpha 实验模式：灯光查询直接读取 HA 实体。仍需保留原有灯光句式和 Intent Script 作为映射来源；关闭此选项恢复旧版查询。",
+        "description": "Alpha 实验模式：灯光、家电查询可独立启用内置后端。保留原有句式及 Intent Script 作为映射来源；关闭对应选项恢复旧版查询。",
         "data": {
-          "native_lights": "启用内置灯光查询（Alpha）"
+          "native_lights": "启用内置灯光查询（Alpha）",
+          "native_appliances": "启用内置家电查询（Alpha）"
         }
       }
     }

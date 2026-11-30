@@ -41,7 +41,9 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
         if user_input is not None:
             # Preserve unrelated current options.
             return self.async_create_entry(title="",data={**self.config_entry.options,
-                "native_lights":user_input["native_lights"] is True})
+                "native_lights":user_input["native_lights"] is True,
+                "native_appliances":user_input["native_appliances"] is True})
         return self.async_show_form(step_id="init",data_schema=vol.Schema({
-            vol.Required("native_lights",default=self.config_entry.options.get("native_lights",False)):bool
+            vol.Required("native_lights",default=self.config_entry.options.get("native_lights",False)):bool,
+            vol.Required("native_appliances",default=self.config_entry.options.get("native_appliances",False)):bool
         }))
