@@ -4,15 +4,15 @@ Extensible local intent and conversation engine for Home Assistant.
 
 [中文说明](README.zh-CN.md) · [Catalog protocol](docs/catalog.md)
 
-**v1.0.0-alpha.1** — experimental pre-release, not a stable release. Keep all existing intent libraries and history packages.
+**v1.0.0-alpha.2** — experimental pre-release, not stable. Keep all nine original YAML files.
 
-## Alpha.1: native light query experiment
+## Alpha.2: native appliance and light query experiments
 
-- Adds the typed provider, entity-reader, discovery and binding contracts.
-- In Settings → Devices & services → Nexora → Configure, enable **Enable native light queries (Alpha)** to run registered light queries directly against HA state snapshots. It is OFF by default. The verified existing light template supplies the local mapping and native sentences still resolve fixture IDs; no light Intent Script is executed by the enabled backend.
-- Other modules, scene navigation, and WeChat formatting retain the legacy path. The discovery coordinator is not yet the live binding authority. No original YAML can be removed in this release.
-- Disable the option to restore the old backend; rollback to v0.5.7-preview if needed. Upgrade only Nexora and restart HA Core. Actual HA and WeChat acceptance is pending.
-- [Alpha light acceptance and migration contract](docs/native-lights-v100.md) · [Read-only console probe](scripts/native_lights_probe.js)
+- Adds all 78 native appliance calculations (washer, AC, bathroom heater, airer, fan, purifier). Retains the 144 native light calculations from Alpha.1.
+- Settings → Devices & services → Nexora → Configure: enable **Enable native appliance queries (Alpha)** separately. Default OFF; existing light setting is preserved.
+- When enabled, registered appliance queries read HA states directly, not the LuxeApplianceQuery Intent Script. The verified legacy template still supplies local bindings and speech-only registration/sentences. Utility and Home retain the legacy backend. The standalone discovery coordinator is not the live binding authority.
+- Upgrade only Nexora and restart Core. Disable either option for independent rollback; if necessary install v1.0.0-alpha.1. Alpha.2 requires real HA and WeChat acceptance. F10 remains independently tracked.
+- [Appliance migration and acceptance](docs/native-appliances-v100.md) · [Appliance console probe](scripts/native_appliances_probe.js) · [Light migration](docs/native-lights-v100.md).
 
 ## Built-in catalogs
 
