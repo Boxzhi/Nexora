@@ -9,10 +9,10 @@ from .contract import registry,request_for
 from .provider import evaluate
 
 class NativeUtilityBridge:
-    def __init__(self,reader_factory=HAEntityReader.from_hass,clock=None):
+    def __init__(self,reader_factory=HAEntityReader.from_hass,clock=None,*,contracts=None):
         self.reader_factory=reader_factory
         self.clock=clock or (lambda hass:datetime.now(ZoneInfo(hass.config.time_zone)))
-        self.registry=registry()
+        self.registry=contracts if contracts is not None else registry()
         self._profile=None
         self._bindings=None
 

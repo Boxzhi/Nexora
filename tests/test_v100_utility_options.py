@@ -1,0 +1,46 @@
+"""Exercise the actual option form with HA-free doubles."""
+import importlib.util
+import sys
+import unittest
+from itertools import product
+from pathlib import Path
+from types import ModuleType,SimpleNamespace as NS
+from unittest.mock import patch
+
+def load_flow():
+    vol=ModuleType("voluptuous")
+    vol.Required=lambda key,default=None:(key,default)
+    vol.Optional=vol.Required
+    vol.Schema=lambda fields:fields
+    ha=ModuleType("homeassistant")
+    ce=ModuleType("homeassistant.config_entries")
+    class ConfigFlow:
+        def __init_subclass__(cls,**kwargs):
+            super().__init_subclass__()
+    class OptionsFlow:
+        def async_create_entry(self,**kwargs):
+            return kwargs
+        def async_show_form(self,**kwargs):
+            return kwargs
+    ce.ConfigFlow,ce.OptionsFlow=ConfigFlow,OptionsFlow
+    ha.config_entries=ce
+    components=ModuleType("homeassistant.components")
+    components.conversation=NS()
+    ha.components=components
+    path=Path(__file__).resolve().parents[1]/"custom_components/nexora/config_flow.py"
+    spec=importlib.util.spec_from_file_location("nexora_option_test",path)
+    mod=importlib.util.module_from_spec(spec)
+    with patch.dict(sys.modules,{"voluptuous":vol,"homeassistant":ha,"homeassistant.config_entries":ce,"homeassistant.components":components}):
+        spec.loader.exec_module(mod)
+    return mod.NexoraOptionsFlow
+
+class NativeOptions(unittest.IsolatedAsyncioTestCase):
+    async def test_old_options_upgrade_and_default_off(self):
+        flow=load_flow()()
+        flow.config_entry=NS(options={"native_lights":True,"native_appliances":True,"other":"retained"})
+        form=await flow.async_step_init()
+        self.assertEqual(dict((k,v) for k,v in form["data_schema"]),{"native_lights":True,"native_appliances":True,"native_utilities":False})
+        for a,b,c in product((False,True),repeat=3):
+            data={"native_lights":a,"native_appliances":b,"native_utilities":c}
+            result=await flow.async_step_init(data)
+            self.assertEqual(result["data"],{**data,"other":"retained"})
