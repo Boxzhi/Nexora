@@ -61,4 +61,4 @@ class HomeParity(unittest.IsolatedAsyncioTestCase):
         self.assertIn("水费欠费12.00元",result.speech)
         result=await provider.evaluate(contract.Request("faults","all"),b,reader)
         self.assertNotIn("欠费",result.speech)
-        self.assertIn("洗衣机关机",result.speech.replace("关机时","关机"))
+        self.assertIn("关机时不判断故障",result.speech)
