@@ -1,8 +1,9 @@
 import unittest
 from datetime import date,datetime,timezone
 from types import SimpleNamespace
-from custom_components.nexora.providers.utilities.contract import registry,request_for
-from custom_components.nexora.providers.utilities.readings import fmt,debt,stamp
+import test_menu
+from nexora_menu_test.providers.utilities.contract import registry,request_for
+from nexora_menu_test.providers.utilities.readings import fmt,debt,stamp
 
 class UtilityFoundation(unittest.TestCase):
     def test_exact_catalog_and_periods(self):
