@@ -50,8 +50,11 @@ class Report:
         key="result."+metric
         self._facts[key]=Observation(key,self.target,value,unit,q,read_at=self.now)
 
-    def limit(self,code,q=DataQuality.STATE_LIMITED):
+    def note(self,code):
         self._limits.append(Limitation(code,self.target,self.metric))
+
+    def limit(self,code,q=DataQuality.STATE_LIMITED):
+        self.note(code)
         self.derived(self.metric,None,q)
 
     def finish(self,speech):
