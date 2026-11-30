@@ -94,12 +94,12 @@ class _Importer:
             for name,eid in data[group].items():
                 self.add(kind,name,"legacy."+kind,TargetKind.DEVICE,
                          "legacy:"+group+":"+name,{role:eid},same_entity=True)
-        self.add("door_lock","Door lock","legacy.door_lock",TargetKind.DEVICE,
+        self.add("door_lock","入户门锁","legacy.door_lock",TargetKind.DEVICE,
                  "legacy:door_lock",{"lock":data["lock"],"event":data["lockevent"]})
-        self.add("toilet_lid","Toilet lid","legacy.toilet_lid",TargetKind.DEVICE,
+        self.add("toilet_lid","马桶盖","legacy.toilet_lid",TargetKind.DEVICE,
                  "legacy:toilet_lid",{"contact":data["lid"]},
                  (("invert_contact",True),),same_entity=True)
-        self.add("water_heater","Water heater","legacy.water_heater",TargetKind.DEVICE,
+        self.add("water_heater","燃气热水器","legacy.water_heater",TargetKind.DEVICE,
                  "legacy:water_heater",{"main":data["heater"]},same_entity=True)
         # No window binding: the known legacy window branch is unimplemented.
         # Cross-module lights/appliance/utility maps are not duplicated.
@@ -113,7 +113,12 @@ class _Importer:
             raise ValueError("Invalid utility source")
         tree=Environment().parse(source.strip())
         names=("u","m","p","per","name","suffix","g","w","em","gm")
-        assignments=tree.body[:len(names)]
+        # Whitespace-control syntax is optional. Ignore only literal blank
+        # output, never expressions or non-blank text in the header.
+        statements=[n for n in tree.body if not (
+            isinstance(n,nodes.Output) and all(isinstance(v,nodes.TemplateData)
+                and not v.data.strip() for v in n.nodes))]
+        assignments=statements[:len(names)]
         if len(assignments)!=len(names) or any(not isinstance(a,nodes.Assign)
                 or not isinstance(a.target,nodes.Name) or a.target.name!=n
                 for n,a in zip(names,assignments)):
@@ -153,9 +158,9 @@ class _Importer:
             self.add("electricity",label,"legacy.electricity",TargetKind.ACCOUNT,
                 "legacy:e:"+key,table(em,lambda metric:"sensor."+metric+"_"+suffix),
                 (("legacy_account",key),))
-        self.add("gas","Gas","legacy.gas",TargetKind.ACCOUNT,"legacy:g:j",
+        self.add("gas","燃气","legacy.gas",TargetKind.ACCOUNT,"legacy:g:j",
                  table(gm,lambda metric:g+metric),(("legacy_account","j"),))
-        self.add("water","Water","legacy.water",TargetKind.ACCOUNT,"legacy:w:j",
+        self.add("water","水务","legacy.water",TargetKind.ACCOUNT,"legacy:w:j",
                  {"balance":w+"balance","bill":w+"bill"},(("legacy_account","j"),))
         self.issues.append("utility_history_not_imported")
 
@@ -167,6 +172,7 @@ def import_templates(sources: Mapping[str,str],inventory: Inventory) -> ImportRe
         if source is None:
             continue
         start=len(importer.bindings)
+        issue_start=len(importer.issues)
         try:
             data=source if method=="utilities" else extract(source,intent)
             if data is None:
@@ -175,5 +181,6 @@ def import_templates(sources: Mapping[str,str],inventory: Inventory) -> ImportRe
         except Exception:
             # All-or-nothing per template; no raw template, ID or exception in report.
             del importer.bindings[start:]
+            del importer.issues[issue_start:]
             importer.issues.append("legacy_"+method+"_unrecognized")
     return ImportResult(tuple(importer.bindings),tuple(importer.issues))

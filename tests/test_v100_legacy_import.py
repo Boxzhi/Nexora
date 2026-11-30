@@ -77,3 +77,9 @@ class ImportTests(unittest.TestCase):
         r=import_templates({"LuxeUtilityQuery":UTILITY.replace("'sensor.test_gas_'","states('sensor.bad')")},inventory())
         self.assertEqual(r.bindings,())
         self.assertIn("legacy_utilities_unrecognized",r.issues)
+
+    def test_nonblank_output_is_not_ignored(self):
+        source=UTILITY.replace("{% set g", "{{ states('sensor.test') }}\n{% set g")
+        r=import_templates({"LuxeUtilityQuery":source},inventory())
+        self.assertEqual(r.bindings,())
+        self.assertEqual(r.issues,("legacy_utilities_unrecognized",))
