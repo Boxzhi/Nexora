@@ -9,7 +9,9 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace as NS
 from jinja2 import Environment
-from test_v100_lights_bridge import NativeBridgeTests
+import test_v100_lights_bridge as bridge_tests
+import test_v053_menu_regression as regression
+from unittest.mock import AsyncMock
 from test_v100_ha_reader import state
 from test_agent import Response
 from importlib import import_module
@@ -43,7 +45,7 @@ def make_cases():
 
 class ParityTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        NativeBridgeTests.setUp(self)
+        bridge_tests.NativeBridgeTests.setUp(self)
         self.bridge=self.agent.native_lights
         source=template_source(self.data)
         extractor=import_module("nexora_adapter_test.binding_extractor")
@@ -79,3 +81,61 @@ class ParityTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(compared,1152)
         self.it.async_handle.assert_not_awaited()
         print("V100_NATIVE_LIGHT_PARITY=1152; capabilities=144; profiles=8")
+
+    async def ask(self,q,cid="scene-parity"):
+        return await bridge_tests.NativeBridgeTests.ask(self,q,cid)
+
+    async def test_all_37_light_scenes_menu_and_language_parity(self):
+        scenes=[sid for sid in self.menu.scenes if sid.startswith("scene.lights.")]
+        self.assertEqual(len(scenes),37)
+        self.assertEqual(len(self.data),15)
+        async def old_handle(hass,domain,intent,slots,sentence,*args,**kw):
+            self.assertEqual(intent,"LuxeLightQuery")
+            cap,expected=self.by_sentence[sentence]
+            values={k:v["value"] for k,v in slots.items()}
+            self.assertEqual(values,expected)
+            self.calls.append(cap["id"])
+            response=Response("zh-CN")
+            response.async_set_speech(self.template.render(**values,
+                states=lambda eid:hass.states[eid].state if eid in hass.states else "unknown",
+                state_attr=lambda eid,key:hass.states[eid].attributes.get(key) if eid in hass.states else None))
+            return response
+        self.it.async_handle=AsyncMock(side_effect=old_handle)
+        count=0
+        for case,rows in make_cases():
+            if case not in {"all_off","all_on","mixed","capabilities"}:
+                continue
+            states={}
+            for (eid,_),(status,attrs) in zip(self.data.items(),rows):
+                if status!="missing":
+                    s=state(eid,**attrs)
+                    s.state=status
+                    states[eid]=s
+            self.agent.hass=NS(states=states)
+            self.agent.resolver.modes.clear()
+            visible=lambda c:self.agent.resolver.status(c,states.get)!="hidden"
+            for sid in scenes:
+                with self.subTest(case=case,scene=sid):
+                    self.agent.native_lights=None
+                    self.calls.clear()
+                    await self.ask("help","old")
+                    path=regression.path_for(self.menu,sid,"scene",visible)
+                    old=await self.ask(path,"old")
+                    self.assertTrue(self.calls)
+                    self.assertTrue(set(self.calls)<=set(self.menu.scenes[sid].members))
+                    self.agent.native_lights=self.bridge
+                    self.it.async_handle.reset_mock()
+                    await self.ask("help","new")
+                    new=await self.ask(path,"new")
+                    self.assertEqual(new,old)
+                    self.it.async_handle.assert_not_awaited()
+                    phrases=[q for q,target in self.menu.scene_language.exact.items() if target==sid]
+                    self.assertTrue(phrases)
+                    await self.ask("exit","new")
+                    natural=await self.ask(phrases[0],"new")
+                    self.assertEqual(natural,old)
+                    self.it.async_handle.assert_not_awaited()
+                    count+=1
+        self.assertEqual(count,148)
+        self.conv.async_converse.assert_not_awaited()
+        print("V100_NATIVE_LIGHT_SCENES=148; scenes=37; profiles=4; menu_and_language=true")

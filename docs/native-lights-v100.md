@@ -31,3 +31,25 @@ Fixture metrics: single_state, brightness, temperature.
 Migration boundary: opt-in native execution only for validated light queries.
 Other legacy providers and all nine YAML remain until their own migrations.
 No global HA device control or native sentence-trigger execution is introduced.
+
+## Alpha opt-in bridge and acceptance
+
+Enable the experimental native lights option in the Nexora integration options.
+The default remains legacy; disabling the option reloads the entry and restores
+legacy execution. The alpha intentionally preserves the installed light template
+as a verified mapping source, and existing sentences for strict fixture mapping.
+It never calls the light Intent Script in the opt-in path. Other modules retain
+their existing legacy behavior. Do not remove any of the original nine YAML files.
+The standalone discovery coordinator is not yet the production binding authority.
+
+Run scripts/native_lights_probe.js in the HA frontend developer console, once in
+legacy mode and once in native mode. Set window.__nexoraLightsMode to "legacy"
+or "native" before running it, to label the result (this does not change config).
+Compare the 37 scene paths and replies when real device states have not changed.
+Download Nexora diagnostics after the native test: the native_lights:completed
+route counter must be present and native_lights:error absent. Probe success alone
+does not establish which backend executed. Actual HA/WeChat validation is required.
+F10 external route issue remains independent. No device control is tested.
+
+The legacy Jinja test fixture contains the original fingerprint-verified logic,
+with all household entity IDs replaced by synthetic fixtures. It is test-only.

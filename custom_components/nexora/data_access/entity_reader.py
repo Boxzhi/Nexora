@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
+from enum import IntEnum
 from types import MappingProxyType
 from collections.abc import Mapping
 from typing import Protocol
@@ -14,15 +15,21 @@ def freeze(value, depth=0):
     """Copy nested state attributes without retaining mutable input references."""
     if depth > 16:
         raise ValueError("Attribute nesting limit exceeded")
-    if value is None or type(value) in (str, bool, int, float, Decimal, date):
+    # HA exposes ColorMode and several other attributes as string/int enums.
+    # Preserve primitive values, not enum instances or arbitrary objects.
+    if isinstance(value,str):
+        return str.__str__(value)
+    if isinstance(value,IntEnum):
+        return int(value)
+    if value is None or type(value) in (bool, int, float, Decimal, date):
         return value
     if type(value) is datetime:
         aware(value)
         return value
     if isinstance(value, Mapping):
-        if not all(type(k) is str for k in value):
+        if not all(isinstance(k,str) for k in value):
             raise ValueError("Attribute keys must be strings")
-        return MappingProxyType({k:freeze(v,depth+1) for k,v in value.items()})
+        return MappingProxyType({str.__str__(k):freeze(v,depth+1) for k,v in value.items()})
     if type(value) in (tuple,list):
         return tuple(freeze(v,depth+1) for v in value)
     if type(value) in (set,frozenset):

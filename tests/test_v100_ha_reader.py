@@ -1,4 +1,5 @@
 import unittest
+from enum import StrEnum,IntEnum
 from types import SimpleNamespace as NS
 from datetime import datetime,timezone
 import test_menu
@@ -37,3 +38,16 @@ class ReaderTests(unittest.IsolatedAsyncioTestCase):
     async def test_unregistered_reference_not_rebound_to_registered(self):
         r=HAEntityReader({"light.a":state("light.a")},Registry(entry("light.a")))
         self.assertIsNone(await r.async_read(EntityRef("light.a")))
+
+    async def test_ha_color_mode_and_feature_enums(self):
+        class Mode(StrEnum):
+            COLOR_TEMP="color_temp"
+        class Feature(IntEnum):
+            SAMPLE=1
+        r=HAEntityReader({"light.a":state("light.a",supported_color_modes=[Mode.COLOR_TEMP],
+            color_mode=Mode.COLOR_TEMP,supported_features=Feature.SAMPLE)},Registry())
+        snap=await r.async_read(EntityRef("light.a"))
+        self.assertEqual(snap.value("supported_color_modes"),("color_temp",))
+        self.assertIs(type(snap.value("supported_color_modes")[0]),str)
+        self.assertIs(type(snap.value("color_mode")),str)
+        self.assertIs(type(snap.value("supported_features")),int)

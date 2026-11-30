@@ -1,7 +1,7 @@
 import unittest
 from types import SimpleNamespace as NS
 from importlib import import_module
-from test_v053_menu_regression import CompleteSceneAgentTests,path_for
+import test_v053_menu_regression as regression
 from test_v100_ha_reader import Registry,entry,state
 from unittest.mock import patch
 from collections import Counter
@@ -12,7 +12,7 @@ AREAS=("ke_ting","ke_ting","ke_ting","can_ting","can_ting","zhu_wo","ci_wo",
 
 class NativeBridgeTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        CompleteSceneAgentTests.setUp(self)
+        regression.CompleteSceneAgentTests.setUp(self)
         self.reader=import_module("nexora_adapter_test.data_access.ha_reader").HAEntityReader
         bridge=import_module("nexora_adapter_test.providers.lights.bridge")
         self.targets=dict(self.agent.resolver.targets)
@@ -36,7 +36,7 @@ class NativeBridgeTests(unittest.IsolatedAsyncioTestCase):
         # Simulate the already-verified template extraction boundary.
         self.agent.resolver.extractor.data["LuxeLightQuery"]=self.data
     async def ask(self,q,cid="native"):
-        return await CompleteSceneAgentTests.ask(self,q,cid)
+        return await regression.CompleteSceneAgentTests.ask(self,q,cid)
     async def test_scene_native_no_intent_dispatch_and_rollback(self):
         answer=await self.ask("全屋照明概况")
         self.assertIn("灯具总数：15组",answer)
