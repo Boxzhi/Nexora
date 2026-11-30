@@ -2,7 +2,11 @@ import unittest
 from types import SimpleNamespace as NS
 from importlib import import_module
 import test_v100_lights_bridge as lights
-from test_v100_utility_parity import SOURCE,NOW,profile,Reader
+from test_v100_utility_parity import SOURCE,NOW,TZ,profile,Reader,as_datetime,as_timestamp,is_number
+from datetime import timedelta
+from jinja2 import Environment
+from unittest.mock import AsyncMock
+from test_v053_menu_regression import path_for,INPUTS
 from test_v100_ha_reader import Registry,entry,state
 
 class UtilityBridgeTests(unittest.IsolatedAsyncioTestCase):
@@ -12,7 +16,9 @@ class UtilityBridgeTests(unittest.IsolatedAsyncioTestCase):
         bindings=import_module("nexora_adapter_test.providers.utilities.bindings")
         profile_obj=bindings.extract(SOURCE)
         fake=Reader()
-        profile(fake,profile_obj,NOW,"normal")
+        self.now=NOW.replace(day=27)
+        self.fake=fake
+        profile(fake,profile_obj,self.now,"normal")
         entries=list(self.registry.entries)
         for eid,(v,attrs) in fake.values.items():
             st=state(eid,**attrs)
@@ -21,7 +27,7 @@ class UtilityBridgeTests(unittest.IsolatedAsyncioTestCase):
             entries.append(entry(eid,"reg:"+eid))
         self.registry=Registry(*entries)
         mod=import_module("nexora_adapter_test.providers.utilities.bridge")
-        self.agent.native_utilities=mod.NativeUtilityBridge(lambda hass:self.reader(hass.states,self.registry),lambda hass:NOW)
+        self.agent.native_utilities=mod.NativeUtilityBridge(lambda hass:self.reader(hass.states,self.registry),lambda hass:self.now)
         self.agent.resolver.extractor.data["LuxeUtilityQuery"]=profile_obj
 
     async def ask(self,q,cid="utility-native"):
@@ -79,3 +85,45 @@ class UtilityBridgeTests(unittest.IsolatedAsyncioTestCase):
         handler.config["speech"]["text"].template=SOURCE.replace("7200","3600")
         extractor.refresh([handler])
         self.assertNotIn("LuxeUtilityQuery",extractor.data)
+
+    async def test_all_65_scenes_native_vs_legacy_composed_replies(self):
+        backend=self.agent.native_utilities
+        template=Environment().from_string(SOURCE)
+        globals=dict(states=self.fake.state,state_attr=self.fake.attr,is_state=lambda e,v:self.fake.state(e)==v,
+            now=lambda:self.now,timedelta=timedelta,as_datetime=as_datetime,as_timestamp=as_timestamp,
+            as_local=lambda d:d.astimezone(TZ),is_number=is_number)
+        async def legacy(hass,domain,intent,slots,sentence,*args,**kwargs):
+            self.assertEqual(intent,"LuxeUtilityQuery")
+            response=self.it.IntentResponse("zh-CN")
+            response.async_set_speech(template.render(**globals,**{k:v["value"] for k,v in slots.items()}).strip())
+            return response
+        self.it.async_handle=AsyncMock(side_effect=legacy)
+        scenes=[(cid,spec) for cid,spec in self.menu.scenes.items() if cid.startswith("scene.utility.")]
+        self.assertEqual(len(scenes),65)
+        async def query(cid):
+            await self.ask("help")
+            text=await self.ask(path_for(self.menu,cid,"scene"))
+            cap=self.menu._parameter_cap(cid)
+            if cap.get("parameter"):
+                self.assertIn("请输入",text)
+                text=await self.ask(INPUTS[cap["parameter"]])
+            return text
+        compared=0
+        for cid,spec in scenes:
+            with self.subTest(scene=cid):
+                self.agent.native_utilities=backend
+                calls=self.it.async_handle.await_count
+                before=self.agent.diagnostics_snapshot().get("native_utilities:completed",{}).get("count",0)
+                actual=await query(cid)
+                self.assertEqual(self.it.async_handle.await_count,calls)
+                after=self.agent.diagnostics_snapshot().get("native_utilities:completed",{}).get("count",0)
+                self.assertEqual(after-before,len(spec.members))
+                self.agent.native_utilities=None
+                expected=await query(cid)
+                self.assertEqual(self.it.async_handle.await_count-calls,len(spec.members))
+                self.assertEqual(actual,expected)
+                compared+=1
+        self.assertEqual(compared,65)
+        self.assertNotIn("native_utilities:error",self.agent.diagnostics_snapshot())
+        self.conv.async_converse.assert_not_awaited()
+        print("V100_NATIVE_UTILITY_SCENES=65")
