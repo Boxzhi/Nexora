@@ -37,7 +37,8 @@ Agent, manifest, existing YAML or catalog registration. No alpha release yet.
   provider is registered by discovery.
 - coordinator: explicit lifecycle with storage, scan, merge, import, watcher
   and catalog validation. Stored revision and runtime preview revision are
-  separate. Failed persistence invalidates the view. Unload closes listeners,
+  separate. Confirmations explicitly refresh inventory after acquiring the update
+  lock. Failed persistence invalidates the view. Unload closes listeners,
   not persisted user decisions.
 
 ## Verification and boundaries

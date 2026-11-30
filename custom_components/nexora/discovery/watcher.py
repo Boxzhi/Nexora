@@ -82,6 +82,18 @@ class RegistryWatcher:
             # Preserve last successful inventory. Do not log private metadata.
             self.last_error="registry_refresh_failed"
 
+    def refresh_now(self):
+        """An explicit confirmation may request a fresh structural inventory."""
+        if not self._running:
+            raise RuntimeError("Registry watcher not running")
+        if self._pending is not None:
+            self._pending.cancel()
+            self._pending=None
+        self._refresh()
+        if self.last_error:
+            raise RuntimeError("Registry refresh unresolved")
+        return self.inventory
+
     def close(self):
         self._running=False
         if self._pending is not None:

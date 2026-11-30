@@ -1,5 +1,6 @@
 """End-to-end discovery lifecycle with HA registry/storage boundary doubles."""
 import unittest
+import asyncio
 from dataclasses import replace
 from unittest.mock import patch
 from test_v100_discovery_scanner import ent,dev,state,AREAS
@@ -121,4 +122,29 @@ class IntegrationTests(unittest.IsolatedAsyncioTestCase):
             s=await self.coordinator.async_confirm(lid,expected_revision=0)
             self.assertEqual(s.bindings.active(lid.target).kind,"toilet_lid")
             self.assertEqual(len(s.catalog.entries),21)
+        await self.coordinator.async_close()
+
+    async def test_queued_confirmation_uses_fresh_registry(self):
+        await self.coordinator.async_start()
+        selected=self.light()
+        async with self.coordinator._lock:
+            task=asyncio.create_task(self.coordinator.async_confirm(selected,expected_revision=0))
+            await asyncio.sleep(0)
+            self.inventory=inv("light.test",rid="replacement")
+            self.notify()  # Pending event has not been processed yet.
+        with self.assertRaises(ValueError):
+            await task
+        self.assertEqual(self.backend.writes,0)
+        self.assertIsNone(self.coordinator.state.bindings.get(selected.target))
+        self.assertTrue(self.handles[-1].cancelled)
+        await self.coordinator.async_close()
+
+    async def test_confirmation_refreshes_renamed_registry_even_before_event(self):
+        await self.coordinator.async_start()
+        selected=self.light()
+        self.inventory=inv("light.new_name")
+        result=await self.coordinator.async_confirm(selected,expected_revision=0)
+        self.assertEqual(result.bindings.active(selected.target).roles[0].entities[0].entity_id,
+                         "light.new_name")
+        self.assertEqual(self.backend.writes,1)
         await self.coordinator.async_close()

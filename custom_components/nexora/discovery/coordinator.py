@@ -44,7 +44,8 @@ class DiscoveryCoordinator:
         if not self._running or self._state is None:
             raise RuntimeError("Discovery unavailable")
         # An uncertain storage write invalidates old binding decisions.
-        _=self.storage.snapshot
+        if self.storage.snapshot.revision!=self._state.bindings.revision:
+            raise RuntimeError("Discovery binding revision is stale")
         return self._state
 
     def _publish(self,inventory):
@@ -111,9 +112,13 @@ class DiscoveryCoordinator:
                 raise
 
     async def async_confirm(self,binding,*,expected_revision,manual=False):
-        # Confirmation also resolves every selected entity against the latest
-        # successfully scanned inventory; manager rejects missing/disabled refs.
-        return await self._change(self.manager.async_confirm,binding,self._watcher.inventory,
+        # Capture after acquiring the update lock. A pending registry event
+        # or rename can otherwise leave the confirmation using a stale snapshot.
+        async def confirm_current(selected,*,expected_revision,manual):
+            inventory=self._watcher.refresh_now()
+            return await self.manager.async_confirm(selected,inventory,
+                expected_revision=expected_revision,manual=manual)
+        return await self._change(confirm_current,binding,
                                   expected_revision=expected_revision,manual=manual)
 
     async def async_exclude(self,binding,*,expected_revision):
