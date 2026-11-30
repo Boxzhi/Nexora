@@ -18,9 +18,11 @@ class QuerySuperseded(Exception):
 @dataclass(frozen=True, slots=True)
 class ExecutionContext:
     bindings: BindingSnapshot
-    entity_reader: EntityReader
+    # Legacy migration does not use the native readers. Native providers
+    # must require their appropriate reader before executing.
+    entity_reader: EntityReader | None
     history_reader: HistoryReader | None
-    now: datetime
+    now: datetime  # aware timestamp in the configured HA timezone
     deadline: float
     registry_revision: int
     is_current: Callable[[],bool] = field(repr=False,compare=False)

@@ -62,9 +62,12 @@ def legacy_period(key,params,today):
         return PeriodSpec.month(d.year,d.month)
     if p in {"year","last_year"}:
         return PeriodSpec.year(today.year-(p=="last_year"))
-    if m in {"latest_usage","latest_cost","read","meter","settlement","prior_usage"}:
-        # Prior usage is a different metric, not a date guessed from today's month.
-        return PeriodSpec(PeriodKind.LATEST_BILL) if m!="prior_usage" else None
+    if m in {"latest_usage","latest_cost","meter","settlement"}:
+        # Requested latest billing metric, not a claim of actual bill freshness.
+        return PeriodSpec(PeriodKind.LATEST_BILL)
+    # Prior usage and last meter-read date do not establish an absolute period.
+    if m in {"prior_usage","read"}:
+        return None
     if m in {"year_usage","year_cost","year_pay","year_pay_count"}:
         return PeriodSpec.year(today.year)
     if p not in {"","all"}:

@@ -129,10 +129,12 @@ class Coverage:
             raise ValueError("Invalid coverage")
         if self.expected is not None and (type(self.expected) is not int or self.expected < self.valid):
             raise ValueError("Invalid expected coverage")
-        if type(self.missing) is not tuple or len(set(self.missing)) != len(self.missing):
+        if type(self.missing) is not tuple:
             raise ValueError("Invalid missing coverage")
         for item in self.missing:
             identifier(item)
+        if len(set(self.missing)) != len(self.missing):
+            raise ValueError("Duplicate missing coverage")
         if self.expected is not None and len(self.missing) > self.expected-self.valid:
             raise ValueError("Inconsistent missing coverage")
         if self.period is not None and not isinstance(self.period, PeriodSpec):

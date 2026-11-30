@@ -105,3 +105,62 @@ class LegacyTests(unittest.IsolatedAsyncioTestCase):
             await d({"id":"test"},"reply",c)
             self.assertIs(old.call_args.kwargs["current"],c.is_current)
             self.assertEqual(old.call_args.kwargs["reply"],"reply")
+
+
+    async def test_all_443_steps_through_original_strict_executor(self):
+        """Real legacy executor, HA boundary doubles; no provider I/O."""
+        import logging
+        expected={}
+        native=SimpleNamespace(_trigger_intents_config={})
+        async def recognize(probe,strict_intents_only):
+            self.assertTrue(strict_intents_only)
+            self.assertEqual(probe.text,expected["reply"].sentence)
+            return SimpleNamespace(unmatched_entities=(),
+                intent=SimpleNamespace(name=expected["cap"]["intent"]),
+                entities_list=[SimpleNamespace(name=k,value=v) for k,v in expected["slots"].items()])
+        native.async_recognize_intent=recognize
+        api=SimpleNamespace(async_get_agent=lambda hass,agent:native,
+                            ConversationInput=SimpleNamespace)
+        async def handle(hass,platform,name,slots,sentence,ctx,language,**kwargs):
+            self.assertEqual(name,expected["cap"]["intent"])
+            self.assertEqual(sentence,expected["reply"].sentence)
+            self.assertEqual({k:v["value"] for k,v in slots.items()},expected["slots"])
+            return reply("verified raw reply").response
+        handle_mock=AsyncMock(side_effect=handle)
+        intents=SimpleNamespace(async_handle=handle_mock)
+        handlers={name:object() for name in {c["intent"] for c in self.menu.capabilities.values()}}
+        resolver=SimpleNamespace(targets={},status=lambda cap,get_state:"visible",
+                                 invalidate=lambda:None)
+        u=SimpleNamespace(context=SimpleNamespace(user_id="synthetic"),device_id=None,
+                          satellite_id=None,language="zh-Hans")
+        dispatch=make_dispatch(hass=None,conversation_api=api,intent_api=intents,
+            handler_for=handlers.get,resolver=resolver,u=u,get_state=lambda e:None,
+            logger=logging.getLogger("test"))
+        provider=LegacyProvider(self.menu,dispatch)
+        for i,cid in enumerate(self.menu.capabilities):
+            with self.subTest(cid=cid):
+                step=self.step(cid)
+                inv=provider.prepare(step,TODAY)
+                cap=self.menu.capabilities[cid]
+                slots=dict(inv.reply.slots)
+                if cap.get("native_slots"):
+                    entity=resolver.targets.setdefault(cap["category"],f"light.test_{i}")
+                    slots["luxe_light_id"]=entity
+                expected.update(cap=cap,reply=inv.reply,slots=slots)
+                result=await provider.async_query_step(step,context())
+                self.assertEqual(result.status,QueryStatus.COMPLETED)
+                self.assertEqual(result.legacy_text,"verified raw reply")
+        self.assertEqual(handle_mock.await_count,443)
+        print("V100_STRICT_EXECUTOR_DISPATCH=443")
+        # A malformed native recognition result must never reach intent handling.
+        step=self.step("utility.electric.j.basic.balance")
+        inv=provider.prepare(step,TODAY)
+        expected.update(cap=self.menu.capabilities[step.capability],reply=inv.reply,
+                        slots={**inv.reply.slots,"utility_metric":"debt"})
+        result=await provider.async_query_step(step,context())
+        self.assertEqual(result.status,QueryStatus.ERROR)
+        self.assertEqual(handle_mock.await_count,443)
+
+    def test_latest_meter_read_does_not_invent_bill_period(self):
+        request=self.provider.prepare(self.step("utility.water.read"),TODAY).request
+        self.assertIsNone(request.period)

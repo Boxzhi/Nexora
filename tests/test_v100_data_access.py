@@ -81,3 +81,10 @@ class AccessTests(unittest.TestCase):
         active[0]=False
         with self.assertRaises(QuerySuperseded):
             c.checkpoint()
+
+
+    def test_history_coverage_does_not_exceed_requested_range(self):
+        q=HistoryRequest("test-source",T,"usage",PeriodSpec.month(2026,11))
+        coverage=Coverage("usage",T,1,1,period=PeriodSpec.month(2026,12))
+        with self.assertRaises(ValueError):
+            HistoryBatch(q,QueryStatus.COMPLETED,coverage=(coverage,))

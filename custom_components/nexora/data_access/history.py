@@ -54,6 +54,11 @@ class HistoryBatch:
         for c in self.coverage:
             if c.target!=self.request.target or c.metric!=self.request.metric:
                 raise ValueError("Historical coverage scope mismatch")
+            requested=self.request.period
+            actual=c.period
+            if requested.start is not None and actual is not None and (
+                    actual.start is None or actual.start<requested.start or actual.end>requested.end):
+                raise ValueError("Historical coverage outside requested range")
         if self.status==QueryStatus.COMPLETED and not (self.records or self.coverage or self.limitations):
             raise ValueError("Empty history result needs explicit coverage or limitation")
         if self.status!=QueryStatus.COMPLETED and not self.limitations:
