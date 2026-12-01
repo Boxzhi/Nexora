@@ -34,20 +34,30 @@ def format_home(metric,value):
 
 
 def format_overview(value):
-    """Title and group the home summary, keeping every source sentence."""
+    """Group the known six-section summary without rewriting source facts."""
     title="全屋概况\n\n"
     if not value or value=="全屋概况" or value.startswith("全屋概况\n"):
         return value
     if not value.startswith("家庭Wi-Fi："):
         return title+value
-    # The boundaries are anchored to sentence endings, not arbitrary substrings.
-    pattern=r"(?<=。)\s*(?=入户门锁：|\d+组灯光(?:中，|均已)|已监测家电运行：|\d+个有效监测区域平均温度：|未确认到异常，但部分项目无法核实；)"
+    # The independent provider can report normal, abnormal or missing data.
+    # Recognize every documented section start, only at sentence boundaries.
+    checks=(
+        r"家庭Wi-Fi：",
+        r"入户门锁：",
+        r"(?:\d+组灯光|可读取的\d+组已绑定灯光)(?:中，|均已)|未配置可读取的灯光角色。",
+        r"已监测家电运行：",
+        r"\d+个有效监测区域平均温度：|温度数据不可用。",
+        r"未确认到异常，但部分项目无法核实|已监测项目未报告异常|需要注意：",
+    )
+    pattern=r"(?<=。)\s*(?="+ "|".join("(?:"+p+")" for p in checks[1:]) +r")"
     parts=re.split(pattern,value)
-    checks=("家庭Wi-Fi：","入户门锁：",r"\d+组灯光(?:中，|均已)","已监测家电运行：",r"\d+个有效监测区域平均温度：","未确认到异常，但部分项目无法核实；")
     if len(parts)!=len(checks) or not all(re.match(p,t) for p,t in zip(checks,parts)):
+        # Unknown or incomplete shapes are kept as-is except for safe breaks.
         return title+re.sub(pattern,"\n",value)
     labels=("家庭成员","门锁","灯光","家电","室内环境","安全及异常")
     return title+"\n\n".join(label+"\n"+part for label,part in zip(labels,parts))
+
 
 def format_lux(metric,value):
     """One unit for registered illuminance; shorten only known extrema."""

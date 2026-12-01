@@ -163,6 +163,11 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
             if cap.get("parameter"):
                 natural=await ask(INPUTS[cap["parameter"]],"natural")
             natural_calls=tuple(calls)
+            if sid=="scene.home.overview":
+                for heading in ("家庭成员","门锁","灯光","家电","室内环境","安全及异常"):
+                    self.assertIn("\n\n"+heading+"\n",numeric)
+                self.assertIn("Wi-Fi仅供在家判断参考",numeric)
+                self.assertIn("未监测窗户、实时烟雾和燃气泄漏",numeric)
             if (not numeric_calls or any(err for _,err in numeric_calls+natural_calls)
                 or numeric_calls!=natural_calls or numeric!=natural
                 or not set(k for k,_ in numeric_calls)<=set(scene.members)):

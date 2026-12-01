@@ -88,3 +88,25 @@ class HomeGroupingTests(unittest.TestCase):
                 self.assertEqual(normalize_speech(key,actual),actual)
         self.assertEqual(normalize_speech(QueryKey("home","all","overview"),"设备数据不可用。"),"全屋概况\n\n设备数据不可用。")
         self.assertEqual(normalize_speech(QueryKey("lights","阳台","brightness"),"灯具亮度：10%。"),"灯具亮度：10%。")
+
+    def test_alpha7_overview_normal_partial_and_alert_shapes(self):
+        family="家庭Wi-Fi：0位成员的设备已连接；2位未连接：甲、乙；状态无法确认：丙；未配置：丁。Wi-Fi仅供在家判断参考。"
+        lock="入户门锁：已上锁。"
+        apps="已监测家电运行：无；热水器燃烧状态未统计。"
+        note="仅反映当前可用的已绑定数据；未配置或不可用的项目不代表正常。"
+        scope="未监测窗户、实时烟雾和燃气泄漏；洗衣机关机时不判断故障。"
+        variants=(
+            ("15组灯光均已关闭。","3个有效监测区域平均温度：22.7℃。3个有效监测区域平均湿度：54.3%。","已监测项目未报告异常。"),
+            ("可读取的2组已绑定灯光中，1组开启：客厅灯，0组关闭；状态无法确认：厨房灯。","温度数据不可用。1个有效监测区域平均湿度：54%；数据不可用：次卧、客餐厅。","未确认到异常，但部分项目无法核实；数据不可用：入户门锁。"),
+            ("未配置可读取的灯光角色。","1个有效监测区域平均温度：20℃；数据不可用：主卧、客餐厅。湿度数据不可用。","需要注意：厨房检测到浸水；数据不可用：净水器故障状态。"),
+        )
+        labels=("家庭成员","门锁","灯光","家电","室内环境","安全及异常")
+        for light,env,safety in variants:
+            parts=(family,lock,light,apps,env,safety+scope+"\n"+note)
+            expected="全屋概况\n\n"+"\n\n".join(label+"\n"+part for label,part in zip(labels,parts))
+            for sep in ("","\n"):
+                with self.subTest(light=light,sep=sep):
+                    formatted=format_overview(sep.join(parts))
+                    self.assertEqual(formatted,expected)
+                    self.assertEqual(format_overview(formatted),formatted)
+                    self.assertEqual(formatted.count(note),1)
