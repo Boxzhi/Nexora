@@ -1,0 +1,47 @@
+name: Publish Nexora v1.0.0-alpha.6
+on:
+  push:
+    branches:
+      - release/v1.0.0-alpha.6
+    paths:
+      - .github/workflows/publish-v100-alpha6.yml
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: nexora-v100-alpha6-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    if: github.repository == 'Boxzhi/Nexora' && github.ref == 'refs/heads/release/v1.0.0-alpha.6'
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: Boxzhi/Nexora
+      RELEASE_TAG: v1.0.0-alpha.6
+      RELEASE_SHA: 57b76ed28e874e0f39e2061079a73b794fe15dfb
+    steps:
+      - name: Verify fixed candidate and publish prerelease
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/commits/$RELEASE_SHA" --jq .sha | grep -Fx "$RELEASE_SHA"
+          gh api "repos/$GH_REPO/actions/runs/46589970512" --jq .head_sha | grep -Fx "$RELEASE_SHA"
+          gh api "repos/$GH_REPO/actions/runs/46589970512" --jq .status | grep -Fx completed
+          gh api "repos/$GH_REPO/actions/runs/46589970512/jobs" --jq '.jobs[] | select(.name == "tests" or .name == "hassfest") | .name + ":" + .conclusion' > checks.txt
+          grep -Fx 'tests:success' checks.txt
+          grep -Fx 'hassfest:success' checks.txt
+          gh api "repos/$GH_REPO/contents/custom_components/nexora/manifest.json?ref=$RELEASE_SHA" --jq .content | base64 -d | jq -r .version | grep -Fx "${RELEASE_TAG#v}"
+          if gh release view "$RELEASE_TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+            echo "Release already exists; refusing overwrite."
+            exit 1
+          fi
+          if gh api "repos/$GH_REPO/git/ref/tags/$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Tag already exists; refusing reuse."
+            exit 1
+          fi
+          gh api "repos/$GH_REPO/contents/docs/alpha6-release-notes.md?ref=$RELEASE_SHA" --jq .content | base64 -d > release-notes.md
+          test -s release-notes.md
+          gh release create "$RELEASE_TAG" --repo "$GH_REPO" --target "$RELEASE_SHA" --title "Nexora v1.0.0-alpha.6" --prerelease --latest=false --notes-file release-notes.md
+          gh release view "$RELEASE_TAG" --repo "$GH_REPO" --json url,tagName,isPrerelease,isDraft
