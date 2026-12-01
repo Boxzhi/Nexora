@@ -43,7 +43,7 @@ class NativeOptions(unittest.IsolatedAsyncioTestCase):
         flow=load_flow()()
         flow.config_entry=NS(options={"native_lights":True,"native_appliances":True,"other":"retained"})
         form=await flow.async_step_init()
-        self.assertEqual(dict((k,v) for k,v in form["data_schema"]),{"native_lights":True,"native_appliances":True,"native_utilities":False,"native_home":False,"manage_bindings":False})
+        self.assertEqual(dict((k,v) for k,v in form["data_schema"]),{"native_lights":True,"native_appliances":True,"native_utilities":False,"native_home":False,"manage_bindings":False,"independent_native":False})
         for a,b,c,d in product((False,True),repeat=4):
             data={"native_lights":a,"native_appliances":b,"native_utilities":c,"native_home":d}
             result=await flow.async_step_init(data)
@@ -53,4 +53,4 @@ class NativeOptions(unittest.IsolatedAsyncioTestCase):
         flow=load_flow()()
         flow.config_entry=NS(options={"native_lights":True,"native_appliances":True,"native_utilities":True})
         form=await flow.async_step_init()
-        self.assertEqual(dict((k,v) for k,v in form["data_schema"]),{"native_lights":True,"native_appliances":True,"native_utilities":True,"native_home":False,"manage_bindings":False})
+        self.assertEqual(dict((k,v) for k,v in form["data_schema"]),{"native_lights":True,"native_appliances":True,"native_utilities":True,"native_home":False,"manage_bindings":False,"independent_native":False})

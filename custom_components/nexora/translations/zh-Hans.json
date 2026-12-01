@@ -24,13 +24,14 @@
     "step": {
       "init": {
         "title": "Nexora 查询后端",
-        "description": "Alpha 实验模式：灯光、家电、水电气、全屋状态查询可独立启用内置后端。保留原有句式、Intent Script 及历史缓存；关闭对应选项恢复旧版查询。 勾选管理绑定时进入独立配置流程，不改变后端开关。",
+        "description": "Alpha 实验模式：灯光、家电、水电气、全屋状态查询可独立启用内置后端。保留原有句式、Intent Script 及历史缓存；关闭对应选项恢复旧版查询。 勾选管理绑定时进入独立配置流程，不改变后端开关。 独立预览使用已确认绑定及历史数据源，不执行旧意图或转发备用代理。",
         "data": {
           "native_lights": "启用内置灯光查询（Alpha）",
           "native_appliances": "启用内置家电查询（Alpha）",
           "native_utilities": "启用内置水电气查询（Alpha）",
           "native_home": "启用内置全屋状态查询（Alpha）",
-          "manage_bindings": "管理设备绑定（预览）"
+          "manage_bindings": "管理设备绑定（预览）",
+          "independent_native": "独立 Native 查询（管理员开发预览）"
         }
       },
       "binding_action": {

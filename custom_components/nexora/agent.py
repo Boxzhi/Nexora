@@ -20,7 +20,10 @@ from .diagnostics import RouteDiagnostics
 from .diagnostic_ids import BUILTIN_IDS
 
 from homeassistant.components import conversation
-from homeassistant.components.intent_script.helpers import ScriptIntentHandler
+try:
+    from homeassistant.components.intent_script.helpers import ScriptIntentHandler
+except ImportError:
+    ScriptIntentHandler=None  # Optional legacy migration/compatibility only
 from homeassistant.helpers import intent
 from homeassistant.util import dt as dt_util
 
@@ -374,13 +377,7 @@ class NexoraAgent(conversation.AbstractConversationAgent):
         self._record("local_menu_scene" if plan.title else "local_planner","completed" if composed.primary_completed else "error",started)
         return self._reply(u,cid,composed.text,query=True)
 
-    async def async_process(self,u):
-        """Standard HA Conversation Agent entry; no transport-specific protocols."""
-        started=self.route_diagnostics.clock()
-        cid=u.conversation_id or uuid4().hex
-        key=(u.context.user_id,u.device_id,u.satellite_id,cid)
-        generation=self.menu.followups.begin(key)
-        prior=self.query_context.consume(key) if self.query_context else None
+    async def _request_environment(self,u):
         handlers=[h for h in intent.async_get(self.hass)
                   if type(h) is ScriptIntentHandler and "speech" in h.config
                   and not any(k in h.config for k in ("action","reprompt","card"))]
@@ -401,6 +398,16 @@ class NexoraAgent(conversation.AbstractConversationAgent):
         def visible(cap):
             # Re-evaluate after a lazy light mapping refresh.
             return cap["intent"] in available and self.resolver.status(cap,get_state)!="hidden"
+        return available,visible,get_state
+
+    async def async_process(self,u):
+        """Standard HA Conversation Agent entry; no transport-specific protocols."""
+        started=self.route_diagnostics.clock()
+        cid=u.conversation_id or uuid4().hex
+        key=(u.context.user_id,u.device_id,u.satellite_id,cid)
+        generation=self.menu.followups.begin(key)
+        prior=self.query_context.consume(key) if self.query_context else None
+        available,visible,get_state=await self._request_environment(u)
         if not self.menu.followups.is_current(key,generation):
             return self._reply(u,cid,"查询会话已更新，请重新发送。")
         # Always visit the menu state machine: independent messages cancel old

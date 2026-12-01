@@ -15,7 +15,9 @@ _LOGGER = logging.getLogger(__name__)
 def load_catalogs(local):
     """Load built-in and administrator-supplied catalogs at entry setup."""
     import yaml
-    paths = [Path(__file__).parent / "catalogs", Path(local)]
+    paths = [Path(__file__).parent / "catalogs"]
+    if local is not None:
+        paths.append(Path(local))
     result = []
     for directory in paths:
         for path in sorted(directory.iterdir()) if directory.is_dir() else []:
@@ -45,6 +47,8 @@ def load_bindings(path):
             raise ValueError("Invalid bindings YAML") from err
 
 async def async_setup_entry(hass, entry):
+    if entry.options.get("independent_native") is True:
+        return await _async_setup_independent(hass,entry)
     try:
         catalogs = await hass.async_add_executor_job(load_catalogs, hass.config.path("nexora", "catalogs"))
         menu = Menu(catalogs, settings=entry.data)
@@ -80,9 +84,34 @@ async def async_setup_entry(hass, entry):
     entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
     return True
 
+async def _async_setup_independent(hass,entry):
+    from .independent_agent import IndependentAgent
+    from .independent import IndependentRuntime
+    from .discovery.provider_editor import get_editor
+    from .scene_layout import build_layout
+    try:
+        settings=dict(entry.data)
+        settings["secondary"]=settings.get("secondary") or settings.get("secondary_label") or "第二账户"
+        catalogs=await hass.async_add_executor_job(load_catalogs,None)
+        menu=Menu(catalogs,settings=settings)
+        menu.install_scene_layout(build_layout(menu))
+        editor=get_editor(hass,entry.entry_id)
+        runtime=await hass.async_add_executor_job(IndependentRuntime.from_hass,hass,entry,editor,settings)
+        agent=IndependentAgent(hass,entry.entry_id,menu,entry.data["fallback_agent"],runtime)
+    except (ValueError,TypeError,KeyError,OSError) as err:
+        raise ConfigEntryNotReady("Invalid independent Nexora configuration") from err
+    conversation.async_set_agent(hass,entry,agent)
+    entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
+    return True
+
 async def _async_reload_entry(hass,entry):
     await hass.config_entries.async_reload(entry.entry_id)
 
 async def async_unload_entry(hass, entry):
+    if entry.options.get("independent_native") is True:
+        agent=conversation.async_get_agent(hass,entry.entry_id)
+        runtime=getattr(agent,"runtime",None)
+        if runtime is not None:
+            runtime.closed=True
     conversation.async_unset_agent(hass, entry)
     return True

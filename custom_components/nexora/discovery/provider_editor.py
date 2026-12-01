@@ -285,13 +285,16 @@ def get_editor(hass,entry_id):
     from .scanner import async_scan
     from .storage import create_storage
     from homeassistant.helpers import intent
-    from homeassistant.components.intent_script.helpers import ScriptIntentHandler
     editors=hass.data.setdefault("nexora_provider_editors",{})
     if entry_id not in editors:
         async def sources(inventory):
             # No intent execution. Capture speech-only registered sources,
             # then perform static parsing off the HA event loop.
             raw={}
+            try:
+                from homeassistant.components.intent_script.helpers import ScriptIntentHandler
+            except ImportError:
+                return await hass.async_add_executor_job(lambda:discover_provider_roles(inventory))
             for h in intent.async_get(hass):
                 if (type(h) is not ScriptIntentHandler or h.intent_type not in
                         ("LuxeLightQuery","LuxeApplianceQuery","LuxeUtilityQuery","LuxeHomeQuery")

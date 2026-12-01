@@ -52,13 +52,15 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
                 "native_lights":user_input["native_lights"] is True,
                 "native_appliances":user_input["native_appliances"] is True,
                 "native_utilities":user_input["native_utilities"] is True,
-                "native_home":user_input["native_home"] is True})
+                "native_home":user_input["native_home"] is True,
+                **({"independent_native":user_input["independent_native"] is True} if "independent_native" in user_input else {})})
         return self.async_show_form(step_id="init",data_schema=vol.Schema({
             vol.Required("native_lights",default=self.config_entry.options.get("native_lights",False)):bool,
             vol.Required("native_appliances",default=self.config_entry.options.get("native_appliances",False)):bool,
             vol.Required("native_utilities",default=self.config_entry.options.get("native_utilities",False)):bool,
             vol.Required("native_home",default=self.config_entry.options.get("native_home",False)):bool,
-            vol.Optional("manage_bindings",default=False):bool
+            vol.Optional("manage_bindings",default=False):bool,
+            vol.Optional("independent_native",default=self.config_entry.options.get("independent_native",False)):bool
         }))
 
     def _binding_editor(self):
