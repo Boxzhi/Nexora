@@ -23,9 +23,10 @@ class DiscoveryState:
     catalog:CapabilityCatalog
     alternatives:tuple
     issues:tuple[str,...]
+    provider_roles:object|None=None
 
 class DiscoveryCoordinator:
-    def __init__(self,storage,watcher_factory,*,legacy_sources=None,adapter_rules=(),metric_rules=()):
+    def __init__(self,storage,watcher_factory,*,legacy_sources=None,adapter_rules=(),metric_rules=(),provider_preview=False,adapter_targets=()):
         if legacy_sources is not None and not isinstance(legacy_sources,Mapping):
             raise ValueError("Invalid local template mapping")
         self.storage=storage
@@ -33,6 +34,8 @@ class DiscoveryCoordinator:
         self._legacy_sources=dict(legacy_sources or {})
         self._adapter_rules=adapter_rules
         self._metric_rules=metric_rules
+        self._provider_preview=provider_preview
+        self._adapter_targets=adapter_targets
         self._watcher=watcher_factory(self._on_inventory)
         self._lock=asyncio.Lock()
         self._state=None
@@ -62,8 +65,13 @@ class DiscoveryCoordinator:
         revision=self._revision+1
         # Validate all provider meanings together before replacing a good view.
         CapabilityRegistry(revision,tuple(e.spec for e in catalog.entries))
+        provider_roles=None
+        if self._provider_preview:
+            from .provider_roles import discover_provider_roles
+            provider_roles=discover_provider_roles(inventory,legacy_sources=self._legacy_sources,
+                adapters=adapters,adapter_targets=self._adapter_targets)
         state=DiscoveryState(revision,inventory,view.snapshot,catalog,view.alternatives,
-                              view.issues+adapter_issues+imported.issues+catalog.issues)
+                              view.issues+adapter_issues+imported.issues+catalog.issues,provider_roles)
         self._state=state
         self._revision=revision
         return state

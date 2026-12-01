@@ -95,3 +95,25 @@ class ProviderRolesTests(unittest.TestCase):
         view=p.discover_provider_roles(inventory(),legacy_sources={"LuxeLightQuery":"{{ 1 }}"})
         self.assertFalse(view.proposals)
         self.assertEqual(view.issues,("provider_legacy_schema_invalid",))
+
+    def test_verified_utility_source_retains_all_roles_and_history(self):
+        from test_v100_utility_parity import SOURCE
+        profile=p.utility_extract(SOURCE)
+        view=p.discover_provider_roles(inventory(),legacy_sources={"LuxeUtilityQuery":SOURCE})
+        self.assertFalse(view.issues)
+        self.assertEqual(len(view.proposals),4)
+        self.assertEqual(sum(len(b.roles) for b in view.proposals),len(profile.refs))
+        for key in ("j","l"):
+            b=candidates(view,"utility.e."+key)[0]
+            self.assertEqual(b.name,profile.labels[key])
+            self.assertEqual(next(r.entities[0] for r in b.roles if r.role=="history"),profile.refs["h."+key])
+        self.assertEqual(p.discover_provider_roles(inventory(),legacy_sources={"LuxeUtilityQuery":SOURCE+"changed"}).issues,("provider_legacy_schema_invalid",))
+
+    def test_verified_light_role_identity_and_no_unregistered_alias(self):
+        d={"light.test":["客厅吸顶灯","ke_ting"],"light.other":["未知灯","ke_ting"]}
+        with patch.object(p,"extract",return_value=d):
+            view=p.discover_provider_roles(inventory(ent("light.test",id="known")),legacy_sources={"LuxeLightQuery":"fixture"})
+        self.assertEqual(view.issues,("legacy_light_role_unresolved",))
+        b=candidates(view,"lights.living_ceiling")[0]
+        self.assertEqual(b.roles[0].entities[0].registry_id,"known")
+        self.assertEqual(dict(b.options)["scope"],"ke_ting")

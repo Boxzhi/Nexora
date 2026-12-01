@@ -148,3 +148,20 @@ class IntegrationTests(unittest.IsolatedAsyncioTestCase):
                          "light.new_name")
         self.assertEqual(self.backend.writes,1)
         await self.coordinator.async_close()
+
+    async def test_optional_provider_preview_lifecycle_no_write(self):
+        from types import SimpleNamespace as NS
+        self.inventory=scan((ent("light.test",id="stable",name="客厅吸顶灯",area_id="a"),),
+            (dev(),),(NS(id="a",name="客厅"),),(state("light.test"),))
+        self.coordinator=DiscoveryCoordinator(BindingStorage(self.backend),self.make,provider_preview=True)
+        s=await self.coordinator.async_start()
+        b=next(x for x in s.provider_roles.proposals if x.target.id=="native:lights.living_ceiling")
+        self.assertEqual(b.disposition,BindingDisposition.CANDIDATE)
+        self.assertEqual(self.backend.writes,0)
+        self.assertIsNone(s.bindings.get(b.target))
+        self.refresh(scan((ent("light.renamed",id="stable",name="客厅吸顶灯",area_id="a"),),
+            (dev(),),(NS(id="a",name="客厅"),),()))
+        new=next(x for x in self.coordinator.state.provider_roles.proposals if x.target==b.target)
+        self.assertEqual(new.roles[0].entities[0].entity_id,"light.renamed")
+        self.assertEqual(self.backend.writes,0)
+        await self.coordinator.async_close()
