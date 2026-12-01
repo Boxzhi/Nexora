@@ -180,7 +180,8 @@ def project(snapshot,inventory,*,previous=None):
     labels={}
     for p in ("j","l"):
         cid="utility.e."+p
-        labels[p]=groups.get(cid,("主账户" if p=="j" else "第二账户",{}))[0]
+        label=groups.get(cid,("主账户" if p=="j" else "第二账户",{}))[0]
+        labels[p]=label.removesuffix("电费") or label
         for r in E_METRICS:
             role=get(cid,r)
             if role.refs:urefs["h."+p if r=="history" else "e."+p+"."+r]=role.refs[0]
@@ -209,7 +210,8 @@ def _assess(p,keys,*,all_required=False):
         return Assessment("hidden","not_configured")
     partial=len(selected)!=len(values) or any(r.pending or not r.ready for r in selected)
     readable=all(r.refs for r in values) if all_required else any(r.refs for r in selected)
-    return Assessment("visible" if any(r.ready for r in selected) else "temporary",
+    ready=all(r.ready for r in values) if all_required else any(r.ready for r in selected)
+    return Assessment("visible" if ready else "temporary",
                       "configured" if not partial else "partial_or_unavailable",partial,readable)
 
 def _utility_key(role):
@@ -251,7 +253,9 @@ def assess(p,cap):
                 required+=("phase","cycle","mode")
             if q=="fault":
                 primary=_assess(p,((cid,"power"),),all_required=True)
-                return primary if primary.status=="hidden" else _assess(p,((cid,"message"),(cid,"phase")))
+                if primary.status!="visible":
+                    return primary
+                return _assess(p,((cid,"message"),(cid,"phase")))
             return _assess(p,tuple((cid,r) for r in required),all_required=True)
         if d=="b":
             extra={"heatlevel":"heat","ventlevel":"vent","blowlevel":"blow","target":"heat",
@@ -288,7 +292,7 @@ def assess(p,cap):
         if req.kind=="g" and req.metric=="tier":
             return _assess(p,keys,all_required=True)
         primary=_assess(p,keys[:1])
-        return primary if primary.status=="hidden" else _assess(p,keys)
+        return primary if primary.status!="visible" else _assess(p,keys)
     raise ValueError("Not a built-in provider capability")
 
 def catalog():

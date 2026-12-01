@@ -143,6 +143,7 @@ class ProviderEditor:
         self._sources=sources
         self._lock=asyncio.Lock()
         self._loaded=False
+        self._profiles=None
 
     async def async_open(self):
         async with self._lock:
@@ -157,6 +158,22 @@ class ProviderEditor:
             inventory=self._scan()
             preview=await self._sources(inventory)
             return EditorView(saved,inventory,preview)
+
+    async def async_profiles(self):
+        """Refresh independent projections from the same confirmed storage.
+
+        Does not scan legacy templates or write on discovery. A failed or
+        ambiguous save must be reopened explicitly before another projection.
+        """
+        from .provider_profiles import project
+        async with self._lock:
+            if not self._loaded:
+                await self.storage.async_load()
+                self._loaded=True
+            current=self.storage.snapshot
+            profile=project(current,self._scan(),previous=self._profiles)
+            self._profiles=profile
+            return profile
 
     def _current(self,view):
         current=self.storage.snapshot

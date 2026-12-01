@@ -158,3 +158,70 @@ class ProfilesTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("家电",r.text)
         self.assertNotIn("全屋状态",r.text)
         self.assertIn("未配置",p.coverage_note(query(x,"lights.all.total")))
+
+    async def test_editor_projection_refresh_without_writes(self):
+        from test_v100_binding_storage import Backend
+        from nexora_menu_test.discovery.provider_editor import ProviderEditor,manual_proposal
+        from nexora_menu_test.discovery.storage import BindingStorage
+        backend=Backend()
+        inv=[inventory(ent("light.a",name="客厅吸顶灯",area_id="living"),
+                       states=(state("light.a","on",supported_color_modes=["onoff"]),))]
+        async def sources(i):
+            return roles.discover_provider_roles(i)
+        editor=ProviderEditor(BindingStorage(backend),lambda:inv[0],sources)
+        cid="lights.fixtures.living_ceiling.single_state"
+        self.assertEqual(query(await editor.async_profiles(),cid).status,"hidden")
+        view=await editor.async_open()
+        await editor.async_save(view,manual_proposal(view,"lights.living_ceiling",{"light":["light.a"]}))
+        self.assertEqual(query(await editor.async_profiles(),cid).status,"visible")
+        inv[0]=inventory(ent("light.a"))
+        self.assertEqual(query(await editor.async_profiles(),cid).status,"temporary")
+        self.assertEqual(query(await editor.async_profiles(),"lights.fixtures.living_ceiling.brightness").status,"hidden")
+        self.assertEqual(backend.writes,1)
+        await editor.async_exclude(await editor.async_open(),"lights.living_ceiling")
+        self.assertEqual(query(await editor.async_profiles(),cid).status,"hidden")
+        self.assertEqual(backend.writes,2)
+
+    async def test_full_home_projection_preserves_all_original_replies(self):
+        from home_profiles import profile
+        from nexora_menu_test.providers.home.bindings import build
+        from nexora_menu_test.providers.home.contract import registry
+        d=fixture()
+        with patch.object(roles,"extract",return_value=d):
+            proposals=roles.discover_provider_roles(inventory(),legacy_sources={"LuxeHomeQuery":"fixture"}).proposals
+        bs=tuple(replace(b,origin=BindingOrigin.CONFIRMED,disposition=BindingDisposition.ACTIVE) for b in proposals if b.roles)
+        # Build a registry for each original reference without changing the
+        # state-only identity if the source was originally unregistered.
+        refs={e for b in bs for r in b.roles for e in r.entities}
+        i=inventory(states=tuple(state(e.entity_id) for e in refs))
+        projected=p.project(snap(*bs),i)
+        reader=Reader()
+        original=build(d,reader)
+        for mode in ("normal","all_on","missing"):
+            reader.values=profile(d,mode)
+            for c in registry().values():
+                slots=c["slots"]
+                req=HomeRequest(slots["luxe_home_query"],slots["luxe_home_target"])
+                expected=await home.evaluate(req,original,reader)
+                actual=await home.evaluate(req,projected.home,reader)
+                self.assertEqual(actual.speech,expected.speech,(mode,c["id"]))
+
+    async def test_full_utility_projection_preserves_all_original_replies(self):
+        from test_v100_utility_parity import Reader as UReader,profile,NOW,slots_for
+        from types import SimpleNamespace
+        from nexora_menu_test.providers.utilities.contract import registry,request_for
+        original=roles.utility_extract(SOURCE)
+        proposals=roles.discover_provider_roles(inventory(),legacy_sources={"LuxeUtilityQuery":SOURCE}).proposals
+        bs=tuple(replace(b,origin=BindingOrigin.CONFIRMED,disposition=BindingDisposition.ACTIVE) for b in proposals)
+        refs={e for b in bs for r in b.roles for e in r.entities}
+        projected=p.project(snap(*bs),inventory(states=tuple(state(e.entity_id) for e in refs)))
+        reader=UReader()
+        contracts=registry()
+        for mode in ("normal","missing","stale"):
+            profile(reader,original,NOW,mode)
+            for c in contracts.values():
+                reply=SimpleNamespace(capability=c["id"],slots=slots_for(c,NOW))
+                req=request_for(c,reply,contracts,NOW.date())
+                expected=await util.evaluate(req,original,reader,NOW)
+                actual=await util.evaluate(req,projected.utilities,reader,NOW)
+                self.assertEqual(actual.speech,expected.speech,(mode,c["id"]))
