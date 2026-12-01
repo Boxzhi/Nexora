@@ -7,12 +7,16 @@ from .safety import alerts
 
 def light_summary(d,r):
     on,off,u=[],[],[]
-    for n,eid in d["lights"].items():
+    configured={n:e for n,e in d["lights"].items() if e is not None}
+    if not configured:
+        return "未配置可读取的灯光角色。"
+    total=len(configured)
+    for n,eid in configured.items():
         s=r.state(eid)
         (on if s=="on" else off if s=="off" else u).append(n)
-    if len(off)==15:
-        return "15组灯光均已关闭。"
-    return (f"15组灯光中，{len(on)}组开启"+("："+"、".join(on) if on else "")
+    if len(off)==total:
+        return f"{total}组灯光均已关闭。"
+    return (f"{total}组灯光中，{len(on)}组开启"+("："+"、".join(on) if on else "")
             +f"，{len(off)}组关闭"+("；状态无法确认："+"、".join(u) if u else "")+"。")
 
 def app_summary(d,r,running=False,compact=False):

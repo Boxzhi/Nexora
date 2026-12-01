@@ -28,6 +28,7 @@ class Bindings:
     refs: Mapping
     electric: Mapping
     gas: Mapping
+    partial: bool=False
 
 def extract(source,reader=None):
     if not isinstance(source,str) or len(source)>128000:

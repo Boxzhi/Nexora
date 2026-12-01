@@ -1,0 +1,270 @@
+"""Immutable identity-bound provider profiles from explicit binding decisions.
+
+No YAML, template rendering, device services or automatic binding.
+Stage 8.9/8.10 will connect these profiles to the production Agent.
+"""
+from dataclasses import dataclass
+from types import MappingProxyType
+from collections.abc import Mapping
+from ..core.bindings import BindingSnapshot,BindingDisposition,BindingOrigin
+from ..binding_extractor import APP_FIELDS
+from ..capability import DIM
+from ..providers.lights.bridge import build_profile as light_profile
+from ..providers.appliances.provider import build_bindings as appliance_profile
+from ..providers.home import bindings as hb
+from ..providers.home.contract import Request as HomeRequest
+from ..providers.home.provider import select as home_select
+from ..providers.utilities.bindings import Bindings as UtilityBindings
+from ..providers.utilities.metrics import ELECTRIC,GAS
+from ..providers.utilities.contract import Request as UtilityRequest
+from ..providers.utilities.provider import select as utility_select
+from .provider_roles import GROUPS,HOME_LIGHT_KEYS,LIGHT_ROOMS,SCOPES,E_METRICS,G_METRICS
+from .provider_editor import cid_for,options_for,check_collisions
+from .resolver import IdentityResolver,ResolutionStatus
+
+@dataclass(frozen=True,slots=True)
+class Role:
+    configured:bool
+    refs:tuple=()
+    statuses:tuple=()
+    modes:frozenset|None=None
+
+    @property
+    def pending(self):
+        return any(s in (ResolutionStatus.MISSING,ResolutionStatus.TEMPORARY) for s in self.statuses)
+    @property
+    def ready(self):
+        return any(s==ResolutionStatus.READY for s in self.statuses)
+    @property
+    def eligible(self):
+        return bool(self.refs) or self.pending
+
+EMPTY=Role(False)
+
+class _Reader:
+    """Use the exact stable references, never bind a recycled entity name."""
+    def __init__(self,refs):
+        self.refs={}
+        for ref in refs:
+            if ref.entity_id in self.refs and self.refs[ref.entity_id]!=ref:
+                raise ValueError("Conflicting provider identity")
+            self.refs[ref.entity_id]=ref
+    def reference(self,eid):
+        return self.refs[eid]
+
+def _freeze(value):
+    if isinstance(value,dict):
+        return MappingProxyType({k:_freeze(v) for k,v in value.items()})
+    if isinstance(value,(list,tuple)):
+        return tuple(_freeze(v) for v in value)
+    return value
+
+@dataclass(frozen=True,slots=True)
+class Profiles:
+    revision:int
+    groups:Mapping
+    roles:Mapping
+    lights:object
+    light_targets:Mapping
+    appliances:BindingSnapshot
+    home:hb.Bindings
+    utilities:UtilityBindings
+    home_requirements:Mapping
+
+def _home_shape(one,many,options):
+    d={}
+    d["family"]={n:many("home.family."+n,"tracker") for n in hb.FAMILY}
+    d["climate"]={n:{r:one("home.environment."+n,r) for r in ("temp","hum")} for n in hb.CLIMATE}
+    d["rooms"]={n:{"kind":options("home.presence."+n).get("sensor_kind"),
+                    **{r:one("home.presence."+n,r) for r in ("presence","lux","present","absent")}} for n in hb.ROOMS}
+    for key,prefix,names,role in (("batteries","battery",hb.BATTERIES,"battery"),("water","water",("厨房","阳台"),"moisture"),
+        ("curtains","curtain",hb.CLIMATE,"cover")):
+        d[key]={n:one("home."+prefix+"."+n,role) for n in names}
+    d["lights"]={n:one("home.light."+k,"light") for n,k in HOME_LIGHT_KEYS}
+    d["app"]={k:{r:one("home.appliance."+k,r) for r in roles} for k,roles in hb.APP.items()}
+    d["phases"]=hb.PHASES
+    for key,cid,role in (("lock","home.lock","lock"),("lockevent","home.lock","event"),("lid","home.lid","contact"),
+                          ("heater","home.heater","main"),("protector","home.protector","fault"),("gasdebt","home.gasdebt","debt")):
+        d[key]=one(cid,role)
+    o=options("home.utility")
+    labels=(o.get("e1_label","主账户电费"),o.get("e2_label","第二账户电费"),"燃气费","水费")
+    if len(set(labels))!=4:
+        raise ValueError("Overlapping Home account labels")
+    d["utility"]={n:one("home.utility",r) for n,r in zip(labels,("e1","e2","g","w"))}
+    return d
+
+def project(snapshot,inventory,*,previous=None):
+    if not isinstance(snapshot,BindingSnapshot):
+        raise ValueError("Invalid provider snapshot")
+    check_collisions(snapshot.bindings,inventory)
+    resolver=IdentityResolver(inventory)
+    info={e.ref.identity:e for e in inventory.entities}
+    groups={}
+    roles={}
+    for b in snapshot.bindings:
+        if not b.target.id.startswith("native:"):
+            continue
+        cid=cid_for(b)
+        if b.disposition!=BindingDisposition.ACTIVE or b.origin not in (BindingOrigin.MANUAL,BindingOrigin.CONFIRMED):
+            continue
+        spec=GROUPS[cid]
+        opts=options_for(cid,dict(b.options),{r.role:r.entities for r in b.roles})
+        groups[cid]=(b.name,MappingProxyType(dict(opts)))
+        for r in b.roles:
+            domain=dict(spec.domains).get(r.role)
+            if (domain is None or len(r.entities)>(32 if r.role in spec.multiple else 1)
+                or any(e.attribute is not None or e.entity_id.split(".")[0] not in domain.split("|") for e in r.entities)):
+                raise ValueError("Invalid persisted role")
+            refs=[];statuses=[];modes=None
+            for ref in r.entities:
+                result=resolver.resolve(ref)
+                resolved=result.resolved
+                if resolved and (ref.identity!=resolved.identity or resolved.entity_id.split(".")[0] not in domain.split("|")):
+                    resolved=None
+                    statuses.append(ResolutionStatus.MISSING)
+                else:
+                    statuses.append(result.status)
+                if resolved:
+                    refs.append(resolved)
+                    modes=info[resolved.identity].color_modes
+                    if modes is None and previous is not None and resolved.entity_id.startswith("light."):
+                        prior=previous.roles.get((cid,r.role),EMPTY)
+                        if any(e.identity==resolved.identity for e in prior.refs):
+                            modes=prior.modes
+            roles[cid,r.role]=Role(True,tuple(refs),tuple(statuses),modes)
+
+    def get(cid,r):
+        return roles.get((cid,r),EMPTY)
+    def opts(cid):
+        return groups.get(cid,("",{}))[1]
+    def one(cid,r):
+        refs=get(cid,r).refs
+        return refs[0].entity_id if refs else None
+    def many(cid,r):
+        role=get(cid,r)
+        return tuple(e.entity_id for e in role.refs)+(None,)*(len(role.statuses)-len(role.refs))
+
+    reader=_Reader(ref for role in roles.values() for ref in role.refs)
+    rows=[];targets={}
+    for k in LIGHT_ROOMS:
+        cid="lights."+k
+        eid=one(cid,"light")
+        if eid:
+            rows.append((eid,groups[cid][0],SCOPES[LIGHT_ROOMS[k]]))
+            targets["lights.fixtures."+k]=eid
+    lights=light_profile(tuple(rows),reader) if rows else None
+    apps=[]
+    for cid,(name,_) in sorted(groups.items()):
+        if cid.startswith("appliance."):
+            ids=tuple((r,one(cid,r)) for r,_ in GROUPS[cid].domains if one(cid,r))
+            if ids:
+                apps.append((cid.split(".")[-1],name,ids))
+    appliances=appliance_profile(tuple(apps),reader)
+
+    hd=_home_shape(one,many,opts)
+    home_refs={}
+    def collect(value):
+        if isinstance(value,dict):
+            for v in value.values():collect(v)
+        elif isinstance(value,(tuple,list)):
+            for v in value:collect(v)
+        elif isinstance(value,str) and value in reader.refs:
+            home_refs[value]=reader.refs[value]
+    collect(hd)
+    home=hb.Bindings(_freeze(hd),MappingProxyType(home_refs))
+    symbolic=_freeze(_home_shape(lambda c,r:(c,r),lambda c,r:((c,r),),opts))
+
+    urefs={}
+    labels={}
+    for p in ("j","l"):
+        cid="utility.e."+p
+        labels[p]=groups.get(cid,("主账户" if p=="j" else "第二账户",{}))[0]
+        for r in E_METRICS:
+            role=get(cid,r)
+            if role.refs:urefs["h."+p if r=="history" else "e."+p+"."+r]=role.refs[0]
+    for r in G_METRICS:
+        role=get("utility.g",r)
+        if role.refs:urefs["h.g" if r=="history" else "g."+r]=role.refs[0]
+    for r in ("balance","bill"):
+        role=get("utility.w",r)
+        if role.refs:urefs["w."+r]=role.refs[0]
+    utilities=UtilityBindings(MappingProxyType(labels),MappingProxyType(urefs),ELECTRIC,GAS,partial=True)
+    return Profiles(snapshot.revision,MappingProxyType(groups),MappingProxyType(roles),lights,
+                    MappingProxyType(targets),appliances,home,utilities,symbolic)
+
+@dataclass(frozen=True,slots=True)
+class Assessment:
+    status:str
+    reason:str
+    partial:bool=False
+    readable:bool=False
+
+def _assess(p,keys,*,all_required=False):
+    keys=tuple(dict.fromkeys(keys))
+    values=[p.roles.get(k,EMPTY) for k in keys]
+    selected=[r for r in values if r.eligible]
+    if not selected or (all_required and len(selected)!=len(values)):
+        return Assessment("hidden","not_configured")
+    partial=len(selected)!=len(values) or any(r.pending or not r.ready for r in selected)
+    readable=all(r.refs for r in values) if all_required else any(r.refs for r in selected)
+    return Assessment("visible" if any(r.ready for r in selected) else "temporary",
+                      "configured" if not partial else "partial_or_unavailable",partial,readable)
+
+def _utility_key(role):
+    if role.startswith("h."):
+        p=role[2:]
+        return ("utility.g" if p=="g" else "utility.e."+p,"history")
+    prefix,_,r=role.rpartition(".")
+    return ("utility."+prefix,r)
+
+def assess(p,cap):
+    """Evaluate a registered capability; caller validates catalog identity."""
+    slots=cap["slots"];intent=cap["intent"]
+    if intent=="LuxeLightQuery":
+        metric=slots["light_query"]
+        if cap.get("native_slots"):
+            cid="lights."+cap["category"].split(".")[-1]
+            role=p.roles.get((cid,"light"),EMPTY)
+            if role.modes and ((metric=="brightness" and not role.modes&DIM) or
+                              (metric=="temperature" and "color_temp" not in role.modes)):
+                return Assessment("hidden","unsupported_light_feature")
+            return _assess(p,((cid,"light"),))
+        scope=slots["luxe_light_scope"]
+        return _assess(p,tuple(("lights."+k,"light") for k,room in LIGHT_ROOMS.items() if scope=="all" or SCOPES[room]==scope))
+    if intent=="LuxeApplianceQuery":
+        d,q=slots["luxe_appliance_device"],slots["luxe_appliance_query"]
+        if d=="ac":
+            return _assess(p,(("appliance.m","main"),("appliance.s","main")),all_required=True)
+        roles=("main",) if d in ("m","s") or d=="f" and q in ("status","speed","mode") else APP_FIELDS[d].get(q,(q,))
+        return _assess(p,tuple(("appliance."+d,r) for r in roles))
+    if intent=="LuxeHomeQuery":
+        q,t=slots["luxe_home_query"],slots["luxe_home_target"]
+        if q=="windows":
+            return Assessment("hidden","unsupported_window_query")
+        if q.startswith("duration"):
+            kind=p.home_requirements["rooms"][t]["kind"]
+            if kind=="es5":
+                return Assessment("hidden","unsupported_duration")
+            if kind not in ("es3","radar"):
+                return Assessment("hidden","not_configured")
+            cid="home.presence."+t
+            if q=="duration":
+                for keys in (((cid,"presence"),),((cid,"present"),(cid,"absent"))):
+                    result=_assess(p,keys)
+                    if result.status=="hidden":
+                        return result
+                return _assess(p,((cid,"presence"),(cid,"present"),(cid,"absent")))
+            return _assess(p,((cid,"presence"),(cid,"present" if q=="duration_present" else "absent")),all_required=True)
+        _,keys=home_select(HomeRequest(q,t),p.home_requirements)
+        return _assess(p,keys)
+    if intent=="LuxeUtilityQuery":
+        req=UtilityRequest(slots["utility_kind"],slots["utility_metric"],slots["luxe_utility_property"],slots.get("utility_period",""))
+        _,roles=utility_select(req,p.utilities)
+        keys=tuple(_utility_key(r) for r in roles)
+        if req.kind=="all" or req.metric=="update" and req.kind=="w":
+            return _assess(p,keys)
+        if req.kind=="g" and req.metric=="tier":
+            return _assess(p,keys,all_required=True)
+        primary=_assess(p,keys[:1])
+        return primary if primary.status=="hidden" else _assess(p,keys)
+    raise ValueError("Not a built-in provider capability")

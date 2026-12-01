@@ -35,7 +35,7 @@ class Readings:
         return row.attributes.get(key) if row is not None else None
 
 async def read(reader,bindings,ids):
-    ids=tuple(dict.fromkeys(ids))
+    ids=tuple(dict.fromkeys(e for e in ids if e is not None))
     refs=tuple(bindings.refs[e] for e in ids)
     selected=getattr(reader,"async_read_selected",None)
     rows=await selected(refs,ATTRS) if callable(selected) else await reader.async_read_many(refs)

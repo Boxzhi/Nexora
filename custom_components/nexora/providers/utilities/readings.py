@@ -68,6 +68,8 @@ ATTRIBUTES=frozenset(("last_reset","arrears","last_successful_fetch","usage","ch
 
 async def read_roles(reader,bindings,roles):
     roles=tuple(dict.fromkeys(roles))
+    if getattr(bindings,'partial',False):
+        roles=tuple(r for r in roles if r in bindings.refs)
     refs=tuple(bindings.refs[r] for r in roles)
     selected=getattr(reader,"async_read_selected",None)
     rows=await selected(refs,ATTRIBUTES) if callable(selected) else await reader.async_read_many(refs)
