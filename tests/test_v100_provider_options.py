@@ -84,3 +84,24 @@ class ProviderOptionsTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("light.a",labels["0"])
         self.assertIn("light.b",labels["1"])
         self.assertEqual(self.backend.writes,0)
+
+    async def test_alpha7_import_flow_exposes_preflight_and_final_skip_reasons(self):
+        from dataclasses import replace
+        from nexora_menu_test.discovery.provider_roles import proposal
+        from nexora_menu_test.core.bindings import EntityRef,BindingOrigin
+        async def sources(i):
+            result=discover_provider_roles(i)
+            legacy=proposal("home.lid",{"contact":(EntityRef("sensor.missing"),)},
+                            BindingOrigin.LEGACY,options=(("invert_contact",True),))
+            return replace(result,proposals=result.proposals+(legacy,))
+        self.editor._sources=sources
+        await self.enter()
+        form=await self.flow.async_step_binding_action({"action":"import"})
+        p=form["description_placeholders"]
+        self.assertEqual((p["count"],p["issues"],p["imported"],p["preserved"],p["unresolved"]),("1","0","0","0","1"))
+        self.assertIn("missing_entity contact sensor.missing",p["details"])
+        self.assertEqual(self.backend.writes,0)
+        form=await self.flow.async_step_binding_import({"confirm":True})
+        self.assertEqual(form["step_id"],"binding_result")
+        self.assertEqual(form["description_placeholders"]["details"],p["details"])
+        self.assertEqual(self.backend.writes,0)

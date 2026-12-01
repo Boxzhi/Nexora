@@ -177,14 +177,14 @@
       },
       "binding_import": {
         "title": "导入原有映射",
-        "description": "已校验原始映射候选：{count} 组，发现问题：{issues} 项。仅补充未配置角色组，已保存及排除的决定不覆盖。无法解析或冲突的角色组将跳过。单组映射可在确认候选中查看。",
+        "description": "原始映射候选：{count} 组；模板解析问题：{issues} 项。\n\n预计保存 {imported} 组，保留 {preserved} 组，跳过 {unresolved} 组。保留已有保存和排除决定；临时不可用但身份有效的实体仍可导入。\n\n跳过详情（角色组：原因、角色、实体）：\n\n{details}\n\n原因：missing_entity=实体不存在；disabled_entity=实体已禁用；identity_changed=身份或类型变化；duplicate_candidate=候选重复；empty_binding=空映射；invalid_mapping=映射无效；conflict_saved=与已保存绑定冲突；conflict_candidates=新候选之间冲突。",
         "data": {
           "confirm": "确认批量导入"
         }
       },
       "binding_result": {
         "title": "导入结果",
-        "description": "已保存 {imported} 组，保留原有决定 {preserved} 组，跳过 {unresolved} 组。数据已写入本地绑定存储；现有查询后端尚未切换。",
+        "description": "已保存 {imported} 组，保留原有决定 {preserved} 组，跳过 {unresolved} 组。查询后端设置未改变。\n\n跳过详情：\n\n{details}\n\n原因：missing_entity=实体不存在；disabled_entity=实体已禁用；identity_changed=身份或类型变化；duplicate_candidate=候选重复；empty_binding=空映射；invalid_mapping=映射无效；conflict_saved=与已保存绑定冲突；conflict_candidates=新候选之间冲突。",
         "data": {}
       },
       "history_config": {
@@ -207,6 +207,7 @@
     "error": {
       "binding_invalid": "请选择有效操作及角色组",
       "binding_confirm_required": "需要明确确认",
+      "binding_preview_changed": "预检后的映射或实体校验结果已变化，本次未保存。请关闭并重新打开配置，查看新预检后再确认。",
       "binding_save_failed": "保存失败：请检查角色、实体身份或配置版本，必要时关闭并重新打开配置。",
       "history_invalid": "数据源配置无效，检查数字后缀及账户是否重叠。"
     },

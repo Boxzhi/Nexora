@@ -177,14 +177,14 @@
       },
       "binding_import": {
         "title": "Import legacy bindings",
-        "description": "Verified legacy candidates: {count}; discovery issues: {issues}. Only fill unconfigured groups; preserve saved and excluded decisions. Unresolved or conflicting groups are skipped. Review individual mappings in Confirm candidate.",
+        "description": "Legacy candidates: {count}; source discovery issues: {issues}.\n\nExpected: save {imported}, preserve {preserved}, skip {unresolved}. Existing saved and excluded decisions are preserved; temporarily unavailable entities with valid identities may be imported.\n\nSkipped groups (group: reason, role, entity):\n\n{details}\n\nReasons: missing_entity, disabled_entity, identity_changed, duplicate_candidate, empty_binding, invalid_mapping, conflict_saved (saved binding conflict), conflict_candidates (new candidate conflict).",
         "data": {
           "confirm": "Confirm import"
         }
       },
       "binding_result": {
         "title": "Import result",
-        "description": "Saved {imported} groups, preserved {preserved}, skipped {unresolved}. Data is already committed to local binding storage; the query backend has not switched.",
+        "description": "Saved {imported} groups, preserved {preserved}, skipped {unresolved}. Query backend settings are unchanged.\n\nSkipped groups:\n\n{details}\n\nReasons: missing_entity, disabled_entity, identity_changed, duplicate_candidate, empty_binding, invalid_mapping, conflict_saved (saved binding conflict), conflict_candidates (new candidate conflict).",
         "data": {}
       },
       "history_config": {
@@ -207,6 +207,7 @@
     "error": {
       "binding_invalid": "Choose a valid action and group",
       "binding_confirm_required": "Explicit confirmation required",
+      "binding_preview_changed": "Legacy mappings or validation results changed. Nothing was saved. Reopen the editor and review a new preview before confirming.",
       "binding_save_failed": "Save failed: check role, entity identity or revision; reopen the editor if needed.",
       "history_invalid": "Invalid source configuration or overlapping account selectors."
     },

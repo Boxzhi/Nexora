@@ -246,8 +246,10 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
 
     async def async_step_binding_import(self,user_input=None):
         from .core.bindings import BindingOrigin
+        from .discovery.provider_editor import preview_import,import_details,ImportPreviewChanged
         preview=self._binding_view.preview
         legacy=tuple(b for b in preview.proposals if b.origin==BindingOrigin.LEGACY)
+        report=preview_import(self._binding_view)
         errors={}
         if user_input is not None:
             if user_input.get("confirm") is not True:
@@ -256,20 +258,25 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
                 try:
                     self._binding_import_report=await self._binding_editor().async_import(self._binding_view)
                     return await self.async_step_binding_result()
+                except ImportPreviewChanged:
+                    errors["base"]="binding_preview_changed"
                 except (ValueError,TypeError,RuntimeError,OSError):
                     errors["base"]="binding_save_failed"
         return self.async_show_form(step_id="binding_import",
             data_schema=vol.Schema({vol.Required("confirm",default=False):bool}),
-            description_placeholders={"count":str(len(legacy)),"issues":str(len(preview.issues))},
+            description_placeholders={"count":str(len(legacy)),"issues":str(len(preview.issues)),
+                                      "imported":str(report.imported),"preserved":str(report.preserved),
+                                      "unresolved":str(report.unresolved),"details":import_details(report)},
             errors=errors)
 
     async def async_step_binding_result(self,user_input=None):
         if user_input is not None:
             return self._binding_done()
+        from .discovery.provider_editor import import_details
         r=self._binding_import_report
         return self.async_show_form(step_id="binding_result",data_schema=vol.Schema({}),
             description_placeholders={"imported":str(r.imported),"preserved":str(r.preserved),
-                                      "unresolved":str(r.unresolved)})
+                                      "unresolved":str(r.unresolved),"details":import_details(r)})
 
     async def _history_preview(self,config):
         from .providers.utilities.history_audit import async_preview

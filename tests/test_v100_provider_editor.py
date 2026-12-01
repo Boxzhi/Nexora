@@ -6,7 +6,7 @@ from test_v100_binding_storage import Backend
 from test_v100_provider_roles import inventory,candidates
 from test_v100_discovery_scanner import ent
 from nexora_menu_test.discovery import provider_roles as p
-from nexora_menu_test.discovery.provider_editor import ProviderEditor,manual_proposal
+from nexora_menu_test.discovery.provider_editor import ProviderEditor,manual_proposal,preview_import,import_details,ImportPreviewChanged
 from nexora_menu_test.discovery.storage import BindingStorage
 from nexora_menu_test.core.bindings import BindingOrigin,BindingDisposition,EntityRef
 
@@ -132,3 +132,65 @@ class EditorTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError):
             await self.editor.async_save(view,b)
         self.assertEqual(self.backend.writes,0)
+
+    async def test_alpha7_import_preview_matches_commit_and_explains_skips(self):
+        self.inv=inventory(ent("light.a",id="stable"),ent("light.b",id="other",disabled_by="user"),
+                           ent("light.c",id="temp"))
+        self.legacy=(
+            p.proposal(CID,{"light":(EntityRef("light.a","stable"),)},BindingOrigin.LEGACY),
+            p.proposal("lights.living_spot",{"light":(EntityRef("light.b","other"),)},BindingOrigin.LEGACY),
+            p.proposal("home.lid",{"contact":(EntityRef("sensor.missing"),)},BindingOrigin.LEGACY,options=(("invert_contact",True),)),
+            p.proposal("home.family.爷爷",{},BindingOrigin.LEGACY),
+            p.proposal("home.light.living_ceiling",{"light":(EntityRef("light.c","temp"),)},BindingOrigin.LEGACY),
+        )
+        view=await self.editor.async_open()
+        preview=preview_import(view)
+        self.assertEqual((preview.imported,preview.preserved,preview.unresolved),(3,0,2))
+        self.assertEqual(self.backend.writes,0)
+        details=import_details(preview)
+        self.assertIn("lights.living_spot: disabled_entity light light.b",details)
+        self.assertIn("home.lid: missing_entity contact sensor.missing",details)
+        self.assertEqual(await self.editor.async_import(view),preview)
+        view=await self.editor.async_open()
+        report=preview_import(view)
+        self.assertEqual((report.imported,report.preserved,report.unresolved),(0,3,2))
+        self.assertEqual(await self.editor.async_import(view),report)
+        self.assertEqual(self.backend.writes,1)
+
+    async def test_alpha7_validation_change_rejects_unreviewed_import(self):
+        self.legacy=(p.proposal(CID,{"light":(EntityRef("light.a","stable"),)},BindingOrigin.LEGACY),)
+        view=await self.editor.async_open()
+        self.assertEqual(preview_import(view).imported,1)
+        self.inv=inventory(ent("light.a",id="stable",disabled_by="user"))
+        with self.assertRaises(ImportPreviewChanged):
+            await self.editor.async_import(view)
+        self.assertEqual(self.backend.writes,0)
+        fresh=await self.editor.async_open()
+        self.assertEqual(preview_import(fresh).unresolved,1)
+        self.assertEqual(await self.editor.async_import(fresh),preview_import(fresh))
+        self.assertEqual(self.backend.writes,0)
+        self.inv=inventory(ent("light.a",id="stable"))
+        with self.assertRaises(ImportPreviewChanged):
+            await self.editor.async_import(fresh)
+        self.assertEqual(self.backend.writes,0)
+        updated=await self.editor.async_open()
+        self.assertEqual((await self.editor.async_import(updated)).imported,1)
+
+    async def test_alpha7_preview_conflict_reasons_preserve_existing(self):
+        view=await self.editor.async_open()
+        await self.editor.async_save(view,manual_proposal(view,CID,{"light":["light.a"]}))
+        a=EntityRef("light.a","stable")
+        b=EntityRef("light.b","other")
+        self.legacy=(
+            p.proposal("lights.living_spot",{"light":(a,)},BindingOrigin.LEGACY),
+            p.proposal("lights.living_strip",{"light":(b,)},BindingOrigin.LEGACY),
+            p.proposal("lights.dining_fan",{"light":(b,)},BindingOrigin.LEGACY),
+        )
+        view=await self.editor.async_open()
+        report=preview_import(view)
+        self.assertEqual((report.imported,report.unresolved),(0,3))
+        self.assertEqual({x.group:x.issues[0].code for x in report.details},
+                         {"lights.living_spot":"conflict_saved","lights.living_strip":"conflict_candidates",
+                          "lights.dining_fan":"conflict_candidates"})
+        self.assertEqual(await self.editor.async_import(view),report)
+        self.assertEqual(self.backend.writes,1)

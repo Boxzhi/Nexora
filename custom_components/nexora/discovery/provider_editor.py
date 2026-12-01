@@ -17,10 +17,31 @@ class EditorView:
     preview:object
 
 @dataclass(frozen=True,slots=True)
+class ImportIssue:
+    code:str
+    role:str=""
+    entity_id:str=""
+
+@dataclass(frozen=True,slots=True)
+class ImportSkip:
+    group:str
+    issues:tuple
+
+@dataclass(frozen=True,slots=True)
 class ImportReport:
     imported:int
     preserved:int
     unresolved:int
+    details:tuple=()
+
+class BindingValidationError(ValueError):
+    def __init__(self,issues):
+        super().__init__("Missing, disabled or changed entity identity")
+        self.issues=tuple(issues)
+
+class ImportPreviewChanged(ValueError):
+    """Require a new reviewed preview before any changed import."""
+
 
 def cid_for(binding):
     cid=binding.target.id.removeprefix("native:")
@@ -69,18 +90,24 @@ def validate(binding,inventory,*,origin):
         raise ValueError("Empty selection; use explicit exclusion")
     resolver=IdentityResolver(inventory)
     refs={}
+    issues=[]
     for r in binding.roles:
         out=[]
         for e in r.entities:
             # Check domain both before and after stable-id resolution.
             resolved=resolver.resolve(e)
             if resolved.status not in (ResolutionStatus.READY,ResolutionStatus.TEMPORARY):
-                raise ValueError("Missing or disabled entity")
+                issues.append(ImportIssue("disabled_entity" if resolved.status==ResolutionStatus.DISABLED
+                                          else "missing_entity",r.role,e.entity_id))
+                continue
             if (e.registry_id is None and resolved.resolved.registry_id is not None
                     or e.entity_id.split(".")[0]!=resolved.resolved.entity_id.split(".")[0]):
-                raise ValueError("Entity domain changed")
+                issues.append(ImportIssue("identity_changed",r.role,e.entity_id))
+                continue
             out.append(resolved.resolved)
         refs[r.role]=tuple(out)
+    if issues:
+        raise BindingValidationError(issues)
     if len(refs.get("tracker",()))>32:
         raise ValueError("Too many trackers")
     opts=options_for(cid,dict(binding.options),refs)
@@ -135,6 +162,86 @@ def manual_proposal(view,cid,selections,*,name=None,options=None):
         refs[role]=tuple(chosen)
     opts=options_for(cid,options or {},{k:v for k,v in refs.items() if v})
     return proposal(cid,refs,BindingOrigin.MANUAL,name=name,options=opts)
+
+def _legacy_candidates(preview):
+    return tuple(b for b in preview.proposals if b.origin==BindingOrigin.LEGACY)
+
+def _plan_import(current,inventory,candidates):
+    """Pure plan used for both reviewed preview and final commit.
+
+    No source calls, persistence, or state changes. Counts are per candidate
+    (normally one per group); an ambiguous group may have multiple skips.
+    """
+    selected=list(current.bindings)
+    existing={b.target for b in selected}
+    eligible=[]
+    preserved=0
+    details=[]
+    def skip(binding,*issues):
+        details.append(ImportSkip(binding.target.id.removeprefix("native:"),tuple(issues)))
+    counts={}
+    for b in candidates:
+        counts[b.target]=counts.get(b.target,0)+1
+    for b in candidates:
+        if b.target in existing:
+            preserved+=1
+            continue
+        if counts[b.target]!=1:
+            skip(b,ImportIssue("duplicate_candidate"))
+            continue
+        try:
+            if not b.roles:
+                # Preserve explicitly empty legacy family membership.
+                if not cid_for(b).startswith("home.family."):
+                    skip(b,ImportIssue("empty_binding"))
+                    continue
+                chosen=replace(proposal(cid_for(b),{},BindingOrigin.CONFIRMED),
+                               disposition=BindingDisposition.EXCLUDED)
+            else:
+                chosen=validate(b,inventory,origin=BindingOrigin.CONFIRMED)
+        except BindingValidationError as err:
+            skip(b,*err.issues)
+            continue
+        except ValueError:
+            skip(b,ImportIssue("invalid_mapping"))
+            continue
+        try:
+            check_collisions((*selected,chosen),inventory)
+        except ValueError:
+            skip(b,ImportIssue("conflict_saved"))
+            continue
+        eligible.append(chosen)
+    conflicts=set()
+    for i,a in enumerate(eligible):
+        for b in eligible[i+1:]:
+            try:
+                check_collisions((a,b),inventory)
+            except ValueError:
+                conflicts.update((a.target,b.target))
+    imported=0
+    for b in eligible:
+        if b.target in conflicts:
+            skip(b,ImportIssue("conflict_candidates"))
+            continue
+        selected.append(b)
+        imported+=1
+    return tuple(selected),ImportReport(imported,preserved,len(details),tuple(details))
+
+def preview_import(view):
+    """Evaluate all legacy candidates against the reviewed inventory."""
+    return _plan_import(view.snapshot,view.inventory,_legacy_candidates(view.preview))[1]
+
+def import_details(report):
+    """Local options-flow display: stable group, reason, role and entity ID.
+
+    Do not include state values, private filesystem paths or raw exceptions.
+    Reason codes are explained in the localized form.
+    """
+    lines=[]
+    for detail in report.details:
+        issues=[" ".join(filter(None,(i.code,i.role,i.entity_id))) for i in detail.issues]
+        lines.append(detail.group+": "+"; ".join(issues))
+    return "\n".join(lines) or "—"
 
 class ProviderEditor:
     def __init__(self,storage,scan,sources):
@@ -223,62 +330,22 @@ class ProviderEditor:
     async def async_import(self,view):
         async with self._lock:
             current=self._current(view)
+            original=_legacy_candidates(view.preview)
+            reviewed=_plan_import(current,view.inventory,original)
             inventory=self._scan()
             fresh=await self._sources(inventory)
-            # Reject a changed source or entity identity between preview and
-            # confirmation; do not import a new mapping the user has not seen.
-            original=tuple(b for b in view.preview.proposals if b.origin==BindingOrigin.LEGACY)
-            now=tuple(b for b in fresh.proposals if b.origin==BindingOrigin.LEGACY)
+            now=_legacy_candidates(fresh)
             if original!=now or view.preview.issues!=fresh.issues:
-                raise ValueError("Legacy preview changed")
-            # Static source parsing yielded to the event loop. Validate all
-            # selected identities again against the latest registry snapshot.
+                raise ImportPreviewChanged("Legacy preview changed")
+            # Parsing yielded to the event loop. Revalidate against the latest
+            # inventory and reject any changed outcome or resolved identity.
             inventory=self._scan()
-            selected=list(current.bindings)
-            existing={b.target for b in selected}
-            eligible=[]
-            imported=preserved=unresolved=0
-            seen=set()
-            for b in now:
-                if b.target in existing:
-                    preserved+=1
-                    continue
-                if b.target in seen or sum(x.target==b.target for x in now)!=1:
-                    unresolved+=1
-                    continue
-                seen.add(b.target)
-                try:
-                    if not b.roles:
-                        # Only explicitly empty legacy family membership is
-                        # meaningful, not an incomplete vendor device schema.
-                        if not cid_for(b).startswith("home.family."):
-                            raise ValueError("Empty legacy binding")
-                        chosen=replace(proposal(cid_for(b),{},BindingOrigin.CONFIRMED),
-                                       disposition=BindingDisposition.EXCLUDED)
-                    else:
-                        chosen=validate(b,inventory,origin=BindingOrigin.CONFIRMED)
-                    check_collisions((*selected,chosen),inventory)
-                except ValueError:
-                    unresolved+=1
-                    continue
-                eligible.append(chosen)
-            # Two new conflicting legacy groups must not depend on import
-            # ordering. Skip both rather than arbitrarily choosing the first.
-            conflicts=set()
-            for i,a in enumerate(eligible):
-                for b in eligible[i+1:]:
-                    try:
-                        check_collisions((a,b),inventory)
-                    except ValueError:
-                        conflicts.update((a.target,b.target))
-            for b in eligible:
-                if b.target in conflicts:
-                    unresolved+=1
-                    continue
-                selected.append(b)
-                imported+=1
+            planned=_plan_import(current,inventory,now)
+            if planned!=reviewed:
+                raise ImportPreviewChanged("Legacy import validation changed")
+            selected,report=planned
             await self._commit(current,selected,inventory)
-            return ImportReport(imported,preserved,unresolved)
+            return report
 
 def get_editor(hass,entry_id):
     """One editor/store per config entry, shared by concurrent option flows."""
