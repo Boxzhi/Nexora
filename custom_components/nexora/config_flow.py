@@ -95,7 +95,7 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
             b=self._binding_view.snapshot.get(spec.target)
             status=("excluded" if b.disposition==BindingDisposition.EXCLUDED else "saved") if b else "unconfigured"
             # Use stable group keys; never use a display label as identity.
-            choices[cid]=f"{cid.split('.')[0]} · {spec.name} [{status}]"
+            choices[cid]=f"{cid} · {spec.name} [{status}]"
         actions={"edit":"Edit / 手动绑定","candidate":"Confirm candidate / 确认候选",
                  "exclude":"Exclude / 排除","restore":"Clear decision / 清除绑定决定",
                  "import":"Import legacy / 导入旧映射"}
@@ -118,7 +118,8 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
                 self._binding_candidate=candidates[int(key)]
                 return await self.async_step_binding_confirm()
             errors["base"]="binding_invalid"
-        choices={str(i):b.origin.value+" · "+b.name+" · "+", ".join(r.role+":"+str(len(r.entities)) for r in b.roles)
+        choices={str(i):b.origin.value+" · "+b.name+" · "+", ".join(
+                    r.role+":"+"/".join(e.entity_id for e in r.entities) for r in b.roles)[:240]
                  for i,b in enumerate(candidates)}
         return self.async_show_form(step_id="binding_candidate",data_schema=vol.Schema({
             vol.Required("candidate"):vol.In(choices),

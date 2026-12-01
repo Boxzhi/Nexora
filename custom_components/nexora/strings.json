@@ -56,7 +56,7 @@
       },
       "binding_edit": {
         "title": "Manual role binding",
-        "description": "Group: {group}. Unresolved existing references: {missing}. Saving replaces all roles in this group; blanks are unconfigured. Confirm device purpose, state vocabulary and units against the provider contract.",
+        "description": "Group: {group}. Unresolved existing references: {missing}. Saving replaces all roles in this group; blanks are unconfigured. Confirm device purpose, state vocabulary and units against the provider contract. Use Exclude to clear the entire group.",
         "data": {
           "name": "Display name",
           "sensor_kind": "Sensor state semantics",

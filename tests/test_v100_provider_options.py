@@ -73,3 +73,14 @@ class ProviderOptionsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(form["description_placeholders"]["imported"],"0")
         self.assertEqual(self.backend.writes,0)
         self.assertEqual((await self.flow.async_step_binding_result({}))["data"],self.flow.config_entry.options)
+
+    async def test_same_name_candidates_have_distinguishable_labels(self):
+        self.inventory=inventory(ent("light.a",name="客厅吸顶灯",area_id="living"),
+                                 ent("light.b",name="客厅吸顶灯",area_id="living"))
+        await self.enter()
+        form=await self.flow.async_step_binding_action({"action":"candidate","group":CID})
+        labels=form["data_schema"][("candidate",None)]
+        self.assertEqual(len(labels),2)
+        self.assertIn("light.a",labels["0"])
+        self.assertIn("light.b",labels["1"])
+        self.assertEqual(self.backend.writes,0)
