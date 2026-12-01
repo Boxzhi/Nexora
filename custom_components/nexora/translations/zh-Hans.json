@@ -182,6 +182,28 @@
           "confirm": "确认批量导入"
         }
       },
+      "binding_import_clean": {
+        "title": "导入原有映射",
+        "description": "原始映射候选：{count} 组；模板解析问题：{issues} 项。\n\n预计保存 {imported} 组，保留 {preserved} 组，跳过 {unresolved} 组。保留已有保存和排除决定；临时不可用但身份有效的实体仍可导入。",
+        "data": {
+          "confirm": "确认批量导入"
+        }
+      },
+      "binding_import_noop": {
+        "title": "导入原有映射",
+        "description": "原始映射候选：{count} 组；模板解析问题：{issues} 项。\n\n预计保存 {imported} 组，保留 {preserved} 组，跳过 {unresolved} 组。保留已有保存和排除决定；临时不可用但身份有效的实体仍可导入。\n\n没有新增映射需要导入。现有绑定和排除决定保持不变，关闭或完成即可，无需确认导入。",
+        "data": {}
+      },
+      "binding_import_noop_skipped": {
+        "title": "导入原有映射",
+        "description": "原始映射候选：{count} 组；模板解析问题：{issues} 项。\n\n预计保存 {imported} 组，保留 {preserved} 组，跳过 {unresolved} 组。保留已有保存和排除决定；临时不可用但身份有效的实体仍可导入。\n\n跳过详情（角色组：原因、角色、实体）：\n\n{details}\n\n原因：missing_entity=实体不存在；disabled_entity=实体已禁用；identity_changed=身份或类型变化；duplicate_candidate=候选重复；empty_binding=空映射；invalid_mapping=映射无效；conflict_saved=与已保存绑定冲突；conflict_candidates=新候选之间冲突。\n\n当前没有可新增保存的映射。请检查跳过原因，解决后重新打开预检。此次不会写入绑定。",
+        "data": {}
+      },
+      "binding_result_clean": {
+        "title": "导入结果",
+        "description": "已保存 {imported} 组，保留原有决定 {preserved} 组，跳过 {unresolved} 组。查询后端设置未改变。",
+        "data": {}
+      },
       "binding_result": {
         "title": "导入结果",
         "description": "已保存 {imported} 组，保留原有决定 {preserved} 组，跳过 {unresolved} 组。查询后端设置未改变。\n\n跳过详情：\n\n{details}\n\n原因：missing_entity=实体不存在；disabled_entity=实体已禁用；identity_changed=身份或类型变化；duplicate_candidate=候选重复；empty_binding=空映射；invalid_mapping=映射无效；conflict_saved=与已保存绑定冲突；conflict_candidates=新候选之间冲突。",

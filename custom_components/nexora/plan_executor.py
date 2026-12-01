@@ -27,8 +27,9 @@ class PlanRun:
 AC_NAMES={"m":"主卧空调","s":"次卧空调"}
 LIGHT_NAMES={"all":"全屋","ke_ting":"客厅","can_ting":"餐厅","zhu_wo":"主卧","ci_wo":"次卧","er_tong_fang":"儿童房","xuan_guan":"玄关","guo_dao":"过道","chu_fang":"厨房","wei_sheng_jian":"卫生间","yang_tai":"阳台"}
 STATE_LIMIT=re.compile(r"^(?:主卧空调|次卧空调|餐厅风扇|洗衣机)(?:：|:)?(?:已关闭|已关机)，无当前运行参数[。.]?$")
-GAP=re.compile(r"数据不可用|数据尚未获取|状态无法确认|状态未知|欠费情况暂无法确认|暂无(?:该月|该年|有效|该月正式|该年正式|有效月度)账单(?:数据)?|暂无(?:该日有效|有效每日)记录|历史数据源暂不可用|历史数据缓存尚未就绪|缓存非最新|存在重复记录|无法获取数据|超出每日历史覆盖范围|缺失或异常月份|本月暂无账单|部分项目无法核实")
+GAP=re.compile(r"数据不可用|数据尚未获取|状态无法确认|状态未知|欠费情况暂无法确认|暂无(?:该月|该年|有效|该月正式|该年正式|有效月度)账单(?:数据)?|暂无(?:该日有效|有效每日)记录|历史数据源暂不可用|历史数据缓存尚未就绪|缓存非最新|存在重复记录|无法获取数据|超出每日历史覆盖范围|缺失或异常月份|缺失或异常\d+天|本月暂无账单|部分项目无法核实")
 YEAR_PARTIAL=re.compile(r"^[^。；\n]{1,80}\d{4}年账单累计(?:用电量|电费|用水量|水费|用气量|燃气费)：-?\d+(?:\.\d+)?(?:度|元|吨|立方米)（[1-9]\d*期有效账单；(?:本月暂无账单|缺失或异常月份：[^。；\n]+，仅为已知账单合计(?:；本月暂无账单)?)）。$")
+DAY_PARTIAL=re.compile(r"^[^。；\n]{1,80}\d{4}年\d{1,2}月(?:日均)?用电量：\d+(?:\.\d+)?度（截至\d{4}-\d{2}-\d{2}，[1-9]\d*天有效记录，缺失或异常[1-9]\d*天，仅按已知记录统计）。$")
 PHYSICAL_STATE_LIMIT=re.compile(r"^(?:[^。；\n]{1,40}当前已关闭，无法获取实时(?:亮度|色温)|(?:主卧|次卧)空调设备报告室温：-?\d+(?:\.\d+)?℃（空调已关闭，读数可能未实时刷新）)[。.]?$")
 CAPABILITY_LIMIT=re.compile(r"未配置：[^。；\n]+|未监测窗户、实时烟雾和燃气泄漏|历史数据源尚未配置|未配置可读取的灯光角色|不支持(?:亮度|色温)调节")
 VALID_AGGREGATE=re.compile(r"(?:余额-?\d+(?:\.\d+)?元|余额：-?\d+(?:\.\d+)?元|[：:]-?\d+(?:\.\d+)?元，余额正常|当前无欠费|(?:数据|余额|账单)抓取时间：\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}|[1-9]\d*组灯光中，|[1-9]\d*个有效监测区域平均(?:温度|湿度)：|\d+位成员的设备已连接)")
@@ -42,6 +43,8 @@ def classify_speech(key,speech):
     """
     text=speech.strip().removesuffix("\n"+COVERAGE_NOTE)
     if key.family=="utility" and key.metric in {"h_year_usage","h_year_cost"} and YEAR_PARTIAL.fullmatch(text):
+        return "partial_data"
+    if key.family=="utility" and key.target=="e" and key.metric in {"h_month_usage","h_avg"} and DAY_PARTIAL.fullmatch(text):
         return "partial_data"
     if GAP.search(text):
         if ((key.family=="utility" and key.target=="all") or

@@ -66,13 +66,13 @@ class ProviderOptionsTests(unittest.IsolatedAsyncioTestCase):
     async def test_import_preview_and_empty_result(self):
         await self.enter()
         form=await self.flow.async_step_binding_action({"action":"import"})
-        self.assertEqual(form["step_id"],"binding_import")
+        self.assertEqual(form["step_id"],"binding_import_noop")
         self.assertEqual(form["description_placeholders"]["count"],"0")
-        form=await self.flow.async_step_binding_import({"confirm":True})
-        self.assertEqual(form["step_id"],"binding_result")
         self.assertEqual(form["description_placeholders"]["imported"],"0")
+        self.assertNotIn("details",form["description_placeholders"])
+        self.assertEqual(form["data_schema"],{})
+        self.assertEqual((await self.flow.async_step_binding_import_noop({}))["data"],self.flow.config_entry.options)
         self.assertEqual(self.backend.writes,0)
-        self.assertEqual((await self.flow.async_step_binding_result({}))["data"],self.flow.config_entry.options)
 
     async def test_same_name_candidates_have_distinguishable_labels(self):
         self.inventory=inventory(ent("light.a",name="客厅吸顶灯",area_id="living"),
@@ -101,7 +101,37 @@ class ProviderOptionsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((p["count"],p["issues"],p["imported"],p["preserved"],p["unresolved"]),("1","0","0","0","1"))
         self.assertIn("missing_entity contact sensor.missing",p["details"])
         self.assertEqual(self.backend.writes,0)
-        form=await self.flow.async_step_binding_import({"confirm":True})
-        self.assertEqual(form["step_id"],"binding_result")
-        self.assertEqual(form["description_placeholders"]["details"],p["details"])
+        self.assertEqual(form["step_id"],"binding_import_noop_skipped")
+        self.assertEqual(form["data_schema"],{})
+        self.assertEqual((await self.flow.async_step_binding_import_noop_skipped({}))["data"],self.flow.config_entry.options)
         self.assertEqual(self.backend.writes,0)
+
+    async def test_alpha8_clean_import_requires_confirmation_then_hides_empty_details(self):
+        from dataclasses import replace
+        from nexora_menu_test.discovery.provider_roles import proposal
+        from nexora_menu_test.core.bindings import EntityRef,BindingOrigin
+        async def sources(i):
+            result=discover_provider_roles(i)
+            legacy=proposal(CID,{"light":(EntityRef("light.test","reg-light.test"),)},BindingOrigin.LEGACY)
+            return replace(result,proposals=result.proposals+(legacy,))
+        self.editor._sources=sources
+        await self.enter()
+        form=await self.flow.async_step_binding_action({"action":"import"})
+        self.assertEqual(form["step_id"],"binding_import_clean")
+        self.assertEqual(form["description_placeholders"]["imported"],"1")
+        self.assertNotIn("details",form["description_placeholders"])
+        self.assertIn(("confirm",False),form["data_schema"])
+        bad=await self.flow.async_step_binding_import_clean({"confirm":False})
+        self.assertEqual(bad["errors"]["base"],"binding_confirm_required")
+        self.assertEqual(self.backend.writes,0)
+        result=await self.flow.async_step_binding_import_clean({"confirm":True})
+        self.assertEqual(result["step_id"],"binding_result_clean")
+        self.assertNotIn("details",result["description_placeholders"])
+        self.assertEqual(self.backend.writes,1)
+        self.assertEqual((await self.flow.async_step_binding_result_clean({}))["data"],self.flow.config_entry.options)
+        self.flow._binding_view=await self.editor.async_open()
+        form=await self.flow.async_step_binding_action({"action":"import"})
+        self.assertEqual(form["step_id"],"binding_import_noop")
+        self.assertEqual(form["description_placeholders"]["preserved"],"1")
+        self.assertEqual(form["data_schema"],{})
+        self.assertEqual(self.backend.writes,1)

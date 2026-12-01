@@ -115,3 +115,13 @@ class RegisteredRecognitionTests(unittest.TestCase):
                 self.assertEqual((got.status,got.capability,dict(got.params)),("matched",cid,params))
         self.assertEqual(self.rr.recognize("测试主账户2027年1月电费",TODAY).status,"invalid_date")
         self.assertEqual(self.rr.recognize("2026年1月电费政策",TODAY).status,"unmatched")
+
+    def test_alpha8_registered_invalid_and_future_dates_have_distinct_reasons(self):
+        for q,reason in (("测试主账户2027年1月电费","future"),
+                         ("2026年2月30日用了多少度电","invalid"),
+                         ("2027年1月1日用了多少度电","future")):
+            with self.subTest(q=q):
+                result=self.rr.recognize(q,TODAY)
+                self.assertEqual(result.status,"invalid_date")
+                self.assertEqual(result.date_error,reason)
+                self.assertIsNone(result.capability)

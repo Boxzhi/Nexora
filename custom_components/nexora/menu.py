@@ -60,6 +60,10 @@ class Reply:
     scene: str | None = None
     params: tuple = ()
 
+class FutureDateError(ValueError):
+    """A valid calendar date outside the current query horizon."""
+
+
 def parse_parameter(kind, text, today, base_year=None):
     """Parse only an explicitly requested parameter; reject invalid/future dates."""
     if not re.fullmatch(r"[0-9]{1,4}(?:-[0-9]{1,2}){0,2}", text):
@@ -70,8 +74,10 @@ def parse_parameter(kind, text, today, base_year=None):
         raise ValueError("Wrong number of fields")
     p = dict(zip(fields, values))
     y, m, d = p.get("year", base_year if base_year is not None else today.year), p.get("month", 1), p.get("day", 1)
-    if not 2000 <= y <= 2099 or date(y, m, d) > today:
+    if not 2000 <= y <= 2099:
         raise ValueError("Invalid or future date")
+    if date(y, m, d) > today:
+        raise FutureDateError("Invalid or future date")
     return p
 
 class Menu:

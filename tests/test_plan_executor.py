@@ -165,3 +165,13 @@ class PlanExecutorTests(unittest.IsolatedAsyncioTestCase):
         key=step("h_year_cost","utility","e").key
         self.assertEqual(pe.classify_speech(key,"主账户2026年账单累计电费：982.14元（9期有效账单；缺失或异常月份：3月，仅为已知账单合计；本月暂无账单）。"),"partial_data")
         self.assertEqual(pe.classify_speech(step("target").key,"主卧空调已关闭，无当前运行参数。\n仅反映当前可用的已绑定数据；未配置或不可用的项目不代表正常。"),"state_limit")
+
+    def test_alpha8_daily_history_quality_is_conservative(self):
+        key=step("h_month_usage","utility","e").key
+        partial="示例账户2026年11月用电量：186.75度（截至2026-11-29，28天有效记录，缺失或异常1天，仅按已知记录统计）。"
+        self.assertEqual(pe.classify_speech(key,partial),"partial_data")
+        self.assertEqual(pe.classify_speech(key,partial+"；缓存非最新。"),"data_gap")
+        self.assertEqual(pe.classify_speech(key,partial+"另一项数据不可用。"),"data_gap")
+        self.assertEqual(pe.classify_speech(key,"示例账户2026年11月用电量：暂无有效每日记录。"),"data_gap")
+        self.assertEqual(pe.classify_speech(key,"示例账户2026年11月用电量：186.75度（截至2026-11-29，29天有效记录）。"),"ok")
+        self.assertEqual(pe.classify_speech(step("h_day","utility","e").key,"示例账户2026-11-29用电量：暂无该日有效记录。"),"data_gap")

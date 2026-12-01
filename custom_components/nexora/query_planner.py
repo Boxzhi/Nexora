@@ -4,7 +4,7 @@ import re
 
 from .business_model import BusinessRegistry, PolicyRegistry, QueryKey, PolicyKey, MAX_SCENE_QUERIES
 from .natural_language import QueryParser, Frame, TimeSpec, surface
-from .menu import parse_parameter, PARAMETERS
+from .menu import parse_parameter, PARAMETERS, FutureDateError
 
 @dataclass(frozen=True)
 class Step:
@@ -118,6 +118,17 @@ class QueryPlanner:
         year=time.year
         if time.relative_year is not None:
             year=today.year+time.relative_year
+        # Validate a specified calendar period before capability selection.
+        # Do not disguise a future water bill as an unsupported old year.
+        if year is not None:
+            kind="date" if day is not None else "year_month" if month is not None else "year"
+            parts=[year]+([month] if month is not None else [])+([day] if day is not None else [])
+            try:
+                parse_parameter(kind,"-".join(str(v) for v in parts),today)
+            except FutureDateError:
+                raise ValueError("查询日期无效：不能查询未来日期。") from None
+            except ValueError:
+                raise ValueError("查询日期无效，请检查年月日。") from None
         if month is not None:
             if year is None:
                 raise ValueError("请明确该月份属于哪一年。")
@@ -162,8 +173,10 @@ class QueryPlanner:
             try:
                 params=parse_parameter(parameter,"-".join(str(params[k]) for k in fields),today,
                     base_year=today.year-1 if period=="last_year" else today.year)
+            except FutureDateError:
+                raise ValueError("查询日期无效：不能查询未来日期。") from None
             except ValueError:
-                raise ValueError("查询日期无效或超出当前日期，请检查年月日。") from None
+                raise ValueError("查询日期无效，请检查年月日。") from None
         return self._step(QueryKey("utility",target,metric,period,parameter,account),params.items())
 
     def _aggregate_utility(self,frame,account):

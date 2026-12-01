@@ -1,15 +1,22 @@
-// Nexora v1.0.0-alpha.7 — independent read-only scene traversal.
+// Nexora v1.0.0-alpha.8 — independent read-only scene traversal.
 (async()=>{
  const hass=document.querySelector('home-assistant')?.hass;
  if(!hass)throw Error('找不到 HA 前端');
- if(window.__nexoraAlpha7Running)throw Error('验收已经运行');
- window.__nexoraAlpha7Running=true;window.__nexoraAlpha7Stop=false;
- const report=window.__nexoraAlpha7Report={version_expected:'1.0.0-alpha.7',version_verified:false,requests:0,rows:[],natural:[],aliases:[],alias_skipped:[],errors:[],skipped_custom_roots:[],complete:false,execution_passed:false,visibility_review_required:true,manual_value_review_required:true};
+ if(window.__nexoraAlpha8Running)throw Error('验收已经运行');
+ window.__nexoraAlpha8Running=true;window.__nexoraAlpha8Stop=false;
+ const report=window.__nexoraAlpha8Report={version_expected:'1.0.0-alpha.8',version_verified:false,requests:0,rows:[],natural:[],aliases:[],alias_skipped:[],errors:[],skipped_custom_roots:[],complete:false,execution_passed:false,visibility_review_required:true,manual_value_review_required:true};
  const modules=['水电气','灯光','家电','全屋状态'],baseline=[65,37,24,24];
  const footer='回复数字选择，help 返回主菜单，exit 退出菜单。';
  const menu=s=>s.trimEnd().endsWith(footer);
  const choices=s=>[...s.matchAll(/^([1-9]|1[0-9]|20)\.\s+(.+)$/gm)].map(m=>({n:m[1],label:m[2].trim()}));
- const moduleName=s=>modules.find(m=>s===m||s.endsWith(' '+m));
+ const rootLabels=new Map([['⚡ 水电气','水电气'],['💡 灯光','灯光'],['🔌 家电','家电'],['🏠 全屋状态','全屋状态'],...modules.map(m=>[m,m])]);
+ const moduleName=s=>rootLabels.get(s.replace(/\uFE0F/g,'').trim());
+ function scenePhrase(path){
+  const parts=path.split(' / ');
+  const root=moduleName(parts[0]);
+  if(!root)throw Error('未知根菜单：'+parts[0]);
+  return [root,...parts.slice(1)].join(' · ');
+ }
  const parameter=s=>/^请输入/.test(s);
  function classify(r){
   const s=r.speech.trim().replace(/\n仅反映当前可用的已绑定数据；未配置或不可用的项目不代表正常。$/,'');
@@ -20,7 +27,11 @@
   // A shutdown limitation with three valid lifetime counters is not an
   // independent data gap. Require the complete, exact known reply contract.
   if(/^海尔洗衣机 · 用水用电统计\n\n已关机，无法确认当前数据。\n设备报告累计用水：\d+(?:\.\d+)?升。\n设备报告累计用电：\d+(?:\.\d+)?度。\n设备报告累计洗涤周期：\d+次。$/.test(s.trim()))return 'partial_state_limit';
-  if(/历史数据源暂不可用|数据不可用|数据尚未获取|数据不足|暂无.{0,8}(账单|数据)|缺失|超出.{0,12}(范围|覆盖)|状态未知|状态无法确认|未提供|无法确认|历史数据缓存尚未就绪|缓存非最新|重复记录/.test(s))return 'data_gap';
+  // Only a complete numeric contract may be called partial data; mixed
+  // independent gaps and stale cache notices keep their gap classification.
+  if(/^[^。；\n]{1,80}\d{4}年账单累计(?:用电量|电费|用水量|水费|用气量|燃气费)：-?\d+(?:\.\d+)?(?:度|元|吨|立方米)（[1-9]\d*期有效账单；(?:本月暂无账单|缺失或异常月份：[^。；\n]+，仅为已知账单合计(?:；本月暂无账单)?)）。$/.test(s)||
+     /^[^。；\n]{1,80}\d{4}年\d{1,2}月(?:日均)?用电量：\d+(?:\.\d+)?度（截至\d{4}-\d{2}-\d{2}，[1-9]\d*天有效记录，缺失或异常[1-9]\d*天，仅按已知记录统计）。$/.test(s))return 'partial_data';
+  if(/暂无有效每日记录|暂无该日有效记录|历史数据源暂不可用|数据不可用|数据尚未获取|数据不足|暂无.{0,8}(账单|数据)|缺失|超出.{0,12}(范围|覆盖)|状态未知|状态无法确认|未提供|无法确认|历史数据缓存尚未就绪|缓存非最新|重复记录/.test(s))return 'data_gap';
   if(/不支持|未配置/.test(s))return 'capability_limit';
   if(/(?:关机|已关闭).*(?:无法|不判断|无当前运行参数|可能未实时刷新)/s.test(s))return 'state_limit';
   if(/暂未检测到不可用灯具|未检测到异常|未发现异常|无欠费|未检测到浸水|未达到更换提醒阈值|设备未报告故障/.test(s))return 'normal_negative';
@@ -40,7 +51,7 @@
  const sameCaps=(a,b)=>verifyRoute(a)==='verified'&&verifyRoute(b)==='verified'&&JSON.stringify(ids(a))===JSON.stringify(ids(b));
  let agent,cid;
  async function call(text,cleanup=false){
-  if(!cleanup&&window.__nexoraAlpha7Stop)throw Error('用户停止');
+  if(!cleanup&&window.__nexoraAlpha8Stop)throw Error('用户停止');
   if(!cleanup&&++report.requests>3000)throw Error('超过请求上限');
   const start=performance.now(),r=await hass.callWS({type:'conversation/process',text,conversation_id:cid,agent_id:agent.id,language:'zh-CN'});
   if(r.conversation_id!==cid)throw Error('会话 ID 不一致');
@@ -53,7 +64,7 @@
  try{
   const list=await hass.callWS({type:'conversation/agent/list'}),agents=(list.agents||[]).filter(a=>a.name==='Nexora');
   if(agents.length!==1)throw Error('未找到唯一 Nexora Agent');
-  agent=agents[0];cid='nexora-alpha7:'+crypto.randomUUID();
+  agent=agents[0];cid='nexora-alpha8:'+crypto.randomUUID();
   const root=requireMenu(await call('help'),'主菜单');
   if(root.includes('发送 detail 查看完整菜单'))throw Error('仍为旧版双菜单，请核实安装版本');
   report.menu_preflight_passed=true;
@@ -95,7 +106,7 @@
   // Live readings may change between requests; do not require equal text.
   for(const row of report.rows){
    await call('exit');
-   const phrase=row.path.split(' / ').join(' · ');
+   const phrase=scenePhrase(row.path);
    let r=await call(phrase),input=null;
    if(parameter(r.speech)&&row.parameter!==null){input=row.parameter;r=await call(input);}
    const status=classify(r),route_verification=verifyRoute(r);
@@ -139,7 +150,7 @@
   // Installed version, actual values, and hidden/skipped capabilities remain
   // separate manual checks even if route execution succeeds.
   report.visibility_review_required=Object.values(report.modules).some(m=>m.visible!==m.baseline)||report.skipped_custom_roots.length>0;
-  window.__nexoraAlpha7Running=false;
-  console.log('========== Nexora v1.0.0-alpha.7 全量场景只读验收 ==========');console.log(JSON.stringify(report,null,2));
+  window.__nexoraAlpha8Running=false;
+  console.log('========== Nexora v1.0.0-alpha.8 全量场景只读验收 ==========');console.log(JSON.stringify(report,null,2));
  }
 })();

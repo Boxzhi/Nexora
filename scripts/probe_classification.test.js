@@ -9,7 +9,7 @@ assert.ok(source.includes(marker));
 // Execute the classifier from the exact browser script, stopping before I/O.
 const ctx={document:{querySelector:()=>({hass:{}})},window:{}};
 vm.createContext(ctx);
-vm.runInContext(source.replace(marker,' globalThis.classifyForTest=classify;globalThis.verifyRouteForTest=verifyRoute;globalThis.sameCapsForTest=sameCaps;return;'),ctx);
+vm.runInContext(source.replace(marker,' globalThis.classifyForTest=classify;globalThis.verifyRouteForTest=verifyRoute;globalThis.sameCapsForTest=sameCaps;globalThis.scenePhraseForTest=scenePhrase;return;'),ctx);
 const classify=(speech,type='action_done')=>ctx.classifyForTest({speech,type});
 test('washer shutdown is a state limitation',()=>{
  for(const s of ['海尔洗衣机已关机，无法确认当前数据。','海尔洗衣机 · 洗涤参数\n\n已关机，无法确认当前数据。','海尔洗衣机 · 洗涤剂余量\n\n已关机，无法确认当前数据。'])assert.equal(classify(s),'state_limit');
@@ -92,4 +92,52 @@ test('Alpha.7 gaps and coverage footer are not ordinary success',()=>{
  for(const s of ['暂无有效月度账单。','历史数据缓存尚未就绪。','存在重复记录，暂无法确认。','缓存非最新。'])assert.equal(classify(s),'data_gap');
  assert.equal(classify('当前无欠费。\n仅反映当前可用的已绑定数据；未配置或不可用的项目不代表正常。'),'normal_negative');
  assert.equal(classify('正常回复','unknown'),'error');
+});
+
+test('Alpha.8 real decorated menu labels become registered paths',()=>{
+ for(const [label,root] of [['⚡ 水电气','水电气'],['⚡️ 水电气','水电气'],['💡 灯光','灯光'],['🔌 家电','家电'],['🏠 全屋状态','全屋状态']]){
+  assert.equal(ctx.scenePhraseForTest(label+' / 示例账户 / 指定年月'),root+' · 示例账户 · 指定年月');
+ }
+ assert.equal(ctx.scenePhraseForTest('灯光 / 💡自定义灯具'),'灯光 · 💡自定义灯具');
+ assert.throws(()=>ctx.scenePhraseForTest('其他 水电气 / 余额'));
+});
+test('Alpha.8 browser traversal replays actual decorated roots without AI',async()=>{
+ const footer='回复数字选择，help 返回主菜单，exit 退出菜单。';
+ const roots=['⚡ 水电气','💡 灯光','🔌 家电','🏠 全屋状态'];
+ const names=['水电气','灯光','家电','全屋状态'];
+ const leaves=['账户余额','全屋照明概况','当前运行状态','全屋概况'];
+ const families=['utility','lights','appliance','home'];
+ const root='主菜单\n\n'+roots.map((x,i)=>(i+1)+'. '+x).join('\n')+'\n\n'+footer;
+ let selected=null;const sent=[];
+ const hass={config:{time_zone:'Asia/Shanghai'},async callWS(q){
+  if(q.type==='conversation/agent/list')return {agents:[{name:'Nexora',id:'test'}]};
+  sent.push(q.text);
+  let speech='',route='local_reply',capabilities=[];
+  const query=i=>{speech='查询结果：1。';route='native';capabilities=[{id:families[i]+'.test',status:'completed'}];};
+  if(q.text==='help'||q.text==='0'){selected=null;speech=root;}
+  else if(q.text==='exit'){selected=null;speech='已退出查询菜单。';}
+  else if(selected===null&&/^[1-4]$/.test(q.text)){selected=Number(q.text)-1;speech=roots[selected]+'\n\n1. '+leaves[selected]+'\n\n'+footer;}
+  else if(selected!==null&&q.text==='1')query(selected);
+  else {const i=names.findIndex((n,i)=>q.text===n+' · '+leaves[i]);if(i<0)throw Error('Unexpected phrase '+q.text);query(i);}
+  return {conversation_id:q.conversation_id,response:{response_type:'action_done',speech:{plain:{speech,extra_data:{nexora_execution:{schema:1,mode:'independent_native',route,capabilities}}}}}};
+ }};
+ const sandbox={document:{querySelector:()=>({hass})},window:{},crypto:{randomUUID:()=>'test'},performance:{now:()=>0},console:{log:()=>{}}};
+ await vm.runInNewContext(source,sandbox);
+ const r=sandbox.window.__nexoraAlpha8Report;
+ assert.equal(r.execution_passed,true,JSON.stringify(r.errors));
+ assert.equal(r.natural_route_verified,true);
+ assert.equal(r.natural.length,4);
+ assert.equal(r.alias_review_required,true);
+ assert.equal(r.full_alias_coverage,false);
+ for(let i=0;i<4;i++)assert.ok(sent.includes(names[i]+' · '+leaves[i]));
+});
+test('Alpha.8 history partial and empty records are distinct',()=>{
+ const year='示例账户2026年账单累计电费：982.14元（9期有效账单；缺失或异常月份：3月，仅为已知账单合计；本月暂无账单）。';
+ const month='示例账户2026年11月用电量：186.75度（截至2026-11-29，28天有效记录，缺失或异常1天，仅按已知记录统计）。';
+ for(const s of [year,month]){
+  assert.equal(classify(s),'partial_data');
+  assert.equal(classify(s+'\n另一账户数据不可用。'),'data_gap');
+ }
+ for(const s of ['示例账户暂无有效每日记录。','示例账户暂无该日有效记录。'])assert.equal(classify(s),'data_gap');
+ assert.equal(classify('示例账户2026年11月用电量：186.75度（截至2026-11-29，29天有效记录）。'),'reply_received');
 });

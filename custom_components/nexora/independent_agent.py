@@ -123,6 +123,15 @@ class IndependentAgent(NexoraAgent):
                         or self.planner and self.planner.plan(q,today).plan)
         return guard.classify(text,known)
 
+    @staticmethod
+    def _recognition_issue(match):
+        if match.status=="invalid_date":
+            return ("查询日期无效：不能查询未来日期。" if match.date_error=="future"
+                    else "查询日期无效，请检查年月日。")
+        if match.status=="ambiguous":
+            return "查询存在歧义，请明确查询对象及指标。"
+        return "当前未唯一匹配已注册查询，请明确查询对象及日期。"
+
     def _preflight(self,u,today):
         recognizer=self._session.get().recognizer
         boundary=self._boundary(u.text,today)
@@ -130,7 +139,7 @@ class IndependentAgent(NexoraAgent):
             return boundary.reply or "Nexora 仅支持只读查询，不执行设备控制。"
         match=recognizer.recognize(u.text,today)
         if match.status not in ("matched","unmatched"):
-            return "查询存在歧义、日期无效或未唯一注册，请明确查询对象及日期。"
+            return self._recognition_issue(match)
         return None
 
     def _account_followup(self,u,key,visible,today):
@@ -169,7 +178,7 @@ class IndependentAgent(NexoraAgent):
         if match.status=="unmatched":
             return None
         if match.status!="matched":
-            return RouteDecision(Route.LOCAL_REPLY,Reply("查询存在歧义、日期无效或未唯一注册，请明确查询对象及日期。"),"local_native")
+            return RouteDecision(Route.LOCAL_REPLY,Reply(self._recognition_issue(match)),"local_native")
         if match.capability not in self.menu.capabilities or not self.menu._available(match.capability,visible):
             return RouteDecision(Route.LOCAL_REPLY,Reply("该查询当前不可用，请发送 help。"),"local_native")
         return RouteDecision(Route.LOCAL_QUERY,self.menu._query(match.capability,dict(match.params)),"local_native")

@@ -274,6 +274,13 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
              language="zh-CN",extra_system_prompt=None)
         result=await agent.async_process(u)
         self.assertIn("日期无效",result.response.speech)
+        self.assertNotIn("未来",result.response.speech)
         self.assertFalse(calls)
+        for q in ("2027年1月燃气费","2027年1月水费"):
+            u=NS(text=q,conversation_id="alpha8-future:"+q,context=NS(user_id=None),
+                 device_id=None,satellite_id=None,language="zh-CN",extra_system_prompt=None)
+            result=await agent.async_process(u)
+            self.assertIn("未来日期",result.response.speech)
+            self.assertFalse(calls)
         conv.async_converse.assert_not_awaited()
         it.async_handle.assert_not_awaited()

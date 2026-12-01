@@ -12,7 +12,7 @@ from types import MappingProxyType
 import hashlib
 import json
 from .recognition import Rule, SentenceIndex, Candidate, compile_template
-from .menu import PARAMETERS, parse_parameter
+from .menu import PARAMETERS, parse_parameter, FutureDateError
 
 ROOT=Path(__file__).parent
 CORPUS_SHA256="60273bcc643a196c16cabe189546fb6716efea89eea5c7dcb0da37ee22e0cc12"
@@ -91,6 +91,7 @@ class RegisteredMatch:
     status:str
     capability:str|None=None
     params:tuple=()
+    date_error:str=""
 
 @dataclass(frozen=True,slots=True)
 class Contract:
@@ -152,7 +153,7 @@ class CapabilityIndex:
         if contract is None:
             return RegisteredMatch("unregistered")
         if any(type(v) is not int for v in params.values()):
-            return RegisteredMatch("invalid_date")
+            return RegisteredMatch("invalid_date",date_error="invalid")
         if not contract.parameter:
             return RegisteredMatch("matched",contract.cid)
         mapping=dict(contract.parameter_slots)
@@ -160,8 +161,10 @@ class CapabilityIndex:
             values=[str(params[mapping[k]]) for k in PARAMETERS[contract.parameter]]
             checked=parse_parameter(contract.parameter,"-".join(values),today,
                 base_year=today.year+contract.year_offset)
+        except FutureDateError:
+            return RegisteredMatch("invalid_date",date_error="future")
         except (ValueError,KeyError,TypeError,OverflowError):
-            return RegisteredMatch("invalid_date")
+            return RegisteredMatch("invalid_date",date_error="invalid")
         return RegisteredMatch("matched",contract.cid,tuple(sorted(checked.items())))
 
 def terse_bill_rules(rules):

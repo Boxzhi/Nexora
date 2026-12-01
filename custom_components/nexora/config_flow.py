@@ -250,6 +250,16 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
         preview=self._binding_view.preview
         legacy=tuple(b for b in preview.proposals if b.origin==BindingOrigin.LEGACY)
         report=preview_import(self._binding_view)
+        placeholders={"count":str(len(legacy)),"issues":str(len(preview.issues)),
+                      "imported":str(report.imported),"preserved":str(report.preserved),
+                      "unresolved":str(report.unresolved)}
+        if report.unresolved:
+            placeholders["details"]=import_details(report)
+        if not report.imported:
+            # This is informational: never commit a stale or empty review.
+            # Reopening the editor is required to review newly available roles.
+            return self.async_show_form(step_id="binding_import_noop_skipped" if report.unresolved else "binding_import_noop",
+                data_schema=vol.Schema({}),description_placeholders=placeholders)
         errors={}
         if user_input is not None:
             if user_input.get("confirm") is not True:
@@ -262,21 +272,34 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
                     errors["base"]="binding_preview_changed"
                 except (ValueError,TypeError,RuntimeError,OSError):
                     errors["base"]="binding_save_failed"
-        return self.async_show_form(step_id="binding_import",
+        return self.async_show_form(step_id="binding_import" if report.unresolved else "binding_import_clean",
             data_schema=vol.Schema({vol.Required("confirm",default=False):bool}),
-            description_placeholders={"count":str(len(legacy)),"issues":str(len(preview.issues)),
-                                      "imported":str(report.imported),"preserved":str(report.preserved),
-                                      "unresolved":str(report.unresolved),"details":import_details(report)},
-            errors=errors)
+            description_placeholders=placeholders,errors=errors)
+
+    async def async_step_binding_import_clean(self,user_input=None):
+        return await self.async_step_binding_import(user_input)
+
+    async def async_step_binding_import_noop(self,user_input=None):
+        if user_input is not None:
+            return self._binding_done()
+        return await self.async_step_binding_import()
+
+    async def async_step_binding_import_noop_skipped(self,user_input=None):
+        return await self.async_step_binding_import_noop(user_input)
 
     async def async_step_binding_result(self,user_input=None):
         if user_input is not None:
             return self._binding_done()
         from .discovery.provider_editor import import_details
         r=self._binding_import_report
-        return self.async_show_form(step_id="binding_result",data_schema=vol.Schema({}),
-            description_placeholders={"imported":str(r.imported),"preserved":str(r.preserved),
-                                      "unresolved":str(r.unresolved),"details":import_details(r)})
+        placeholders={"imported":str(r.imported),"preserved":str(r.preserved),"unresolved":str(r.unresolved)}
+        if r.unresolved:
+            placeholders["details"]=import_details(r)
+        return self.async_show_form(step_id="binding_result" if r.unresolved else "binding_result_clean",
+            data_schema=vol.Schema({}),description_placeholders=placeholders)
+
+    async def async_step_binding_result_clean(self,user_input=None):
+        return await self.async_step_binding_result(user_input)
 
     async def _history_preview(self,config):
         from .providers.utilities.history_audit import async_preview
