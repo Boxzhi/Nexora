@@ -1,6 +1,8 @@
 """Shared plain-text presentation; no facts, thresholds or device inference."""
 import re
 
+COVERAGE_NOTE="仅反映当前可用的已绑定数据；未配置或不可用的项目不代表正常。"
+
 _BRACKETS={"（":"）","(":")","[":"]","【":"】","{":"}"}
 _CLOSERS=frozenset(_BRACKETS.values())
 

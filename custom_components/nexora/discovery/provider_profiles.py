@@ -4,6 +4,7 @@ No YAML, template rendering, device services or automatic binding.
 Stage 8.9/8.10 will connect these profiles to the production Agent.
 """
 from dataclasses import dataclass
+from ..reply_format import COVERAGE_NOTE
 from types import MappingProxyType
 from collections.abc import Mapping
 from pathlib import Path
@@ -334,5 +335,5 @@ def coverage_note(assessment):
     if not assessment.readable:
         return "已配置的设备当前无法解析，数据不可用。"
     if assessment.partial:
-        return "仅反映当前可用的已绑定数据；未配置或不可用的项目不代表正常。"
+        return COVERAGE_NOTE
     return ""

@@ -149,3 +149,32 @@ class ResponseComposerTests(unittest.TestCase):
         result=rc.compose(p,r,label)
         self.assertTrue(result.primary_completed)
         self.assertEqual(result.text,text)
+
+    def test_alpha7_coverage_footer_only_dedup_exact_provider_note(self):
+        from nexora_menu_test.reply_format import COVERAGE_NOTE
+        a,b,c=step("home","all","env"),step("home","all","temp_max"),step("home","all","hum_min")
+        p=qp.Plan((a,b,c))
+        note="\n"+COVERAGE_NOTE
+        facts=("主卧温度：20℃；数据不可用：次卧。","温度最高的有效监测区域：主卧，20℃。","湿度数据不可用。")
+        r=pe.PlanRun((pe.Outcome(a,"partial_data",facts[0]+note),
+                      pe.Outcome(b,"ok",facts[1]+note),
+                      pe.Outcome(c,"data_gap",facts[2])))
+        result=rc.compose(p,r,label)
+        self.assertTrue(result.primary_completed)
+        self.assertEqual(result.text.count(COVERAGE_NOTE),1)
+        self.assertIn("覆盖限制适用于：env；temp_max。",result.text)
+        for fact in facts:
+            self.assertIn(fact,result.text)
+        self.assertTrue(r.outcomes[0].speech.endswith(note))
+        failure=pe.PlanRun(r.outcomes[:2]+(pe.Outcome(c,"error",error="超时"),))
+        result=rc.compose(p,failure,label)
+        self.assertFalse(result.primary_completed)
+        self.assertIn("hum_min：超时",result.text)
+        self.assertEqual(result.text.count(COVERAGE_NOTE),1)
+        single=rc.compose(qp.Plan((a,)),pe.PlanRun((r.outcomes[0],)),label)
+        self.assertEqual(single.text,r.outcomes[0].speech)
+        embedded=pe.PlanRun((pe.Outcome(a,"partial_data",facts[0]+note+"另有说明。"),
+                              pe.Outcome(b,"ok",facts[1]+note)))
+        result=rc.compose(qp.Plan((a,b)),embedded,label)
+        self.assertEqual(result.text.count(COVERAGE_NOTE),2)
+        self.assertIn("另有说明。",result.text)

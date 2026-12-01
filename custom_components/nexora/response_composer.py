@@ -1,7 +1,7 @@
 """Render actual read-only outcomes; never reconstruct facts from guessed values."""
-from dataclasses import dataclass
+from dataclasses import dataclass,replace
 import re
-from .reply_format import format_known, render_lines
+from .reply_format import COVERAGE_NOTE, format_known, render_lines
 
 @dataclass(frozen=True)
 class Composed:
@@ -99,6 +99,33 @@ def _scene_text(plan,run):
 def compose(plan,run,label):
     if run.superseded:
         return Composed("查询会话已更新，请重新发送。",False)
+    # Consolidate only an exact, provider-appended coverage footer, not
+    # similar text, embedded caveats, or specific missing/abnormal facts.
+    members=plan.primary+plan.supplements
+    good={"ok","data_gap","partial_data","state_limit","capability_limit"}
+    suffix="\n"+COVERAGE_NOTE
+    covered=[o for o in run.outcomes if o.step in members and o.kind in good
+             and o.speech.endswith(suffix) and o.speech[:-len(suffix)].strip()
+             and COVERAGE_NOTE not in o.speech[:-len(suffix)]]
+    if len(covered)<2:
+        return _compose(plan,run,label)
+    covered_steps={o.step for o in covered}
+    # Keep the original outcome kind and every data sentence. Do not
+    # mutate the execution report or infer complete coverage.
+    stripped=replace(run,outcomes=tuple(
+        replace(o,speech=o.speech[:-len(suffix)]) if o in covered else o
+        for o in run.outcomes))
+    result=_compose(plan,stripped,label)
+    relevant={o.step for o in run.outcomes if o.kind!="skipped" and o.step in members}
+    if covered_steps==relevant==set(members):
+        footer=COVERAGE_NOTE
+    else:
+        # Use the full registered sentence (including dates/account) when
+        # only a subset has coverage limitations; keep every scope.
+        footer="覆盖限制适用于："+ "；".join(label(step) for step in members if step in covered_steps)+"。\n"+COVERAGE_NOTE
+    return replace(result,text=result.text+"\n\n"+footer)
+
+def _compose(plan,run,label):
     if getattr(plan,"menu_scene",""):
         from .scene_response import compose_menu
         result,completed=compose_menu(plan,run,label,normalize_speech)

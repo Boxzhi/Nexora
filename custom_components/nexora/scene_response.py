@@ -49,6 +49,34 @@ def _bill_pair(plan,rows):
         lines.extend(("",x["qual"]))
     return "\n".join(lines)
 
+def _latest_electric_bill(plan,rows):
+    # Only merge the two registered metrics of the same account and the
+    # same verified calendar month; preserve conflicting/partial replies.
+    match=re.fullmatch(r"scene\.utility\.electric\.([jl])\.latest",plan.menu_scene)
+    if not match or len(rows)!=2:
+        return None
+    fields={}
+    for step,kind,text in rows:
+        k=step.key
+        if (kind!="ok" or (k.family,k.target,k.account)!=("utility","e",match[1])
+                or step.params or k.metric in fields):
+            return None
+        metric={"latest_usage":("用电量",r"\d+(?:\.\d+)?度"),
+                "latest_cost":("电费",MONEY)}.get(k.metric)
+        if not metric:
+            return None
+        label,pattern=metric
+        m=re.fullmatch(OWNER+r"最新月度"+label+r"：(?P<value>"+pattern+r")（账单月份：(?P<period>\d{4}-(?:0[1-9]|1[0-2]))）。",text)
+        if not m:
+            return None
+        fields[k.metric]=(m["owner"],m["period"],label+"："+m["value"])
+    if set(fields)!={"latest_usage","latest_cost"}:
+        return None
+    a,b=fields["latest_usage"],fields["latest_cost"]
+    if a[:2]!=b[:2]:
+        return None
+    return render_section(a[0]+" · 最新月度账单",["账单月份："+a[1],a[2],b[2]])
+
 def _latest_bill(scene,rows):
     """Merge the repeated period only for consistent, verified latest-bill speech."""
     config={
@@ -374,7 +402,7 @@ def compose_menu(plan,run,label,normalize):
                 completed=False
         else:
             rows.append((step,o.kind,normalize(step.key,o.speech)))
-    combined=_bill_pair(plan,rows)
+    combined=_bill_pair(plan,rows) or _latest_electric_bill(plan,rows)
     if combined is not None:
         return combined,completed
     heading=plan.title

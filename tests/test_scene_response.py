@@ -90,3 +90,35 @@ class MenuResponseTests(unittest.TestCase):
             ("ok","阳台：未检测到人体。"),("ok","阳台光照度：7勒克斯。"),("ok","阳台：已检测到人体，设备报告已持续1分钟。")])
         self.assertIn("未检测到人体",r.text)
         self.assertIn("已检测到人体",r.text)
+
+    def test_alpha7_latest_electric_bill_compact_only_matching_period(self):
+        good=[
+            ("ok","示例账户最新月度用电量：210度（账单月份：2026-10）。"),
+            ("ok","示例账户最新月度电费：121.20元（账单月份：2026-10）。"),
+        ]
+        r=self.result("utility.electric.j.latest",good)
+        self.assertEqual(r.text,"示例账户 · 最新月度账单\n\n账单月份：2026-10\n用电量：210度\n电费：121.20元")
+        for replacement in (
+            ("ok",good[1][1].replace("2026-10","2026-11")),
+            ("ok",good[1][1].replace("示例账户","另一账户")),
+            ("data_gap","示例账户最新月度电费：数据不可用（账单月份：2026-10）。"),
+        ):
+            r=self.result("utility.electric.j.latest",[good[0],replacement])
+            self.assertIn(good[0][1],r.text)
+            self.assertIn(replacement[1],r.text)
+
+    def test_alpha7_scene_common_coverage_footer_keeps_all_facts(self):
+        from nexora_menu_test.reply_format import COVERAGE_NOTE
+        note="\n"+COVERAGE_NOTE
+        values=[
+            ("partial_data","玄关：未检测到人体；客厅：状态无法确认。"+note),
+            ("data_gap","玄关：0勒克斯；客厅：数据不可用。"+note),
+            ("ok","光照度最高的有效监测区域：玄关，0勒克斯。"+note),
+            ("ok","光照度最低的有效监测区域：玄关，0勒克斯。"+note),
+        ]
+        r=self.result("home.presence.whole",values)
+        self.assertTrue(r.primary_completed)
+        self.assertEqual(r.text.count(COVERAGE_NOTE),1)
+        self.assertTrue(r.text.endswith(COVERAGE_NOTE))
+        for fact in ("状态无法确认","数据不可用","最高光照","最低光照","0 lx"):
+            self.assertIn(fact,r.text)
