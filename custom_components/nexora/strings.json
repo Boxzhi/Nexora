@@ -24,14 +24,177 @@
     "step": {
       "init": {
         "title": "Nexora query backend",
-        "description": "Alpha experiment: native lights, appliances, utilities and home status queries can be enabled independently. Retain existing sentences, Intent Scripts and history caches. Disable an option to restore its legacy backend.",
+        "description": "Alpha experiment: native lights, appliances, utilities and home status queries can be enabled independently. Retain existing sentences, Intent Scripts and history caches. Disable an option to restore its legacy backend. Select binding management to enter a separate editor without changing backend switches.",
         "data": {
           "native_lights": "Enable native light queries (Alpha)",
           "native_appliances": "Enable native appliance queries (Alpha)",
           "native_utilities": "Enable native utility queries (Alpha)",
-          "native_home": "Enable native home status queries (Alpha)"
+          "native_home": "Enable native home status queries (Alpha)",
+          "manage_bindings": "Manage device bindings (preview)"
         }
+      },
+      "binding_action": {
+        "title": "Device binding management",
+        "description": "Choose an action and a semantic group. Legacy import does not require a group. Saved bindings are not yet used by live queries.",
+        "data": {
+          "action": "Action",
+          "group": "Role group"
+        }
+      },
+      "binding_candidate": {
+        "title": "Select candidate",
+        "data": {
+          "candidate": "Candidate"
+        }
+      },
+      "binding_confirm": {
+        "title": "Confirm role mapping",
+        "description": "Group: {group}\n\n{mapping}\n\nConfirm device purpose, state vocabulary and units before saving.",
+        "data": {
+          "confirm": "Confirm save"
+        }
+      },
+      "binding_edit": {
+        "title": "Manual role binding",
+        "description": "Group: {group}. Unresolved existing references: {missing}. Saving replaces all roles in this group; blanks are unconfigured. Confirm device purpose, state vocabulary and units against the provider contract.",
+        "data": {
+          "name": "Display name",
+          "sensor_kind": "Sensor state semantics",
+          "e1_label": "First account display label (ends with 电费)",
+          "e2_label": "Second account display label (ends with 电费)",
+          "confirm": "Confirm roles and semantics",
+          "role_light": "light",
+          "role_power": "power",
+          "role_cycle": "cycle",
+          "role_phase": "phase",
+          "role_mode": "mode",
+          "role_program": "program",
+          "role_door": "door",
+          "role_lock": "lock",
+          "role_child": "child",
+          "role_hh": "hh",
+          "role_mm": "mm",
+          "role_message": "message",
+          "role_temp": "temp",
+          "role_spin": "spin",
+          "role_rinse": "rinse",
+          "role_detergent": "detergent",
+          "role_softener": "softener",
+          "role_water": "water",
+          "role_energy": "energy",
+          "role_totalwater": "totalwater",
+          "role_totalenergy": "totalenergy",
+          "role_cycles": "cycles",
+          "role_main": "main",
+          "role_heat": "heat",
+          "role_blow": "blow",
+          "role_vent": "vent",
+          "role_heatlevel": "heatlevel",
+          "role_ventlevel": "ventlevel",
+          "role_blowlevel": "blowlevel",
+          "role_fault": "fault",
+          "role_sterilize": "sterilize",
+          "role_steriletime": "steriletime",
+          "role_lighttimer": "lighttimer",
+          "role_lightremain": "lightremain",
+          "role_heattimer": "heattimer",
+          "role_heatremain": "heatremain",
+          "role_target": "target",
+          "role_final": "final",
+          "role_moving": "moving",
+          "role_speed": "speed",
+          "role_upper": "upper",
+          "role_lower": "lower",
+          "role_natural": "natural",
+          "role_ppc": "ppc",
+          "role_ro": "ro",
+          "role_ppcd": "ppcd",
+          "role_rod": "rod",
+          "role_bits": "bits",
+          "role_tds": "tds",
+          "role_volume": "volume",
+          "role_duration": "duration",
+          "role_holiday": "holiday",
+          "role_balance": "balance",
+          "role_daily": "daily",
+          "role_latest_usage": "latest usage",
+          "role_latest_cost": "latest cost",
+          "role_year_usage": "year usage",
+          "role_year_cost": "year cost",
+          "role_history": "history",
+          "role_debt": "debt",
+          "role_prior_usage": "prior usage",
+          "role_read": "read",
+          "role_meter": "meter",
+          "role_last_pay": "last pay",
+          "role_last_pay_date": "last pay date",
+          "role_last_pay_channel": "last pay channel",
+          "role_year_pay": "year pay",
+          "role_year_pay_count": "year pay count",
+          "role_settlement": "settlement",
+          "role_tier1_price": "tier1 price",
+          "role_tier1_used": "tier1 used",
+          "role_tier1_remaining": "tier1 remaining",
+          "role_tier1_limit": "tier1 limit",
+          "role_tier2_price": "tier2 price",
+          "role_tier2_used": "tier2 used",
+          "role_tier2_remaining": "tier2 remaining",
+          "role_tier2_limit": "tier2 limit",
+          "role_tier3_price": "tier3 price",
+          "role_tier3_used": "tier3 used",
+          "role_fresh": "fresh",
+          "role_status": "status",
+          "role_payfresh": "payfresh",
+          "role_bill_month": "bill month",
+          "role_prior_read": "prior read",
+          "role_update": "update",
+          "role_payment_update": "payment update",
+          "role_bill": "bill",
+          "role_tracker": "tracker",
+          "role_hum": "hum",
+          "role_presence": "presence",
+          "role_lux": "lux",
+          "role_present": "present",
+          "role_absent": "absent",
+          "role_battery": "battery",
+          "role_moisture": "moisture",
+          "role_cover": "cover",
+          "role_event": "event",
+          "role_contact": "contact",
+          "role_e1": "e1",
+          "role_e2": "e2",
+          "role_g": "g",
+          "role_w": "w"
+        }
+      },
+      "binding_decision": {
+        "title": "Confirm binding decision",
+        "description": "Group: {group}; action: {action}. Exclusion prevents automatic import into this group; clearing permits discovery again.",
+        "data": {
+          "confirm": "Confirm"
+        }
+      },
+      "binding_import": {
+        "title": "Import legacy bindings",
+        "description": "Verified legacy candidates: {count}; discovery issues: {issues}. Only fill unconfigured groups; preserve saved and excluded decisions. Unresolved or conflicting groups are skipped. Review individual mappings in Confirm candidate.",
+        "data": {
+          "confirm": "Confirm import"
+        }
+      },
+      "binding_result": {
+        "title": "Import result",
+        "description": "Saved {imported} groups, preserved {preserved}, skipped {unresolved}. Data is already committed to local binding storage; the query backend has not switched.",
+        "data": {}
       }
+    },
+    "error": {
+      "binding_invalid": "Choose a valid action and group",
+      "binding_confirm_required": "Explicit confirmation required",
+      "binding_save_failed": "Save failed: check role, entity identity or revision; reopen the editor if needed."
+    },
+    "abort": {
+      "binding_unavailable": "Binding storage or inventory unavailable",
+      "binding_no_candidates": "No reviewable candidates; use manual binding."
     }
   }
 }

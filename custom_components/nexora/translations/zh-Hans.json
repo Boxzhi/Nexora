@@ -24,14 +24,177 @@
     "step": {
       "init": {
         "title": "Nexora 查询后端",
-        "description": "Alpha 实验模式：灯光、家电、水电气、全屋状态查询可独立启用内置后端。保留原有句式、Intent Script 及历史缓存；关闭对应选项恢复旧版查询。",
+        "description": "Alpha 实验模式：灯光、家电、水电气、全屋状态查询可独立启用内置后端。保留原有句式、Intent Script 及历史缓存；关闭对应选项恢复旧版查询。 勾选管理绑定时进入独立配置流程，不改变后端开关。",
         "data": {
           "native_lights": "启用内置灯光查询（Alpha）",
           "native_appliances": "启用内置家电查询（Alpha）",
           "native_utilities": "启用内置水电气查询（Alpha）",
-          "native_home": "启用内置全屋状态查询（Alpha）"
+          "native_home": "启用内置全屋状态查询（Alpha）",
+          "manage_bindings": "管理设备绑定（预览）"
         }
+      },
+      "binding_action": {
+        "title": "设备绑定管理",
+        "description": "选择操作及业务角色组。导入旧映射无需选择角色组。当前保存的绑定尚未用于实际查询。",
+        "data": {
+          "action": "操作",
+          "group": "角色组"
+        }
+      },
+      "binding_candidate": {
+        "title": "选择候选绑定",
+        "data": {
+          "candidate": "候选"
+        }
+      },
+      "binding_confirm": {
+        "title": "确认角色映射",
+        "description": "角色组：{group}\n\n{mapping}\n\n确认设备用途、状态语义及单位正确后保存。",
+        "data": {
+          "confirm": "确认保存"
+        }
+      },
+      "binding_edit": {
+        "title": "手动绑定",
+        "description": "角色组：{group}。已有映射中无法解析的实体：{missing} 个。保存将替换本组全部角色；留空表示未配置。请确认设备用途、状态语义及单位与原业务契约一致。",
+        "data": {
+          "name": "显示名称",
+          "sensor_kind": "传感器状态语义",
+          "e1_label": "账户一显示名称（以电费结尾）",
+          "e2_label": "账户二显示名称（以电费结尾）",
+          "confirm": "确认角色及语义正确",
+          "role_light": "照明",
+          "role_power": "电源",
+          "role_cycle": "运行周期",
+          "role_phase": "运行阶段",
+          "role_mode": "模式",
+          "role_program": "程序",
+          "role_door": "门状态",
+          "role_lock": "锁状态",
+          "role_child": "童锁",
+          "role_hh": "剩余小时",
+          "role_mm": "剩余分钟",
+          "role_message": "提示",
+          "role_temp": "温度",
+          "role_spin": "转速",
+          "role_rinse": "漂洗",
+          "role_detergent": "洗涤剂",
+          "role_softener": "柔顺剂",
+          "role_water": "用水量",
+          "role_energy": "用电量",
+          "role_totalwater": "累计用水",
+          "role_totalenergy": "累计用电",
+          "role_cycles": "累计次数",
+          "role_main": "主实体",
+          "role_heat": "暖风",
+          "role_blow": "吹风",
+          "role_vent": "换气",
+          "role_heatlevel": "暖风档位",
+          "role_ventlevel": "换气档位",
+          "role_blowlevel": "吹风档位",
+          "role_fault": "故障",
+          "role_sterilize": "杀菌状态",
+          "role_steriletime": "杀菌时间",
+          "role_lighttimer": "照明定时",
+          "role_lightremain": "照明剩余时间",
+          "role_heattimer": "暖风定时",
+          "role_heatremain": "暖风剩余时间",
+          "role_target": "目标温度",
+          "role_final": "最终位置事件",
+          "role_moving": "移动位置事件",
+          "role_speed": "速度",
+          "role_upper": "上限",
+          "role_lower": "下限",
+          "role_natural": "自然风",
+          "role_ppc": "PPC滤芯寿命",
+          "role_ro": "RO滤芯寿命",
+          "role_ppcd": "PPC剩余天数",
+          "role_rod": "RO剩余天数",
+          "role_bits": "故障位",
+          "role_tds": "TDS",
+          "role_volume": "水量",
+          "role_duration": "时长",
+          "role_holiday": "假日模式",
+          "role_balance": "余额",
+          "role_daily": "日用量",
+          "role_latest_usage": "最新账单用量",
+          "role_latest_cost": "最新账单费用",
+          "role_year_usage": "年度用量",
+          "role_year_cost": "年度费用",
+          "role_history": "历史缓存",
+          "role_debt": "欠费",
+          "role_prior_usage": "上期用量",
+          "role_read": "抄表日期",
+          "role_meter": "表读数",
+          "role_last_pay": "最近缴费金额",
+          "role_last_pay_date": "最近缴费日期",
+          "role_last_pay_channel": "最近缴费渠道",
+          "role_year_pay": "年度缴费",
+          "role_year_pay_count": "年度缴费次数",
+          "role_settlement": "结算状态",
+          "role_tier1_price": "第1阶梯单价",
+          "role_tier1_used": "第1阶梯已用量",
+          "role_tier1_remaining": "第1阶梯剩余量",
+          "role_tier1_limit": "第1阶梯阶梯上限",
+          "role_tier2_price": "第2阶梯单价",
+          "role_tier2_used": "第2阶梯已用量",
+          "role_tier2_remaining": "第2阶梯剩余量",
+          "role_tier2_limit": "第2阶梯阶梯上限",
+          "role_tier3_price": "第3阶梯单价",
+          "role_tier3_used": "第3阶梯已用量",
+          "role_fresh": "账单数据新鲜度",
+          "role_status": "状态",
+          "role_payfresh": "缴费数据新鲜度",
+          "role_bill_month": "账单月份",
+          "role_prior_read": "上期抄表日期",
+          "role_update": "更新时间",
+          "role_payment_update": "缴费更新时间",
+          "role_bill": "账单",
+          "role_tracker": "Wi-Fi追踪实体",
+          "role_hum": "湿度",
+          "role_presence": "人体感应",
+          "role_lux": "光照度",
+          "role_present": "有人持续时间",
+          "role_absent": "无人持续时间",
+          "role_battery": "电量",
+          "role_moisture": "水浸",
+          "role_cover": "窗帘",
+          "role_event": "门锁事件",
+          "role_contact": "接触传感器",
+          "role_e1": "电费账户一",
+          "role_e2": "电费账户二",
+          "role_g": "燃气账户",
+          "role_w": "水务账户"
+        }
+      },
+      "binding_decision": {
+        "title": "确认绑定决定",
+        "description": "角色组：{group}；操作：{action}。排除将持续阻止该组自动导入；清除决定后可重新发现。",
+        "data": {
+          "confirm": "确认"
+        }
+      },
+      "binding_import": {
+        "title": "导入原有映射",
+        "description": "已校验原始映射候选：{count} 组，发现问题：{issues} 项。仅补充未配置角色组，已保存及排除的决定不覆盖。无法解析或冲突的角色组将跳过。单组映射可在确认候选中查看。",
+        "data": {
+          "confirm": "确认批量导入"
+        }
+      },
+      "binding_result": {
+        "title": "导入结果",
+        "description": "已保存 {imported} 组，保留原有决定 {preserved} 组，跳过 {unresolved} 组。数据已写入本地绑定存储；现有查询后端尚未切换。",
+        "data": {}
       }
+    },
+    "error": {
+      "binding_invalid": "请选择有效操作及角色组",
+      "binding_confirm_required": "需要明确确认",
+      "binding_save_failed": "保存失败：请检查角色、实体身份或配置版本，必要时关闭并重新打开配置。"
+    },
+    "abort": {
+      "binding_unavailable": "绑定存储或设备扫描暂不可用",
+      "binding_no_candidates": "本组暂无可确认的候选，请使用手动绑定。"
     }
   }
 }

@@ -1,5 +1,6 @@
 """Exercise the actual option form with HA-free doubles."""
 import importlib.util
+import test_menu
 import sys
 import unittest
 from itertools import product
@@ -12,6 +13,7 @@ def load_flow():
     vol.Required=lambda key,default=None:(key,default)
     vol.Optional=vol.Required
     vol.Schema=lambda fields:fields
+    vol.In=lambda choices:choices
     ha=ModuleType("homeassistant")
     ce=ModuleType("homeassistant.config_entries")
     class ConfigFlow:
@@ -19,6 +21,8 @@ def load_flow():
             super().__init_subclass__()
     class OptionsFlow:
         def async_create_entry(self,**kwargs):
+            return kwargs
+        def async_abort(self,**kwargs):
             return kwargs
         def async_show_form(self,**kwargs):
             return kwargs
@@ -28,7 +32,7 @@ def load_flow():
     components.conversation=NS()
     ha.components=components
     path=Path(__file__).resolve().parents[1]/"custom_components/nexora/config_flow.py"
-    spec=importlib.util.spec_from_file_location("nexora_option_test",path)
+    spec=importlib.util.spec_from_file_location("nexora_menu_test.config_flow",path)
     mod=importlib.util.module_from_spec(spec)
     with patch.dict(sys.modules,{"voluptuous":vol,"homeassistant":ha,"homeassistant.config_entries":ce,"homeassistant.components":components}):
         spec.loader.exec_module(mod)
@@ -39,7 +43,7 @@ class NativeOptions(unittest.IsolatedAsyncioTestCase):
         flow=load_flow()()
         flow.config_entry=NS(options={"native_lights":True,"native_appliances":True,"other":"retained"})
         form=await flow.async_step_init()
-        self.assertEqual(dict((k,v) for k,v in form["data_schema"]),{"native_lights":True,"native_appliances":True,"native_utilities":False,"native_home":False})
+        self.assertEqual(dict((k,v) for k,v in form["data_schema"]),{"native_lights":True,"native_appliances":True,"native_utilities":False,"native_home":False,"manage_bindings":False})
         for a,b,c,d in product((False,True),repeat=4):
             data={"native_lights":a,"native_appliances":b,"native_utilities":c,"native_home":d}
             result=await flow.async_step_init(data)
@@ -49,4 +53,4 @@ class NativeOptions(unittest.IsolatedAsyncioTestCase):
         flow=load_flow()()
         flow.config_entry=NS(options={"native_lights":True,"native_appliances":True,"native_utilities":True})
         form=await flow.async_step_init()
-        self.assertEqual(dict((k,v) for k,v in form["data_schema"]),{"native_lights":True,"native_appliances":True,"native_utilities":True,"native_home":False})
+        self.assertEqual(dict((k,v) for k,v in form["data_schema"]),{"native_lights":True,"native_appliances":True,"native_utilities":True,"native_home":False,"manage_bindings":False})

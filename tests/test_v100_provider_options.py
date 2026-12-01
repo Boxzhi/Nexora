@@ -1,0 +1,75 @@
+import unittest
+from types import SimpleNamespace as NS
+from test_v100_utility_options import load_flow
+from test_v100_binding_storage import Backend
+from test_v100_provider_roles import inventory
+from test_v100_discovery_scanner import ent
+from nexora_menu_test.discovery.provider_editor import ProviderEditor
+from nexora_menu_test.discovery.storage import BindingStorage
+from nexora_menu_test.discovery.provider_roles import discover_provider_roles,GROUPS
+
+CID="lights.living_ceiling"
+
+class ProviderOptionsTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.backend=Backend()
+        self.inventory=inventory(ent("light.test",name="客厅吸顶灯",area_id="living"))
+        async def sources(i):
+            return discover_provider_roles(i)
+        self.editor=ProviderEditor(BindingStorage(self.backend),lambda:self.inventory,sources)
+        self.flow=load_flow()()
+        self.flow.config_entry=NS(options={"native_lights":True,"native_home":False,"other":"retain"})
+        self.flow._binding_editor=lambda:self.editor
+        self.flow._entity_selector=lambda domains,multiple:("entity",domains,multiple)
+
+    async def enter(self):
+        result=await self.flow.async_step_init({"manage_bindings":True,"native_lights":False})
+        self.assertEqual(result["step_id"],"binding_action")
+        self.assertEqual(self.backend.writes,0)
+
+    async def test_edit_requires_explicit_confirmation_and_preserves_switches(self):
+        await self.enter()
+        form=await self.flow.async_step_binding_action({"action":"edit","group":CID})
+        self.assertEqual(form["step_id"],"binding_edit")
+        self.assertIn(("role_light",None),form["data_schema"])
+        bad=await self.flow.async_step_binding_edit({"name":"测试灯","role_light":"light.test","confirm":False})
+        self.assertEqual(bad["errors"]["base"],"binding_confirm_required")
+        self.assertEqual(self.backend.writes,0)
+        saved=await self.flow.async_step_binding_edit({"name":"测试灯","role_light":"light.test","confirm":True})
+        self.assertEqual(saved["data"],self.flow.config_entry.options)
+        self.assertEqual(self.backend.writes,1)
+        self.assertEqual(self.editor.storage.snapshot.active(GROUPS[CID].target).name,"测试灯")
+
+    async def test_candidate_has_review_screen_before_commit(self):
+        await self.enter()
+        form=await self.flow.async_step_binding_action({"action":"candidate","group":CID})
+        self.assertEqual(form["step_id"],"binding_candidate")
+        form=await self.flow.async_step_binding_candidate({"candidate":"0"})
+        self.assertEqual(form["step_id"],"binding_confirm")
+        self.assertIn("light.test",form["description_placeholders"]["mapping"])
+        self.assertEqual(self.backend.writes,0)
+        await self.flow.async_step_binding_confirm({"confirm":True})
+        self.assertEqual(self.backend.writes,1)
+
+    async def test_exclude_restore_confirmation(self):
+        await self.enter()
+        form=await self.flow.async_step_binding_action({"action":"exclude","group":CID})
+        self.assertEqual(form["step_id"],"binding_decision")
+        await self.flow.async_step_binding_decision({"confirm":True})
+        self.assertEqual(self.backend.writes,1)
+        self.flow._binding_view=await self.editor.async_open()
+        await self.flow.async_step_binding_action({"action":"restore","group":CID})
+        await self.flow.async_step_binding_decision({"confirm":True})
+        self.assertEqual(self.backend.writes,2)
+        self.assertIsNone(self.editor.storage.snapshot.get(GROUPS[CID].target))
+
+    async def test_import_preview_and_empty_result(self):
+        await self.enter()
+        form=await self.flow.async_step_binding_action({"action":"import"})
+        self.assertEqual(form["step_id"],"binding_import")
+        self.assertEqual(form["description_placeholders"]["count"],"0")
+        form=await self.flow.async_step_binding_import({"confirm":True})
+        self.assertEqual(form["step_id"],"binding_result")
+        self.assertEqual(form["description_placeholders"]["imported"],"0")
+        self.assertEqual(self.backend.writes,0)
+        self.assertEqual((await self.flow.async_step_binding_result({}))["data"],self.flow.config_entry.options)

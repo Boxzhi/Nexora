@@ -39,6 +39,14 @@ class ConfigFlow(config_entries.ConfigFlow, domain="nexora"):
 class NexoraOptionsFlow(config_entries.OptionsFlow):
     async def async_step_init(self,user_input=None):
         if user_input is not None:
+            if user_input.get("manage_bindings") is True:
+                # Binding management is a separate transaction; do not change
+                # the four runtime switches when entering the editor.
+                try:
+                    self._binding_view=await self._binding_editor().async_open()
+                except (ValueError,TypeError,RuntimeError,OSError):
+                    return self.async_abort(reason="binding_unavailable")
+                return await self.async_step_binding_action()
             # Preserve unrelated current options.
             return self.async_create_entry(title="",data={**self.config_entry.options,
                 "native_lights":user_input["native_lights"] is True,
@@ -49,5 +57,199 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
             vol.Required("native_lights",default=self.config_entry.options.get("native_lights",False)):bool,
             vol.Required("native_appliances",default=self.config_entry.options.get("native_appliances",False)):bool,
             vol.Required("native_utilities",default=self.config_entry.options.get("native_utilities",False)):bool,
-            vol.Required("native_home",default=self.config_entry.options.get("native_home",False)):bool
+            vol.Required("native_home",default=self.config_entry.options.get("native_home",False)):bool,
+            vol.Optional("manage_bindings",default=False):bool
         }))
+
+    def _binding_editor(self):
+        from .discovery.provider_editor import get_editor
+        return get_editor(self.hass,self.config_entry.entry_id)
+
+    def _binding_done(self):
+        return self.async_create_entry(title="",data=dict(self.config_entry.options))
+
+    def _entity_selector(self,domains,multiple):
+        from homeassistant.helpers import selector
+        return selector.EntitySelector(selector.EntitySelectorConfig(domain=domains,multiple=multiple))
+
+    async def async_step_binding_action(self,user_input=None):
+        from .discovery.provider_roles import GROUPS
+        from .core.bindings import BindingDisposition
+        errors={}
+        if user_input is not None:
+            action=user_input.get("action")
+            cid=user_input.get("group")
+            if action=="import":
+                return await self.async_step_binding_import()
+            if action in ("edit","candidate","exclude","restore") and cid in GROUPS:
+                self._binding_group=cid
+                self._binding_action=action
+                if action=="edit":
+                    return await self.async_step_binding_edit()
+                if action=="candidate":
+                    return await self.async_step_binding_candidate()
+                return await self.async_step_binding_decision()
+            errors["base"]="binding_invalid"
+        choices={}
+        for cid,spec in GROUPS.items():
+            b=self._binding_view.snapshot.get(spec.target)
+            status=("excluded" if b.disposition==BindingDisposition.EXCLUDED else "saved") if b else "unconfigured"
+            # Use stable group keys; never use a display label as identity.
+            choices[cid]=f"{cid.split('.')[0]} · {spec.name} [{status}]"
+        actions={"edit":"Edit / 手动绑定","candidate":"Confirm candidate / 确认候选",
+                 "exclude":"Exclude / 排除","restore":"Clear decision / 清除绑定决定",
+                 "import":"Import legacy / 导入旧映射"}
+        return self.async_show_form(step_id="binding_action",data_schema=vol.Schema({
+            vol.Required("action",default="edit"):vol.In(actions),
+            vol.Optional("group"):vol.In(choices),
+        }),errors=errors)
+
+    async def async_step_binding_candidate(self,user_input=None):
+        from .discovery.provider_roles import GROUPS
+        cid=self._binding_group
+        candidates=tuple(b for b in self._binding_view.preview.proposals
+                         if b.target==GROUPS[cid].target and b.roles)
+        errors={}
+        if not candidates:
+            return self.async_abort(reason="binding_no_candidates")
+        if user_input is not None:
+            key=user_input.get("candidate")
+            if type(key) is str and key.isascii() and key.isdigit() and len(key)<=8 and int(key)<len(candidates):
+                self._binding_candidate=candidates[int(key)]
+                return await self.async_step_binding_confirm()
+            errors["base"]="binding_invalid"
+        choices={str(i):b.origin.value+" · "+b.name+" · "+", ".join(r.role+":"+str(len(r.entities)) for r in b.roles)
+                 for i,b in enumerate(candidates)}
+        return self.async_show_form(step_id="binding_candidate",data_schema=vol.Schema({
+            vol.Required("candidate"):vol.In(choices),
+        }),errors=errors)
+
+    async def async_step_binding_confirm(self,user_input=None):
+        errors={}
+        b=self._binding_candidate
+        if user_input is not None:
+            if user_input.get("confirm") is not True:
+                errors["base"]="binding_confirm_required"
+            else:
+                try:
+                    await self._binding_editor().async_save(self._binding_view,b)
+                    return self._binding_done()
+                except (ValueError,TypeError,RuntimeError,OSError):
+                    errors["base"]="binding_save_failed"
+        mapping="\n".join(r.role+": "+", ".join(e.entity_id for e in r.entities) for r in b.roles)
+        if b.options:
+            mapping+="\n"+"\n".join(k+": "+str(v) for k,v in b.options)
+        return self.async_show_form(step_id="binding_confirm",
+            data_schema=vol.Schema({vol.Required("confirm",default=False):bool}),
+            description_placeholders={"group":self._binding_group,"mapping":mapping},errors=errors)
+
+    async def async_step_binding_edit(self,user_input=None):
+        from .discovery.provider_editor import manual_proposal
+        from .discovery.provider_roles import GROUPS
+        from .discovery.resolver import IdentityResolver
+        cid=self._binding_group
+        spec=GROUPS[cid]
+        saved=self._binding_view.snapshot.active(spec.target)
+        old_options=dict(saved.options) if saved else {}
+        resolver=IdentityResolver(self._binding_view.inventory)
+        fields={vol.Required("name",default=saved.name if saved else spec.name):str}
+        missing=0
+        for role,domain in spec.domains:
+            multiple=role in spec.multiple
+            old=[]
+            for ref in saved.entities_for(role) if saved else ():
+                res=resolver.resolve(ref)
+                if res.resolved is not None:
+                    old.append(res.resolved.entity_id)
+                else:
+                    missing+=1
+            marker=(vol.Optional("role_"+role,default=old if multiple else old[0])
+                    if old else vol.Optional("role_"+role))
+            fields[marker]=self._entity_selector(domain.split("|"),multiple)
+        if cid.startswith("home.presence."):
+            marker=(vol.Required("sensor_kind",default=old_options["sensor_kind"])
+                    if "sensor_kind" in old_options else vol.Required("sensor_kind"))
+            fields[marker]=vol.In(("es3","es5","radar"))
+        if cid=="home.utility":
+            for key in ("e1_label","e2_label"):
+                fields[vol.Optional(key,default=old_options.get(key,""))]=str
+        fields[vol.Required("confirm",default=False)]=bool
+        errors={}
+        if user_input is not None:
+            if user_input.get("confirm") is not True:
+                errors["base"]="binding_confirm_required"
+            else:
+                try:
+                    selections={}
+                    for role,_ in spec.domains:
+                        value=user_input.get("role_"+role)
+                        if value is None or value=="":
+                            selections[role]=[]
+                        elif role in spec.multiple:
+                            if type(value) is not list:
+                                raise ValueError("Invalid multi-entity selection")
+                            selections[role]=value
+                        else:
+                            if type(value) is not str:
+                                raise ValueError("Invalid single entity selection")
+                            selections[role]=[value]
+                    options={}
+                    for key in ("sensor_kind","e1_label","e2_label"):
+                        if user_input.get(key):
+                            options[key]=user_input[key]
+                    chosen=manual_proposal(self._binding_view,cid,selections,
+                        name=user_input["name"].strip(),options=options)
+                    await self._binding_editor().async_save(self._binding_view,chosen)
+                    return self._binding_done()
+                except (KeyError,ValueError,TypeError,RuntimeError,OSError,AttributeError):
+                    errors["base"]="binding_save_failed"
+        return self.async_show_form(step_id="binding_edit",data_schema=vol.Schema(fields),
+            description_placeholders={"group":cid,"missing":str(missing)},errors=errors)
+
+    async def async_step_binding_decision(self,user_input=None):
+        errors={}
+        if user_input is not None:
+            if user_input.get("confirm") is not True:
+                errors["base"]="binding_confirm_required"
+            else:
+                try:
+                    editor=self._binding_editor()
+                    if self._binding_action=="exclude":
+                        await editor.async_exclude(self._binding_view,self._binding_group)
+                    elif self._binding_action=="restore":
+                        await editor.async_clear(self._binding_view,self._binding_group)
+                    else:
+                        raise ValueError("Invalid decision")
+                    return self._binding_done()
+                except (ValueError,TypeError,RuntimeError,OSError):
+                    errors["base"]="binding_save_failed"
+        return self.async_show_form(step_id="binding_decision",
+            data_schema=vol.Schema({vol.Required("confirm",default=False):bool}),
+            description_placeholders={"group":self._binding_group,"action":self._binding_action},errors=errors)
+
+    async def async_step_binding_import(self,user_input=None):
+        from .core.bindings import BindingOrigin
+        preview=self._binding_view.preview
+        legacy=tuple(b for b in preview.proposals if b.origin==BindingOrigin.LEGACY)
+        errors={}
+        if user_input is not None:
+            if user_input.get("confirm") is not True:
+                errors["base"]="binding_confirm_required"
+            else:
+                try:
+                    self._binding_import_report=await self._binding_editor().async_import(self._binding_view)
+                    return await self.async_step_binding_result()
+                except (ValueError,TypeError,RuntimeError,OSError):
+                    errors["base"]="binding_save_failed"
+        return self.async_show_form(step_id="binding_import",
+            data_schema=vol.Schema({vol.Required("confirm",default=False):bool}),
+            description_placeholders={"count":str(len(legacy)),"issues":str(len(preview.issues))},
+            errors=errors)
+
+    async def async_step_binding_result(self,user_input=None):
+        if user_input is not None:
+            return self._binding_done()
+        r=self._binding_import_report
+        return self.async_show_form(step_id="binding_result",data_schema=vol.Schema({}),
+            description_placeholders={"imported":str(r.imported),"preserved":str(r.preserved),
+                                      "unresolved":str(r.unresolved)})
