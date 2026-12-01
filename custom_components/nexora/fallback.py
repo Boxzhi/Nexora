@@ -20,6 +20,37 @@ HOUSEHOLD = {
     "home assistant","homeassistant","hass","smart home","my house","my home",
 }
 ROOMS={"客厅","餐厅","主卧","次卧","阳台","厨房","玄关","卫生间","儿童房","过道","客餐厅"}
+# Device nouns outside the registered catalog are guard hints only. Match
+# their operational questions, not all questions mentioning these products.
+UNREGISTERED_DEVICE_NOUNS=(
+    "冰箱","冰柜","冷柜","冷藏柜","冷冻柜","电视机","电视","投影仪","投影机",
+    "扫拖机器人","扫地机器人","拖地机器人","扫地机","洗地机","吸尘器",
+    "烤箱","蒸烤箱","蒸烤一体机","微波炉","电饭煲","电饭锅","电压力锅",
+    "空气炸锅","电磁炉","电陶炉","洗碗机","消毒柜","咖啡机","豆浆机",
+    "破壁机","电水壶","烧水壶","饮水机","制冰机","集成灶","油烟机",
+    "空气净化器","加湿器","除湿机","新风机","新风系统","取暖器","电暖器",
+    "暖风机","地暖","电热毯","烘干机","干衣机","智能马桶","智能音箱",
+    "音箱","机顶盒","交换机","网关","NAS","智能插座","智能开关",
+)
+DEVICE_SUBJECT=re.compile(
+    r"^(?:(?:请问|请|帮我|麻烦|查一下|查查|查询|查看|看看|告诉我|我想知道|我家(?:的)?|家里(?:的)?|家中(?:的)?|目前|当前|现在|此刻|实时|那台|这台|这个|那个))*"
+    r"(?:"+ "|".join(re.escape(x.casefold()) for x in sorted(UNREGISTERED_DEVICE_NOUNS,key=len,reverse=True))+r")(?P<tail>.+)$"
+)
+# An appliance's actual readings are distinct from general temperature
+# recommendations, operating principles, price, and shopping questions.
+DEVICE_INFORMATION=re.compile(
+    r"原理|科普|推荐|选购|挑选|价格|售价|多少钱|买哪|怎么买|值不值得买|哪个牌子|什么品牌|"
+    r"一般|通常|标准|合适|建议|正常范围|应该|应当|适宜|如何|怎么|怎样|区别|对比|教程|说明书|额定"
+)
+DEVICE_READING=re.compile(
+    r"温度|湿度|多少度|几度|电量|剩余|还有多少|还剩|剩多少|多少电|多少水|多少分钟|多少小时|"
+    r"几分钟|多久|功耗|耗电|用电量|耗水|用水量|工作状态|运行状态|在线状态|状态|"
+    r"在线|离线|掉线|开着|关着|开机|关机|开启|关闭|开了|关了|启动|暂停|运行|工作|"
+    r"充电|充满|故障|报警|报错|异常|正常吗|坏了|制冷|加热|洗完|洗好|烘干|完成|结束|"
+    r"有没有电|有电吗|没电|缺水|水箱|尘盒|滤芯寿命|进度"
+)
+DEVICE_ACTUAL=re.compile(r"现在|当前|实时|此刻|目前|刚才|今天|昨天|前天|实际|检测到|还剩|还有多少")
+
 LIVE = re.compile(r"现在|当前|实时|今天|昨天|前天|刚才|本月|上月|这个月|上个月|今年|去年|前年|余额|欠费|剩余|(?:还)?剩(?:下)?(?:多少|几|钱)|还有多少|多少钱|多少度|几度|几档|几组|几盏|多少方|多少吨|用量|费用|耗电|光照(?:度|强度)?|亮度|温度|湿度|电量|状态|多久|在家|有人|没人|开着|关着|亮着|关了|开了|锁了|坏了|故障|报错|可用|在线|离线|掉线|是不是|是否|有没有|有多亮|洗好|洗完|洗到|该换|要换|还在|几分钟|工作吗|运行吗|工作情况|运行情况|快没电|电量不足|有没有|多少|(?:吗|没|没有|不|呢)[？?。！!]*$")
 # Absolute periods in terse utility queries may have no question particle.
 # This is a fallback boundary only: recognition and date validity belong
@@ -119,8 +150,30 @@ class FallbackGuard:
             and HISTORY_METRIC.fullmatch(remainder[len(term):].removeprefix("的"))
             for term in self.terms))
 
+    @staticmethod
+    def _unregistered_device_query(value):
+        match=DEVICE_SUBJECT.fullmatch(value)
+        if not match:
+            return False
+        tail=match["tail"].removeprefix("的")
+        if not DEVICE_READING.search(tail):
+            return False
+        # General information remains delegated even when a product noun
+        # and a measurement appear together. Explicit local state language
+        # is not excused by a trailing polite question particle.
+        if DEVICE_INFORMATION.search(tail):
+            return False
+        # Require a reading or operational status. Bare nouns, prices, and
+        # speculative product comparisons are not household queries.
+        return bool(DEVICE_ACTUAL.search(value) or re.search(
+            r"多少度|几度|温度|湿度|电量|功耗|耗电|用电量|耗水|用水量|状态|在线|离线|掉线|"
+            r"开着|关着|开了|关了|开机|关机|充电|充满|故障|报警|报错|异常|正常吗|坏了|"
+            r"有没有电|有电吗|没电|缺水|水箱|尘盒|滤芯寿命|进度|还有|还剩|剩余|剩多少|"
+            r"(?:运行|工作|制冷|加热|洗完|洗好|烘干|完成|结束|开启|关闭|启动|暂停)(?:了)?(?:吗|没|没有|呢)$",
+            tail))
+
     def _query(self,value):
-        return (_missing_context(value) or self._dated_utility(value)
+        return (_missing_context(value) or self._dated_utility(value) or self._unregistered_device_query(value)
                 or self._household(value) and (LIVE.search(value) is not None or INQUIRY.search(value) is not None or QUESTION.search(value) is not None or re.search(r"怎么样|哪了|够不够|够用|几天",value) is not None))
 
     def classify(self,text,known_query=None):

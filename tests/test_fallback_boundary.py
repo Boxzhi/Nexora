@@ -87,3 +87,30 @@ class BoundaryTests(unittest.TestCase):
                   "如何计算2026年1月水费","写一篇2026年节能科普"):
             with self.subTest(q=q):
                 self.assertEqual(self.guard.classify(q).kind,"delegate")
+
+    def test_alpha8_unregistered_device_operational_queries(self):
+        cases=("冰箱现在多少度","冰箱冷冻室实时温度","冰柜温度多少",
+               "电视现在开着吗","电视机是否开机","投影仪是否在线",
+               "烤箱当前温度","蒸烤一体机现在工作吗","微波炉还有多久",
+               "扫地机器人还有多少电","扫拖机器人电量","洗地机水箱剩余",
+               "空气净化器当前状态","加湿器还剩多少水","除湿机现在湿度",
+               "洗碗机洗完了吗","烘干机剩余时间","智能马桶当前故障",
+               "咖啡机有没有电","路由器在线吗","网关掉线了没",
+               "查一下冰箱现在多少度","现在电视开着吗","请问冰箱当前温度")
+        for q in cases:
+            with self.subTest(q=q):
+                self.assertEqual(self.guard.classify(q).kind,"live")
+                self.assertTrue(self.guard.classify(q).reply)
+        for q in ("冰箱现在多少度然后关灯","关灯，顺便查一下烤箱当前温度"):
+            self.assertEqual(self.guard.classify(q).kind,"compound",q)
+        self.assertEqual(self.guard.classify("不要查询冰箱现在多少度").kind,"cancelled")
+
+    def test_alpha8_device_information_remains_delegate(self):
+        cases=("冰箱的制冷原理是什么","冰箱一般多少度","冰箱温度应该设置多少",
+               "冰箱冷藏室推荐温度","如何选购电视","电视现在多少钱",
+               "电视开机原理是什么","烤箱额定功耗是多少","扫地机器人怎么清洁",
+               "空气净化器的工作原理是什么","洗碗机怎么使用","冰箱和冰柜有什么区别",
+               "推荐一款冰箱","新加坡现在多少度","什么是光合作用","今天天气怎么样")
+        for q in cases:
+            with self.subTest(q=q):
+                self.assertEqual(self.guard.classify(q).kind,"delegate")

@@ -180,6 +180,24 @@ class IndependentTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(conv.async_converse.await_count,2)
         self.assertIn("93.92",await ask("水费余额是多少",None))
         self.assertEqual(conv.async_converse.await_count,2)
+        # Real independent agent: verify fallback is never invoked for an
+        # unmatched household reading, not merely the pure classifier.
+        for uid in (None,"ordinary"):
+            for message in ("冰箱现在多少度","电视现在开着吗","烤箱当前温度",
+                            "扫地机器人还有多少电","冰箱现在多少度然后关灯"):
+                with self.subTest(message=message,uid=uid):
+                    await ask(message,uid)
+                    self.assertEqual(last["evidence"]["route"],"guard")
+                    self.assertFalse(last["evidence"]["capabilities"])
+        self.assertEqual(conv.async_converse.await_count,2)
+        for message in ("冰箱的制冷原理是什么","如何选购电视","冰箱一般多少度","什么是光合作用"):
+            await ask(message,None)
+            self.assertEqual(last["evidence"]["route"],"ai")
+            self.assertFalse(last["evidence"]["capabilities"])
+        self.assertEqual(conv.async_converse.await_count,6)
+        self.assertIn("93.92",await ask("水费余额是多少",None))
+        self.assertEqual(last["evidence"]["route"],"native")
+        self.assertEqual(conv.async_converse.await_count,6)
         it.async_handle.assert_not_awaited()
 
     async def test_runtime_close_during_index_build_and_no_stale_dispatch(self):
