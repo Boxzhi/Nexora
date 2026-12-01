@@ -185,12 +185,29 @@
         "title": "Import result",
         "description": "Saved {imported} groups, preserved {preserved}, skipped {unresolved}. Data is already committed to local binding storage; the query backend has not switched.",
         "data": {}
+      },
+      "history_config": {
+        "title": "History source configuration",
+        "description": "Read SGCC SQLite and CRC gas Recorder statistics on demand. Use a numeric SGCC account suffix; blank disables that source. Legacy suggestions require account review. No persistent history cache.",
+        "data": {
+          "history_sgcc_primary": "Primary SGCC account table suffix",
+          "history_sgcc_secondary": "Secondary SGCC account table suffix",
+          "history_crcgas": "Enable CRC gas history source"
+        }
+      },
+      "history_confirm": {
+        "title": "History source comparison",
+        "description": "{report}\n\nold-only counts records missing from the source; changed periods have different content. equal means nonempty exact parity; other results need review. Confirmation saves source selectors only; it does not switch execution or authorize YAML removal.",
+        "data": {
+          "confirm": "Confirm source configuration"
+        }
       }
     },
     "error": {
       "binding_invalid": "Choose a valid action and group",
       "binding_confirm_required": "Explicit confirmation required",
-      "binding_save_failed": "Save failed: check role, entity identity or revision; reopen the editor if needed."
+      "binding_save_failed": "Save failed: check role, entity identity or revision; reopen the editor if needed.",
+      "history_invalid": "Invalid source configuration or overlapping account selectors."
     },
     "abort": {
       "binding_unavailable": "Binding storage or inventory unavailable",

@@ -185,12 +185,29 @@
         "title": "导入结果",
         "description": "已保存 {imported} 组，保留原有决定 {preserved} 组，跳过 {unresolved} 组。数据已写入本地绑定存储；现有查询后端尚未切换。",
         "data": {}
+      },
+      "history_config": {
+        "title": "历史数据源配置",
+        "description": "按需读取 SGCC SQLite 和华润燃气 Recorder 统计数据。电费账户表匹配使用数字后缀；留空表示不配置。旧映射仅作为建议值，请确认账户对应关系。不新增历史缓存。",
+        "data": {
+          "history_sgcc_primary": "主账户表名数字后缀",
+          "history_sgcc_secondary": "第二账户表名数字后缀",
+          "history_crcgas": "启用华润燃气历史数据源"
+        }
+      },
+      "history_confirm": {
+        "title": "历史数据源对照结果",
+        "description": "{report}\n\nold-only 表示旧缓存独有记录数，changed periods 表示同一周期内容不同。equal 为非空且完整相等；其他结果需要复核。确认仅保存数据源配置，不切换查询后端，不允许删除原有 YAML。",
+        "data": {
+          "confirm": "确认保存数据源配置"
+        }
       }
     },
     "error": {
       "binding_invalid": "请选择有效操作及角色组",
       "binding_confirm_required": "需要明确确认",
-      "binding_save_failed": "保存失败：请检查角色、实体身份或配置版本，必要时关闭并重新打开配置。"
+      "binding_save_failed": "保存失败：请检查角色、实体身份或配置版本，必要时关闭并重新打开配置。",
+      "history_invalid": "数据源配置无效，检查数字后缀及账户是否重叠。"
     },
     "abort": {
       "binding_unavailable": "绑定存储或设备扫描暂不可用",

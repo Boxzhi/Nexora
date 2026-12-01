@@ -79,6 +79,9 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
         if user_input is not None:
             action=user_input.get("action")
             cid=user_input.get("group")
+            if action=="history":
+                self._history_base=dict(self.config_entry.options)
+                return await self.async_step_history_config()
             if action=="import":
                 return await self.async_step_binding_import()
             if action in ("edit","candidate","exclude","restore") and cid in GROUPS:
@@ -98,7 +101,7 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
             choices[cid]=f"{cid} · {spec.name} [{status}]"
         actions={"edit":"Edit / 手动绑定","candidate":"Confirm candidate / 确认候选",
                  "exclude":"Exclude / 排除","restore":"Clear decision / 清除绑定决定",
-                 "import":"Import legacy / 导入旧映射"}
+                 "import":"Import legacy / 导入旧映射","history":"History sources / 历史数据源"}
         return self.async_show_form(step_id="binding_action",data_schema=vol.Schema({
             vol.Required("action",default="edit"):vol.In(actions),
             vol.Optional("group"):vol.In(choices),
@@ -254,3 +257,64 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
         return self.async_show_form(step_id="binding_result",data_schema=vol.Schema({}),
             description_placeholders={"imported":str(r.imported),"preserved":str(r.preserved),
                                       "unresolved":str(r.unresolved)})
+
+    async def _history_preview(self,config):
+        from .providers.utilities.history_audit import async_preview
+        return await async_preview(self.hass,self._binding_view,config)
+
+    async def async_step_history_config(self,user_input=None):
+        from .providers.utilities.history_audit import config_from_options,source_defaults
+        defaults=source_defaults(self._binding_view,self._history_base)
+        keys=("history_sgcc_primary","history_sgcc_secondary","history_crcgas")
+        errors={}
+        if user_input is not None:
+            try:
+                if any(type(user_input.get(k,"")) is not str for k in keys[:2]):
+                    raise ValueError("Invalid source selector")
+                selected={k:user_input.get(k,"").strip() for k in keys[:2]}
+                selected[keys[2]]=user_input.get(keys[2],False)
+                config=config_from_options(selected)
+            except (ValueError,TypeError):
+                errors["base"]="history_invalid"
+            else:
+                self._history_selected=selected
+                try:
+                    self._history_reports=await self._history_preview(config)
+                    self._history_preview_failed=False
+                except (ValueError,TypeError,RuntimeError,OSError,TimeoutError,KeyError):
+                    self._history_reports=()
+                    self._history_preview_failed=True
+                return await self.async_step_history_confirm()
+        return self.async_show_form(step_id="history_config",data_schema=vol.Schema({
+            vol.Optional(keys[0],default=defaults.get(keys[0],"")):str,
+            vol.Optional(keys[1],default=defaults.get(keys[1],"")):str,
+            vol.Required(keys[2],default=defaults.get(keys[2],False)):bool,
+        }),errors=errors)
+
+    async def async_step_history_confirm(self,user_input=None):
+        errors={}
+        if user_input is not None:
+            if user_input.get("confirm") is not True:
+                errors["base"]="binding_confirm_required"
+            elif dict(self.config_entry.options)!=self._history_base:
+                errors["base"]="binding_save_failed"
+            else:
+                # Store only source selectors, never history data or reports.
+                # Preview status never authorizes switching the runtime or
+                # removing a user's original YAML configuration.
+                return self.async_create_entry(title="",data={**self._history_base,**self._history_selected})
+        lines=[]
+        for r in self._history_reports:
+            lines.append(r.role+" · "+r.status+" · cache="+r.cache_state)
+            for p in r.parts:
+                lines.append(f"  {p.part}: old={p.cache_rows}, source={p.source_rows}, "
+                    f"old-only={p.cache_only_rows}, new-only={p.source_only_rows}, "
+                    f"changed periods={p.changed_periods}, duplicates={p.cache_duplicate_periods}/{p.source_duplicate_periods}, "
+                    f"invalid={p.cache_invalid_rows}/{p.source_invalid_rows}")
+        if self._history_preview_failed:
+            lines.append("preview_failed")
+        elif not lines:
+            lines.append("no_configured_source")
+        return self.async_show_form(step_id="history_confirm",data_schema=vol.Schema({
+            vol.Required("confirm",default=False):bool
+        }),description_placeholders={"report":"\n".join(lines)},errors=errors)
