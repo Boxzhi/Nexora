@@ -440,8 +440,8 @@ class NexoraAgent(conversation.AbstractConversationAgent):
             return self._reply(u,cid,preflight)
         # An exact account-only follow-up is resolved against the request's
         # current alias inventory before generic semantic inheritance.
-        account_decision=self._account_followup(u,key,visible,today)
-        if account_decision is None and prior and self.query_context:
+        account_reply=self._account_followup(u,key,visible,today)
+        if account_reply is None and prior and self.query_context:
             session=self.menu.sessions.get(key)
             from .menu import EXIT
             if not (session and session.pending) and text not in HELP|EXIT|BACK|NEXT|PREV and not text.isdecimal() and not alias and not scene_id and not PATH_RE.fullmatch(text):
@@ -462,8 +462,8 @@ class NexoraAgent(conversation.AbstractConversationAgent):
                         return self._reply(u,cid,inherited.message)
         # Only an exact, registered, fully scoped scene can override a
         # legacy single-metric match. All other input retains the old path.
-        if account_decision is not None:
-            decision=account_decision
+        if account_reply is not None:
+            decision=from_reply(account_reply,"local_native")
         elif scene_id and self._boundary(u.text,today).kind not in {"cancelled","compound","control"}:
             decision=from_reply(self.menu.select_scene(key,scene_id,visible),"local_scene_language")
         else:
@@ -567,7 +567,7 @@ class NexoraAgent(conversation.AbstractConversationAgent):
                 params={k:reply.slots[v] for k,v in cap["parameter_slots"].items()}
                 self.menu.followups.complete(key,generation,reply.capability,params,today)
             else:
-                self.menu.followups.complete(key,generation,reply.capability,today=today)
+                self.menu.followups.complete(key,generation,reply.capability,None,today)
         if ok and self.query_context and self._request_current(key,generation):
             params={k:reply.slots[v] for k,v in cap.get("parameter_slots",{}).items()}
             focus=self.query_context.from_registered(reply.capability,params,today)

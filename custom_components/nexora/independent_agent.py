@@ -12,7 +12,6 @@ from .data_access.ha_reader import HAEntityReader
 from .independent import alias_options
 from .natural_language import surface
 from .followup import OTHER_ACCOUNT
-from .context_transitions import Selection
 
 class SessionUnavailable(Exception):
     pass
@@ -160,10 +159,10 @@ class IndependentAgent(NexoraAgent):
         if targets is None and not alternate:
             return None
         result=self.menu.followups.switch_account(key,targets or set(),visible,today,alternate=alternate)
-        if isinstance(result,Selection):
-            return RouteDecision(Route.LOCAL_QUERY,self.menu._query(result.capability,dict(result.params)),"local_native")
+        if not isinstance(result,str):
+            return self.menu._query(result.capability,dict(result.params))
         self.menu.followups.clear(key)
-        return RouteDecision(Route.LOCAL_REPLY,Reply(result),"local_native")
+        return Reply(result)
 
     async def _native_registered_query(self,u,visible,today,available):
         match=self._session.get().recognizer.recognize(u.text,today)
