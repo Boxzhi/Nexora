@@ -1,0 +1,62 @@
+name: Publish Nexora v1.0.0-alpha.8
+on:
+  push:
+    branches:
+      - release/v1.0.0-alpha.8
+    paths:
+      - .github/workflows/publish-v100-alpha8.yml
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: nexora-v100-alpha8-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    if: github.repository == 'Boxzhi/Nexora' && github.ref == 'refs/heads/release/v1.0.0-alpha.8'
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: Boxzhi/Nexora
+      RELEASE_TAG: v1.0.0-alpha.8
+      RELEASE_SHA: 7ac0a0daa6a716d2f27b086d44840e7af13646b8
+      VALIDATION_RUN: "46623125072"
+    steps:
+      - name: Verify fixed candidate and publish prerelease
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/commits/$RELEASE_SHA" --jq .sha | grep -Fx "$RELEASE_SHA"
+          gh api "repos/$GH_REPO/git/ref/heads/dev/v1.0.0-alpha.8" --jq .object.sha | grep -Fx "$RELEASE_SHA"
+          # Only the exact, first validation attempt reviewed for this candidate is eligible.
+          for i in $(seq 1 30); do
+            gh api "repos/$GH_REPO/actions/runs/$VALIDATION_RUN" > run.json
+            jq -e --arg sha "$RELEASE_SHA" '.head_sha == $sha and .run_attempt == 1 and .head_branch == "dev/v1.0.0-alpha.8"' run.json
+            if jq -e '.status == "completed"' run.json >/dev/null; then break; fi
+            sleep 10
+          done
+          jq -e '.status == "completed"' run.json
+          gh api "repos/$GH_REPO/actions/runs/$VALIDATION_RUN/attempts/1/jobs" > jobs.json
+          jq -e '(.jobs|length)==3 and ([.jobs[]|select(.name=="tests" and .status=="completed" and .conclusion=="success")]|length)==1 and ([.jobs[]|select(.name=="hassfest" and .status=="completed" and .conclusion=="success")]|length)==1 and ([.jobs[]|select(.name=="hacs" and .status=="completed" and .conclusion=="failure" and .id==142557761831)]|length)==1' jobs.json
+          # Require exactly the previously reviewed HACS errors; fail closed on any additional error.
+          gh run view "$VALIDATION_RUN" --repo "$GH_REPO" --job 142557761831 --log > hacs.log
+          grep -F '##[error] <Validation topics> failed:' hacs.log
+          grep -F '##[error] <Validation brands> failed:' hacs.log
+          grep -F '##[error] <Integration Boxzhi/Nexora> 2/10 checks failed' hacs.log
+          test "$(grep -Fc '##[error]' hacs.log)" -eq 3
+          gh api "repos/$GH_REPO/contents/custom_components/nexora/manifest.json?ref=$RELEASE_SHA" --jq .content | base64 -d | jq -r .version | grep -Fx "${RELEASE_TAG#v}"
+          if gh release view "$RELEASE_TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+            echo "Release already exists; refusing overwrite."
+            exit 1
+          fi
+          if gh api "repos/$GH_REPO/git/ref/tags/$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Tag already exists; refusing reuse."
+            exit 1
+          fi
+          gh api "repos/$GH_REPO/contents/docs/alpha8-release-notes.md?ref=$RELEASE_SHA" --jq .content | base64 -d > release-notes.md
+          test -s release-notes.md
+          gh release create "$RELEASE_TAG" --repo "$GH_REPO" --target "$RELEASE_SHA" --title "Nexora v1.0.0-alpha.8" --prerelease --latest=false --notes-file release-notes.md
+          gh api "repos/$GH_REPO/git/ref/tags/$RELEASE_TAG" --jq .object.sha | grep -Fx "$RELEASE_SHA"
+          gh release view "$RELEASE_TAG" --repo "$GH_REPO" --json url,tagName,isPrerelease,isDraft | tee release.json
+          jq -e --arg tag "$RELEASE_TAG" '.tagName==$tag and .isPrerelease and (.isDraft|not)' release.json
