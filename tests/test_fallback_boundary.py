@@ -63,3 +63,27 @@ class BoundaryTests(unittest.TestCase):
             self.assertFalse(self.guard.blocked(q),q)
         for q in ("关灯然后有没有欠费的","需要充值吗，顺便打开空调","欠费情况和关闭客厅灯"):
             self.assertEqual(self.guard.classify(q).kind,"compound",q)
+
+    def test_alpha7_absolute_utility_periods_never_delegate(self):
+        # Reproduce the Alpha.6 leak with arbitrary configured account labels.
+        for q in ("甲账户2026年11月电费","乙账户2026年11月电费",
+                  "2026年1月燃气费","2026年1月水费",
+                  "甲账户2026年11月29日用电量","2026-11电费",
+                  "水费2026年1月","2026年1月的乙账户电费",
+                  "甲账户的2026年11月的电费","我家甲账户2026年11月电费",
+                  "2026年电费","1月燃气费","2026/01水费",
+                  "2026年13月水费","2026年2月30日用电量"):
+            with self.subTest(q=q):
+                decision=self.guard.classify(q)
+                self.assertEqual(decision.kind,"live")
+                self.assertTrue(decision.reply)
+        for q in ("2026年1月水费然后关灯","关灯然后甲账户2026年11月电费"):
+            self.assertEqual(self.guard.classify(q).kind,"compound",q)
+        self.assertEqual(self.guard.classify("不要查询2026年1月水费").kind,"cancelled")
+
+    def test_alpha7_dated_general_conversation_still_delegates(self):
+        for q in ("2026年电费政策","2026年1月水费新闻","2026年11月天气",
+                  "2026年1月全国电费","解释2026年电费政策",
+                  "如何计算2026年1月水费","写一篇2026年节能科普"):
+            with self.subTest(q=q):
+                self.assertEqual(self.guard.classify(q).kind,"delegate")

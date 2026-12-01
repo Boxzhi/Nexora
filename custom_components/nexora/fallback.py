@@ -21,6 +21,12 @@ HOUSEHOLD = {
 }
 ROOMS={"客厅","餐厅","主卧","次卧","阳台","厨房","玄关","卫生间","儿童房","过道","客餐厅"}
 LIVE = re.compile(r"现在|当前|实时|今天|昨天|前天|刚才|本月|上月|这个月|上个月|今年|去年|前年|余额|欠费|剩余|(?:还)?剩(?:下)?(?:多少|几|钱)|还有多少|多少钱|多少度|几度|几档|几组|几盏|多少方|多少吨|用量|费用|耗电|光照(?:度|强度)?|亮度|温度|湿度|电量|状态|多久|在家|有人|没人|开着|关着|亮着|关了|开了|锁了|坏了|故障|报错|可用|在线|离线|掉线|是不是|是否|有没有|有多亮|洗好|洗完|洗到|该换|要换|还在|几分钟|工作吗|运行吗|工作情况|运行情况|快没电|电量不足|有没有|多少|(?:吗|没|没有|不|呢)[？?。！!]*$")
+# Absolute periods in terse utility queries may have no question particle.
+# This is a fallback boundary only: recognition and date validity belong
+# to the registered local planner. Require a utility-shaped remainder so
+# dated news, policies and educational questions are not broadly captured.
+HISTORY_PERIOD = re.compile(r"(?<!\d)(?:\d{4}年(?:\d{1,2}月(?:\d{1,2}[日号])?)?|\d{4}[-/.]\d{1,2}(?:[-/.]\d{1,2})?|\d{1,2}月(?:\d{1,2}[日号])?)(?!\d)")
+HISTORY_METRIC = re.compile(r"(?:电费|水费|燃气费|天然气费|燃气|天然气|用电量?|用水量?|用气量?|耗电量|耗水量|耗气量|水电气)(?:账单|费用|记录|统计|缴费记录)?(?:啊|呀|呢)?")
 QUESTION = re.compile(r"多少|几(?:度|档|组|盏|个|台|人|次|天|方|吨|元|块|钱)|多久|什么时候|为何|为什么|怎么|如何|是不是|是否|有没有|(?:吗|没|没有|不|呢)[？?。！!]*$")
 INQUIRY = re.compile(r"^(?:请|麻烦|帮我|请帮我)?(?:查查|查询|查一下|查一查|查看|看看|看一下|告诉我|请问)")
 NEGATED_READ = re.compile(r"^(?:请|麻烦|帮我|请帮我)?(?:不要|不用|别|不必|无需|停止)(?:再)?(?:帮我)?(?:查询|查|查看|看一下|看看|读取)")
@@ -92,8 +98,30 @@ class FallbackGuard:
             return False
         return bool(CONTROL.search(value) or OBJECT_CONTROL.search(value))
 
+    def _dated_utility(self,value):
+        periods=list(HISTORY_PERIOD.finditer(value))
+        if len(periods)!=1:
+            return False
+        period=periods[0]
+        left=value[:period.start()].removesuffix("的")
+        right=value[period.end():].removeprefix("的")
+        remainder=(left+right).removeprefix("的")
+        if HISTORY_METRIC.fullmatch(remainder):
+            return True
+        # Dynamic account labels are included in self.terms by the independent
+        # agent. Never derive an entity ID or execute anything here.
+        for scope in ("我家","家里","家中","主住所","次住所"):
+            if remainder.startswith(scope):
+                remainder=remainder[len(scope):].removeprefix("的")
+                break
+        return bool(HISTORY_METRIC.fullmatch(remainder) or any(
+            remainder.startswith(term)
+            and HISTORY_METRIC.fullmatch(remainder[len(term):].removeprefix("的"))
+            for term in self.terms))
+
     def _query(self,value):
-        return _missing_context(value) or self._household(value) and (LIVE.search(value) is not None or INQUIRY.search(value) is not None or QUESTION.search(value) is not None or re.search(r"怎么样|哪了|够不够|够用|几天",value) is not None)
+        return (_missing_context(value) or self._dated_utility(value)
+                or self._household(value) and (LIVE.search(value) is not None or INQUIRY.search(value) is not None or QUESTION.search(value) is not None or re.search(r"怎么样|哪了|够不够|够用|几天",value) is not None))
 
     def classify(self,text,known_query=None):
         value=text.strip().casefold() if isinstance(text,str) else ""

@@ -142,6 +142,14 @@ class IndependentTests(unittest.IsolatedAsyncioTestCase):
         auth.assert_not_awaited()
         it.async_handle.assert_not_awaited()
         conv.async_converse.assert_not_awaited()
+        # Terse historical requests may be unsupported locally, but must
+        # never leak to the fallback agent (including unidentified callers).
+        for message in ("主账户2026年11月电费","第二账户2026年11月电费",
+                        "2026年1月燃气费","2026年1月水费"):
+            for uid in ("admin",None):
+                with self.subTest(message=message,uid=uid):
+                    self.assertTrue(await ask(message,uid))
+        conv.async_converse.assert_not_awaited()
         # Real general-conversation fallback, no HA-native recognition.
         ai=Response("zh-CN")
         ai.async_set_speech("你好，我可以帮你。")
