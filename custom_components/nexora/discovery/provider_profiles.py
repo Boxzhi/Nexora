@@ -6,6 +6,8 @@ Stage 8.9/8.10 will connect these profiles to the production Agent.
 from dataclasses import dataclass
 from types import MappingProxyType
 from collections.abc import Mapping
+from pathlib import Path
+import json
 from ..core.bindings import BindingSnapshot,BindingDisposition,BindingOrigin
 from ..binding_extractor import APP_FIELDS
 from ..capability import DIM
@@ -235,8 +237,28 @@ def assess(p,cap):
         d,q=slots["luxe_appliance_device"],slots["luxe_appliance_query"]
         if d=="ac":
             return _assess(p,(("appliance.m","main"),("appliance.s","main")),all_required=True)
-        roles=("main",) if d in ("m","s") or d=="f" and q in ("status","speed","mode") else APP_FIELDS[d].get(q,(q,))
-        return _assess(p,tuple(("appliance."+d,r) for r in roles))
+        roles=("main",) if d in ("m","s") else APP_FIELDS[d].get(q,(q,))
+        # Gate by the primary data source and required state semantics. A
+        # washer's program/door cannot be inferred from power alone.
+        cid="appliance."+d
+        if d=="w" and q not in ("totalwater","totalenergy","cycles","power"):
+            if q=="status":
+                return _assess(p,((cid,"power"),))
+            required=("power",*roles)
+            if q=="remaining":
+                required+=("phase","cycle","mode")
+            if q in ("rinse","water","energy"):
+                required+=("phase","cycle","mode")
+            if q=="fault":
+                primary=_assess(p,((cid,"power"),),all_required=True)
+                return primary if primary.status=="hidden" else _assess(p,((cid,"message"),(cid,"phase")))
+            return _assess(p,tuple((cid,r) for r in required),all_required=True)
+        if d=="b":
+            extra={"heatlevel":"heat","ventlevel":"vent","blowlevel":"blow","target":"heat",
+                   "steriletime":"sterilize","lightremain":"lighttimer","heatremain":"heattimer"}.get(q)
+            if extra:
+                return _assess(p,((cid,q),(cid,extra)),all_required=True)
+        return _assess(p,tuple((cid,r) for r in roles))
     if intent=="LuxeHomeQuery":
         q,t=slots["luxe_home_query"],slots["luxe_home_target"]
         if q=="windows":
@@ -268,3 +290,33 @@ def assess(p,cap):
         primary=_assess(p,keys[:1])
         return primary if primary.status=="hidden" else _assess(p,keys)
     raise ValueError("Not a built-in provider capability")
+
+def catalog():
+    """Trusted catalog input for the standalone availability view."""
+    root=Path(__file__).parents[1]/"catalogs"
+    result={}
+    for module,count in (("lights",144),("appliance",78),("utility",136),("home",85)):
+        rows=json.loads((root/(module+".json")).read_text(encoding="utf-8"))["capabilities"]
+        if len(rows)!=count:
+            raise ValueError("Provider catalog count changed")
+        for cap in rows:
+            cid=cap["id"]
+            if cid in result or cap.get("read_only") is not True:
+                raise ValueError("Invalid provider catalog")
+            result[cid]=_freeze(cap)
+    if len(result)!=443:
+        raise ValueError("Invalid registered count")
+    return MappingProxyType(result)
+
+def availability(p,contracts):
+    return MappingProxyType({cid:assess(p,cap) for cid,cap in contracts.items()})
+
+def coverage_note(assessment):
+    """The independent route must preserve this limitation in composed replies."""
+    if assessment.status=="hidden":
+        return "该查询未配置或不受支持。"
+    if not assessment.readable:
+        return "已配置的设备当前无法解析，数据不可用。"
+    if assessment.partial:
+        return "仅反映当前可用的已绑定数据；未配置或不可用的项目不代表正常。"
+    return ""

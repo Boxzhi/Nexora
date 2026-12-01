@@ -14,9 +14,10 @@ def light_summary(d,r):
     for n,eid in configured.items():
         s=r.state(eid)
         (on if s=="on" else off if s=="off" else u).append(n)
+    label=f"{total}组灯光" if total==15 else f"可读取的{total}组已绑定灯光"
     if len(off)==total:
-        return f"{total}组灯光均已关闭。"
-    return (f"{total}组灯光中，{len(on)}组开启"+("："+"、".join(on) if on else "")
+        return label+"均已关闭。"
+    return (label+"中，" + f"{len(on)}组开启"+("："+"、".join(on) if on else "")
             +f"，{len(off)}组关闭"+("；状态无法确认："+"、".join(u) if u else "")+"。")
 
 def app_summary(d,r,running=False,compact=False):

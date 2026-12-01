@@ -81,6 +81,9 @@ def extract(source,reader=None):
 def bind_profile(profile,reader):
     if not isinstance(profile,Bindings):
         raise ValueError("Unverified utility profile")
+    if profile.partial:
+        # Persisted projections already contain verified stable references.
+        return profile
     refs={k:reader.reference(v.entity_id) for k,v in profile.refs.items()}
     if any(not isinstance(v,EntityRef) or v.attribute is not None or v.entity_id!=profile.refs[k].entity_id for k,v in refs.items()):
         raise ValueError("Utility entity reference mismatch")
