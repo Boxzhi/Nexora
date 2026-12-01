@@ -4,9 +4,17 @@ Extensible local intent and conversation engine for Home Assistant.
 
 [中文说明](README.zh-CN.md) · [Catalog protocol](docs/catalog.md)
 
-**v1.0.0-alpha.6** — experimental pre-release, not stable. Target HA Core: 2026.11.3.
+**v1.0.0-alpha.7** — experimental pre-release, not stable. Target HA Core: 2026.11.3.
 
-## Alpha.6: independent Native queries
+## Alpha.7: independent query refinements
+
+- Keep dated household billing requests local, including short month/year queries; validate dates and reuse registered history capabilities.
+- In independent mode, obtain the latest formal SGCC monthly bill and period from the same direct SQLite history snapshot.
+- Restore grouped home overviews and consolidate identical coverage notes without dropping device-specific limitations or changing values.
+- Share legacy binding import preflight and commit validation; explain skipped groups and require fresh review after changes.
+- Add request-local Native execution evidence to supported plain Conversation replies and distinguish missing evidence, AI, guards and Native errors. The updated full scene probe compares actual capability IDs. Diagnostics report binding-revision staleness separately from per-request inventory assessment.
+
+## Independent Native queries
 
 - Bundles 1,696 original sentence templates plus additional synonyms. All four native backends share a single route. Independent mode requires no external sentence, Intent Script, binding YAML or legacy history cache entities.
 - Discover device role candidates, confirm or edit bindings, exclude groups, or import verified legacy mappings. Confirmed bindings use HA's private Store. Visibility reflects configured roles and supported features; temporary offline status is not unsupported functionality.
@@ -28,15 +36,21 @@ Visible choices depend on confirmed bindings, history sources and supported feat
 
 Add this repository as a HACS custom Integration, select the pre-release, restart HA and add Nexora. Configure the fallback conversation agent and account labels. Use Options > Manage device bindings to confirm or manually configure roles and configure history sources where needed. New installations need none of the original nine YAML files.
 
+## Upgrade from Alpha.6
+
+Back up HA and retain the original nine YAML files if still present. Install Alpha.7 and restart. Existing confirmed bindings, exclusions, history source settings and execution mode are retained; do not re-import solely because of this upgrade. If already in unified Native mode, keep it enabled. Run the new probe and verify historical bill periods, actual values, query evidence and the real message channel before removing any legacy files.
+
+[Alpha.7 release and live acceptance checklist](docs/alpha7-release-acceptance.md) · [Changelog](CHANGELOG.md).
+
 ## Upgrade from Alpha.5
 
 **Back up HA and keep all nine original YAML files.** Upgrade in compatibility mode, import and verify bindings, configure history sources, review cache-to-source comparisons and unresolved roles. Explicitly enable unified Native queries. Run scene traversal, download diagnostics and verify actual values and message interactions. Remove the original YAML only after live acceptance and review of cache-only records; restart and repeat acceptance. On failure retain or restore the original files and disable unified mode for rollback.
 
-[Upgrade and live acceptance checklist](docs/alpha6-release-acceptance.md) · [Full scene probe](scripts/full_probe.js).
+[Alpha.6 migration background](docs/alpha6-release-acceptance.md) · [Alpha.7 full scene probe](scripts/full_probe.js).
 
 ## Validation and limits
 
-Stage 8.11 offline validation passed 676 Python tests, checked all 443 registered capabilities (441 executions and two expected hidden capabilities), and executed 149 visible scenes through both numeric menus and natural-language aliases. Real HA selectors, registry mappings, Recorder compatibility, source data integrity and actual transport behavior still require live acceptance. HACS Topics and Brands remain existing failed checks.
+Alpha.7 development candidate 67cc496 passed 693 Python tests, checked all 443 registered capabilities (441 executions and two expected hidden capabilities), and executed 149 visible scenes through both numeric menus and natural-language aliases. JavaScript and Hassfest checks passed. Real HA selectors, registry mappings, Recorder compatibility, source data integrity and actual transport behavior still require live acceptance. HACS Topics and Brands remain existing failed checks.
 
 All callers reaching Nexora can read configured household data; manage access in HA and the calling transport. The configured AI agent retains its own permissions; heuristic routing is not a security sandbox. Source failures are reported rather than invented. Water bill history is limited to the supplier's returned coverage.
 
