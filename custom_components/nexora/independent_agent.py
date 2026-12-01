@@ -10,6 +10,9 @@ from .router import Route,RouteDecision
 from .menu import Reply
 from .data_access.ha_reader import HAEntityReader
 from .independent import alias_options
+from .natural_language import surface
+from .followup import OTHER_ACCOUNT
+from .context_transitions import Selection
 
 class SessionUnavailable(Exception):
     pass
@@ -130,6 +133,37 @@ class IndependentAgent(NexoraAgent):
         if match.status not in ("matched","unmatched"):
             return "查询存在歧义、日期无效或未唯一注册，请明确查询对象及日期。"
         return None
+
+    def _account_followup(self,u,key,visible,today):
+        # Exact account-only ellipsis; never strip a prefix from a complete
+        # query or from a command. Preserve pending menu parameter handling.
+        pending=self.menu.sessions.get(key)
+        if pending and pending.pending:
+            return None
+        value=surface(u.text)
+        if not value.endswith("呢"):
+            return None
+        _,aliases=alias_options(self._session.get().profile,self.runtime.settings)
+        names={}
+        for label,target in aliases:
+            names.setdefault(surface(label),set()).add(target)
+        raw=value[:-1].strip()
+        targets=names.get(raw)
+        alternate=value in OTHER_ACCOUNT
+        if targets is None and not alternate:
+            for prefix in ("那么","那"):
+                if raw.startswith(prefix):
+                    rest=raw[len(prefix):].lstrip(" ，,")
+                    targets=names.get(rest)
+                    alternate=rest+"呢" in OTHER_ACCOUNT
+                    break
+        if targets is None and not alternate:
+            return None
+        result=self.menu.followups.switch_account(key,targets or set(),visible,today,alternate=alternate)
+        if isinstance(result,Selection):
+            return RouteDecision(Route.LOCAL_QUERY,self.menu._query(result.capability,dict(result.params)),"local_native")
+        self.menu.followups.clear(key)
+        return RouteDecision(Route.LOCAL_REPLY,Reply(result),"local_native")
 
     async def _native_registered_query(self,u,visible,today,available):
         match=self._session.get().recognizer.recognize(u.text,today)

@@ -76,6 +76,57 @@ class Followups:
             self.clear(min(self.contexts,key=lambda k:self.contexts[k].expires))
         self.contexts[key]=Context(capability,self.clock()+self.ttl,params=tuple(sorted((params or {}).items())),anchor=today or date.today())
 
+    def switch_account(self,key,targets,available,today,*,alternate=False):
+        """Switch only the account slot of a completed registered query.
+
+        The caller resolves exact request-local aliases. Never reconstruct a
+        metric from speech, choose a primary account by default, or borrow a
+        metric from a different utility. Preserve fixed and parameter dates.
+        """
+        self.prune()
+        c=self.contexts.get(key)
+        if not alternate and len(targets)!=1:
+            return "账户名称存在歧义，请明确账户。"
+        if not c:
+            return "查询上下文已失效，请补充查询对象，或发送 help。"
+        cap=self.menu.capabilities.get(c.capability)
+        if not cap or cap.get("intent")!="LuxeUtilityQuery":
+            return "请明确电费查询项目，当前没有可继承的电费查询。"
+        slots=dict(cap["slots"])
+        old=slots.get("luxe_utility_property")
+        if slots.get("utility_kind")!="e" or old not in {"j","l"} or c.pending_period:
+            return "请明确电费查询项目，当前没有可继承的电费查询。"
+        target=("l" if old=="j" else "j") if alternate else next(iter(targets))
+        if target not in {"j","l"}:
+            return "当前没有对应的本地查询，请发送 help。"
+        period=slots.get("utility_period")
+        anchor=c.anchor
+        if (not anchor
+                or period in {"today","yesterday","before"} and anchor!=today
+                or period in {"current","previous"} and (anchor.year,anchor.month)!=(today.year,today.month)
+                or (period in {"year","last_year"} or cap.get("parameter") in {"month","month_day"}) and anchor.year!=today.year):
+            return "原查询的相对账期已变化，请重新指定日期。"
+        slots["luxe_utility_property"]=target
+        choices=[x for x in self.menu.capabilities.values()
+                 if x.get("intent")==cap["intent"] and x.get("read_only") is True
+                 and x["slots"]==slots and x.get("parameter")==cap.get("parameter")
+                 and x.get("parameter_year_offset")==cap.get("parameter_year_offset")
+                 and x.get("parameter_slots",{})==cap.get("parameter_slots",{})]
+        if len(choices)!=1 or not self.menu._available(choices[0]["id"],available):
+            return "该账户未配置对应查询，不能替换为主账户。"
+        chosen=choices[0]
+        if chosen.get("parameter"):
+            from .menu import PARAMETERS,parse_parameter
+            try:
+                params=dict(c.params)
+                checked=parse_parameter(chosen["parameter"],"-".join(str(params[k]) for k in PARAMETERS[chosen["parameter"]]),today,
+                    base_year=today.year+chosen.get("parameter_year_offset",0))
+                if checked!=params:
+                    raise ValueError("Invalid inherited date")
+            except (ValueError,KeyError,TypeError):
+                return "原查询日期已不可用，请重新指定日期。"
+        return Selection(chosen["id"],c.params)
+
     def _find(self,slots,available):
         choices=[c["id"] for c in self.menu.capabilities.values() if c["intent"]=="LuxeUtilityQuery" and c["slots"]==slots and not c.get("parameter")]
         if len(choices)>1:

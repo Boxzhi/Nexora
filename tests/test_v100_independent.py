@@ -217,3 +217,75 @@ class IndependentTests(unittest.IsolatedAsyncioTestCase):
         self.runtime.closed=True
         self.assertTrue(self.runtime.mapping_refresh_needed())
         self.assertFalse(self.reader.calls)
+
+    async def test_alpha8_account_followups_use_runtime_aliases_and_exact_period(self):
+        accounts=(
+            group("utility.e.j",{"balance":["sensor.east"]},name="测试东宅"),
+            group("utility.e.l",{"balance":["sensor.west"]},name="测试西宅"),
+        )
+        self.editor.storage.snapshot=snap(*self.b.bindings,*accounts)
+        self.inventory=all_inventory(self.editor.storage.snapshot.bindings)
+        self.reader.values.update({"sensor.east":("75.46",{}),"sensor.west":("83.20",{})})
+        options={"history_sgcc_primary":"1234","history_sgcc_secondary":"5678"}
+        async def sgcc(suffix):
+            return {"daily":[],"monthly":[{"period":"2026-10","usage":10,
+                   "charge":11.2 if suffix=="1234" else 22.4}]}
+        sources=HistorySources(config_from_options(options),sgcc,self.gas,clock=lambda:NOW)
+        runtime=IndependentRuntime(self.editor,SET,options,sources,catalog(),uc.registry(),hc.registry())
+        a,conv,it=load_adapter()
+        module_name="nexora_adapter_test.independent_agent"
+        spec=importlib.util.spec_from_file_location(module_name,BASE/"independent_agent.py")
+        module=importlib.util.module_from_spec(spec)
+        with patch.dict(sys.modules,{"nexora_adapter_test.agent":a,module_name:module}):
+            spec.loader.exec_module(module)
+        Menu=__import__("nexora_adapter_test.menu",fromlist=["Menu"]).Menu
+        menu=Menu(self.cats,settings=SET)
+        layout=__import__("nexora_adapter_test.scene_layout",fromlist=["build_layout"])
+        menu.install_scene_layout(layout.build_layout(menu))
+        conv.async_converse=AsyncMock(side_effect=AssertionError("account followup must stay local"))
+        it.async_handle=AsyncMock(side_effect=AssertionError("legacy execution"))
+        agent=module.IndependentAgent(NS(),"entry",menu,"fallback",runtime,
+                    reader_factory=lambda _:self.reader,clock=lambda:NOW)
+        async def ask(text,uid=None,cid="same"):
+            u=NS(text=text,conversation_id=cid,context=NS(user_id=uid),device_id=None,
+                 satellite_id=None,language="zh-CN",extra_system_prompt=None)
+            r=(await agent.async_process(u)).response
+            return r.speech,r.as_dict()["speech"]["plain"]["extra_data"]["nexora_execution"]
+        async def expect(text,cap,value,uid=None,cid="same"):
+            speech,evidence=await ask(text,uid,cid)
+            self.assertEqual(evidence["route"],"native",speech)
+            self.assertEqual(evidence["capabilities"],[{"id":cap,"status":"completed"}])
+            self.assertIn(value,speech)
+        async def blocked(text,uid=None,cid="same"):
+            speech,evidence=await ask(text,uid,cid)
+            self.assertIn(evidence["route"],("local_reply","guard"))
+            self.assertFalse(evidence["capabilities"])
+            self.assertTrue(speech)
+        j="utility.electric.j.basic.balance"
+        l="utility.electric.l.basic.balance"
+        for uid in (None,"ordinary"):
+            await expect("测试东宅电费余额",j,"75.46",uid)
+            await blocked("那测试西宅呢",uid,"different")
+            await expect("那测试西宅呢",l,"83.20",uid)
+            await expect("测试东宅呢",j,"75.46",uid)
+            await expect("另一个账户呢",l,"83.20",uid)
+            await ask("exit",uid)
+            await blocked("那测试东宅呢",uid)
+            await expect("测试东宅电费余额是多少",j,"75.46",uid)
+            await expect("那么，测试西宅呢",l,"83.20",uid)
+        await expect("测试东宅2026年10月电费","utility.electric.j.history.h_month_cost.h_month_cost_explicit","11.20")
+        await expect("那测试西宅呢","utility.electric.l.history.h_month_cost.h_month_cost_explicit","22.40")
+        await expect("测试东宅呢","utility.electric.j.history.h_month_cost.h_month_cost_explicit","11.20")
+        self.assertIn("2026年10月",(await ask("测试西宅呢"))[0])
+        await ask("水费余额是多少")
+        await blocked("那测试东宅呢")
+        await expect("测试东宅电费余额",j,"75.46")
+        # An expired local focus is never restored by the account-only text.
+        for c in menu.followups.contexts.values():
+            c.expires=0
+        await blocked("那测试西宅呢")
+        await expect("测试东宅电费余额",j,"75.46")
+        self.editor.storage.snapshot=BindingSnapshot(2,tuple(b for b in self.editor.storage.snapshot.bindings if b.target.id!="native:utility.e.l"))
+        await blocked("那第二账户呢")
+        conv.async_converse.assert_not_awaited()
+        it.async_handle.assert_not_awaited()
