@@ -9,7 +9,7 @@ assert.ok(source.includes(marker));
 // Execute the classifier from the exact browser script, stopping before I/O.
 const ctx={document:{querySelector:()=>({hass:{}})},window:{}};
 vm.createContext(ctx);
-vm.runInContext(source.replace(marker,' globalThis.classifyForTest=classify;return;'),ctx);
+vm.runInContext(source.replace(marker,' globalThis.classifyForTest=classify;globalThis.verifyRouteForTest=verifyRoute;globalThis.sameCapsForTest=sameCaps;return;'),ctx);
 const classify=(speech,type='action_done')=>ctx.classifyForTest({speech,type});
 test('washer shutdown is a state limitation',()=>{
  for(const s of ['海尔洗衣机已关机，无法确认当前数据。','海尔洗衣机 · 洗涤参数\n\n已关机，无法确认当前数据。','海尔洗衣机 · 洗涤剂余量\n\n已关机，无法确认当前数据。'])assert.equal(classify(s),'state_limit');
@@ -71,4 +71,25 @@ test('Alpha.6 independent runtime failures and direct history source gaps',()=>{
  }
  assert.equal(classify('主账户历史数据源暂不可用。'),'data_gap');
  assert.equal(classify('主账户历史数据源尚未配置。'),'capability_limit');
+});
+
+test('Alpha.7 Native evidence is mandatory, not a plausible reply',()=>{
+ const r={speech:'示例账户电费余额：75.46元。',type:'action_done'};
+ const cap={id:'utility.electric.j.basic.balance',status:'completed'};
+ const evidence={schema:1,mode:'independent_native',route:'native',capabilities:[cap]};
+ const verify=ctx.verifyRouteForTest;
+ assert.equal(classify(r.speech),'reply_received');
+ assert.equal(verify(r),'unverified');
+ assert.equal(verify({...r,evidence:{...evidence,route:'ai'}}),'wrong_route');
+ assert.equal(verify({...r,evidence:{...evidence,route:'guard'}}),'wrong_route');
+ assert.equal(verify({...r,evidence:{...evidence,capabilities:[]}}),'unverified');
+ assert.equal(verify({...r,evidence:{...evidence,capabilities:[{...cap,status:'error'}]}}),'unverified');
+ assert.equal(verify({...r,evidence}),'verified');
+ assert.equal(ctx.sameCapsForTest({...r,evidence},{...r,evidence}),true);
+ assert.equal(ctx.sameCapsForTest({...r,evidence},{...r,evidence:{...evidence,capabilities:[{...cap,id:'utility.electric.l.basic.balance'}]}}),false);
+});
+test('Alpha.7 gaps and coverage footer are not ordinary success',()=>{
+ for(const s of ['暂无有效月度账单。','历史数据缓存尚未就绪。','存在重复记录，暂无法确认。','缓存非最新。'])assert.equal(classify(s),'data_gap');
+ assert.equal(classify('当前无欠费。\n仅反映当前可用的已绑定数据；未配置或不可用的项目不代表正常。'),'normal_negative');
+ assert.equal(classify('正常回复','unknown'),'error');
 });

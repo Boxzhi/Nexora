@@ -141,7 +141,13 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
         async def ask(text,cid):
             u=NS(text=text,conversation_id=cid,context=NS(user_id=None),device_id=None,satellite_id=None,
                  language="zh-CN",extra_system_prompt=None)
-            return (await agent.async_process(u)).response.speech
+            response=(await agent.async_process(u)).response
+            evidence=response.as_dict()["speech"]["plain"]["extra_data"]["nexora_execution"]
+            if calls and text not in ("help","exit") and all(err is None for _,err in calls):
+                self.assertEqual(evidence["route"],"native",text)
+                self.assertEqual(sorted(c["id"] for c in evidence["capabilities"]),sorted(k for k,_ in calls))
+                self.assertTrue(all(c["status"]=="completed" for c in evidence["capabilities"]))
+            return response.speech
         errors=[];completed=0;hidden=0
         for sid,scene in menu.scenes.items():
             if not menu._available(sid,visible):

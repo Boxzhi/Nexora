@@ -21,6 +21,7 @@ class IndependentAgent(NexoraAgent):
         self.reader_factory=reader_factory
         self.clock=clock or (lambda:datetime.now(ZoneInfo(hass.config.time_zone)))
         self._session=ContextVar("nexora_independent_request")
+        self._evidence=ContextVar("nexora_request_evidence",default=None)
 
     async def async_process(self,u):
         # Caller admission belongs to the hosting HA/transport. Nexora treats
@@ -28,12 +29,58 @@ class IndependentAgent(NexoraAgent):
         # Begin the parent conversation generation before awaiting profile
         # loading. A slow earlier request must never supersede a later one.
         token=self._session.set(None)
+        evidence={"events":[],"capabilities":[]}
+        trace_token=self._evidence.set(evidence)
         try:
-            return await super().async_process(u)
-        except SessionUnavailable:
-            return self._reply(u,u.conversation_id or uuid4().hex,"独立查询配置暂不可用。")
+            try:
+                result=await super().async_process(u)
+            except SessionUnavailable:
+                result=self._reply(u,u.conversation_id or uuid4().hex,"独立查询配置暂不可用。")
+            return self._attach_evidence(result,evidence)
         finally:
+            self._evidence.reset(trace_token)
             self._session.reset(token)
+
+    def _record(self,route,status,started):
+        super()._record(route,status,started)
+        evidence=self._evidence.get()
+        if evidence is not None:
+            evidence["events"].append((route,status))
+
+    def _attach_evidence(self,result,evidence):
+        """Per-response, non-persistent evidence. Never infer route from speech.
+
+        Preserve response metadata and text. Only the built-in independent
+        dispatch may claim Native execution; a delegated reply cannot supply
+        Nexora's evidence. Unsupported response metadata stays unverified.
+        """
+        events=evidence["events"]
+        caps=evidence["capabilities"]
+        if any(route=="ai" for route,_ in events):
+            route="ai" if ("ai","completed") in events else "ai_error"
+        elif caps:
+            failed=any(status=="error" for _,status in events) or any(c["status"]!="completed" for c in caps)
+            route="native_error" if failed else "native"
+        elif ("guard","blocked") in events:
+            route="guard"
+        else:
+            route="local_reply"
+        response=result.response
+        data=response.as_dict()
+        speech=data.get("speech")
+        if not isinstance(speech,dict) or set(speech)!={"plain"}:
+            return result
+        plain=speech["plain"]
+        if not isinstance(plain,dict) or not isinstance(plain.get("speech"),str):
+            return result
+        extra=plain.get("extra_data")
+        if extra is not None and not isinstance(extra,dict):
+            return result
+        metadata=dict(extra or {})
+        metadata["nexora_execution"]={"schema":1,"mode":"independent_native","route":route,
+                                      "capabilities":list(caps)}
+        response.async_set_speech(plain["speech"],extra_data=metadata)
+        return result
 
     async def _request_environment(self,u):
         try:
@@ -101,7 +148,11 @@ class IndependentAgent(NexoraAgent):
         session=self._session.get()
         result=await self.runtime.execute(session,cap,reply,self.reader_factory(self.hass),intent.IntentResponse,u.language,current=current or (lambda:True))
         route={"LuxeLightQuery":"native_lights","LuxeApplianceQuery":"native_appliances","LuxeUtilityQuery":"native_utilities","LuxeHomeQuery":"native_home"}.get(cap.get("intent"),"independent")
-        self._record(route,"completed" if result.error is None else "error",started)
+        status="completed" if result.error is None else "error"
+        evidence=self._evidence.get()
+        if evidence is not None and cap.get("id") in self.runtime.contracts:
+            evidence["capabilities"].append({"id":cap["id"],"status":status})
+        self._record(route,status,started)
         return result
 
     async def _async_fallback(self,u,cid,key,started):
@@ -133,5 +184,8 @@ class IndependentAgent(NexoraAgent):
                 if a.status!="visible" or a.partial:
                     details.append({"capability":cid,"status":a.status,"reason":a.reason,"partial":a.partial})
         return {"registered":len(self.runtime.contracts),"counts":counts,"mode":"independent_native",
-                "native_mapping_initialized":rows is not None,"native_mapping_refresh_needed":True,
+                "native_mapping_initialized":rows is not None,
+                "native_mapping_refresh_needed":self.runtime.mapping_refresh_needed(),
+                "native_mapping_refresh_policy":"per_request",
+                "native_mapping_snapshot":"last_completed_assessment",
                 "template_schema_verified":[],"details":details}

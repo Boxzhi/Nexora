@@ -16,10 +16,15 @@ class Handler:
 class Response:
     def __init__(self,language):
         self.speech=""
-    def async_set_speech(self,text):
+        self.extra_data=None
+    def async_set_speech(self,text,extra_data=None):
         self.speech=text
+        self.extra_data=extra_data
     def as_dict(self):
-        return {"response_type":"action_done","speech":{"plain":{"speech":self.speech}}}
+        plain={"speech":self.speech}
+        if self.extra_data is not None:
+            plain["extra_data"]=self.extra_data
+        return {"response_type":"action_done","speech":{"plain":plain}}
 
 def load_adapter(*,with_intent_script=True):
     modules={n:ModuleType(n) for n in ("homeassistant","homeassistant.components","homeassistant.components.conversation","homeassistant.components.intent_script","homeassistant.components.intent_script.helpers","homeassistant.helpers","homeassistant.helpers.intent","homeassistant.util","homeassistant.util.dt")}

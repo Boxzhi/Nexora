@@ -69,6 +69,7 @@ class IndependentRuntime:
         self._recognizer=None
         self._lock=asyncio.Lock()
         self.last_assessments=None
+        self.last_assessed_revision=None
         self.closed=False
 
     @classmethod
@@ -92,7 +93,20 @@ class IndependentRuntime:
             raise ValueError("Runtime or binding revision changed")
         assessments=availability(profile,self.contracts)
         self.last_assessments=assessments
+        self.last_assessed_revision=profile.revision
         return Session(profile,assessments,recognizer,self.sources.session(),now)
+
+    def mapping_refresh_needed(self):
+        """Binding-revision staleness, not live state freshness.
+
+        Every request still projects the current inventory. Diagnostics do
+        not scan the registry, load storage, or read supplier data.
+        """
+        try:
+            return (self.closed or self.last_assessments is None
+                    or self.last_assessed_revision!=self.editor.storage.snapshot.revision)
+        except (RuntimeError,ValueError):
+            return True
 
     def current(self,session):
         try:

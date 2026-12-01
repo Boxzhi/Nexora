@@ -154,3 +154,14 @@ class PlanExecutorTests(unittest.IsolatedAsyncioTestCase):
         key=step("balance","utility","g").key
         for data in ({},{"speech":None},{"speech":{"plain":[]}},{"speech":{"plain":{"speech":42}}}):
             self.assertEqual(pe.response_quality(key,SimpleNamespace(as_dict=lambda:data)),"unclassified")
+
+    def test_alpha7_history_gaps_and_combined_partial_year(self):
+        key=step("latest_cost","utility","e").key
+        for text in ("主账户历史数据源暂不可用。","主账户暂无有效月度账单。",
+                     "主账户最新月度电费：存在重复记录，暂无法确认（账单月份：2026-10）。",
+                     "主账户历史数据缓存尚未就绪。"):
+            self.assertEqual(pe.classify_speech(key,text),"data_gap")
+        self.assertEqual(pe.classify_speech(key,"主账户历史数据源尚未配置。"),"capability_limit")
+        key=step("h_year_cost","utility","e").key
+        self.assertEqual(pe.classify_speech(key,"主账户2026年账单累计电费：982.14元（9期有效账单；缺失或异常月份：3月，仅为已知账单合计；本月暂无账单）。"),"partial_data")
+        self.assertEqual(pe.classify_speech(step("target").key,"主卧空调已关闭，无当前运行参数。\n仅反映当前可用的已绑定数据；未配置或不可用的项目不代表正常。"),"state_limit")

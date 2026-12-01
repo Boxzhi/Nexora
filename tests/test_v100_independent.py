@@ -123,13 +123,21 @@ class IndependentTests(unittest.IsolatedAsyncioTestCase):
         conv.async_converse=AsyncMock(side_effect=AssertionError("fallback"))
         a.dt_util.now=lambda:NOW
         agent=module.IndependentAgent(hass,"entry",menu,"fallback",self.runtime,reader_factory=lambda _:self.reader,clock=lambda:NOW)
+        last={}
         async def ask(text,uid="admin"):
             u=NS(text=text,conversation_id="test",context=NS(user_id=uid),device_id=None,satellite_id=None,language="zh-CN",extra_system_prompt=None)
-            return (await agent.async_process(u)).response.speech
+            response=(await agent.async_process(u)).response
+            last["evidence"]=response.as_dict()["speech"]["plain"]["extra_data"]["nexora_execution"]
+            return response.speech
         self.assertIn("水电气",await ask("help"))
+        self.assertEqual(last["evidence"]["route"],"local_reply")
         self.assertIn("93.92",await ask("水费余额是多少"))
+        self.assertEqual(last["evidence"],{"schema":1,"mode":"independent_native","route":"native",
+                         "capabilities":[{"id":"utility.water.balance","status":"completed"}]})
         self.assertIn("已关闭",await ask("测试灯具开着吗"))
         self.assertIn("控制",await ask("打开客厅灯"))
+        self.assertEqual(last["evidence"]["route"],"guard")
+        self.assertFalse(last["evidence"]["capabilities"])
         self.assertIn("控制",await ask("水费余额是多少然后打开客厅灯"))
         # Identified, ordinary and unidentified callers have the same query
         # capabilities. No auth lookup or caller-source allowlist is used.
@@ -152,11 +160,15 @@ class IndependentTests(unittest.IsolatedAsyncioTestCase):
         conv.async_converse.assert_not_awaited()
         # Real general-conversation fallback, no HA-native recognition.
         ai=Response("zh-CN")
-        ai.async_set_speech("你好，我可以帮你。")
+        ai.async_set_speech("你好，我可以帮你。",extra_data={"other":"preserved","nexora_execution":{"route":"native"}})
         conv.async_get_agent=lambda hass,aid:object() if aid=="fallback" else self.fail("native recognition accessed")
         conv.async_converse=AsyncMock(return_value=NS(response=ai,conversation_id="ai-private"))
         self.assertIn("你好",await ask("你好",None))
+        self.assertEqual(last["evidence"]["route"],"ai")
+        self.assertFalse(last["evidence"]["capabilities"])
+        self.assertEqual(ai.extra_data["other"],"preserved")
         self.assertIn("你好",await ask("讲个故事",None))
+        self.assertEqual(last["evidence"]["route"],"ai")
         self.assertIsNone(conv.async_converse.call_args_list[0].kwargs["conversation_id"])
         self.assertEqual(conv.async_converse.call_args_list[1].kwargs["conversation_id"],"ai-private")
         self.assertIn("不要推测",conv.async_converse.call_args.kwargs["extra_system_prompt"])
@@ -193,3 +205,15 @@ class IndependentTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("intent_script",m["after_dependencies"])
         self.assertEqual(len(self.menu.capabilities),443)
         self.assertEqual(len(self.menu.scenes),150)
+
+    async def test_alpha7_mapping_diagnostics_revision_not_live_state(self):
+        self.assertTrue(self.runtime.mapping_refresh_needed())
+        await self.runtime.session(NOW)
+        self.assertFalse(self.runtime.mapping_refresh_needed())
+        self.editor.storage.snapshot=BindingSnapshot(self.b.revision+1,self.b.bindings)
+        self.assertTrue(self.runtime.mapping_refresh_needed())
+        await self.runtime.session(NOW)
+        self.assertFalse(self.runtime.mapping_refresh_needed())
+        self.runtime.closed=True
+        self.assertTrue(self.runtime.mapping_refresh_needed())
+        self.assertFalse(self.reader.calls)
