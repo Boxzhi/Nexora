@@ -64,3 +64,11 @@ test('Home native errors cannot be hidden within scene replies',()=>{
  }
  assert.equal(homeCtx.classifyForTest({speech:'入户门锁：状态无法确认。',response_type:'action_done'}),'data_gap');
 });
+
+test('Alpha.6 independent runtime failures and direct history source gaps',()=>{
+ for(const s of ['内置查询暂时失败，请检查设备绑定及数据源。','内置查询超时。','独立查询配置暂不可用。','查询会话或设备绑定已更新，请重新发送。','查询配置已更新，请重新发送。']){
+  assert.equal(classify('场景\n\n余额：83.05元。\n'+s),'error');
+ }
+ assert.equal(classify('主账户历史数据源暂不可用。'),'data_gap');
+ assert.equal(classify('主账户历史数据源尚未配置。'),'capability_limit');
+});
