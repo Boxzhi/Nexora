@@ -142,6 +142,42 @@ class IndependentTests(unittest.IsolatedAsyncioTestCase):
         auth.assert_not_awaited()
         it.async_handle.assert_not_awaited()
         conv.async_converse.assert_not_awaited()
+        # Real general-conversation fallback, no HA-native recognition.
+        ai=Response("zh-CN")
+        ai.async_set_speech("你好，我可以帮你。")
+        conv.async_get_agent=lambda hass,aid:object() if aid=="fallback" else self.fail("native recognition accessed")
+        conv.async_converse=AsyncMock(return_value=NS(response=ai,conversation_id="ai-private"))
+        self.assertIn("你好",await ask("你好",None))
+        self.assertIn("你好",await ask("讲个故事",None))
+        self.assertIsNone(conv.async_converse.call_args_list[0].kwargs["conversation_id"])
+        self.assertEqual(conv.async_converse.call_args_list[1].kwargs["conversation_id"],"ai-private")
+        self.assertIn("不要推测",conv.async_converse.call_args.kwargs["extra_system_prompt"])
+        self.assertEqual(conv.async_converse.call_args.kwargs["text"],"讲个故事")
+        # Dynamic local name, unknown metric, control and mixed instructions
+        # may not fall through to AI.
+        for message in ("测试灯具现在怎么样","打开客厅灯","水费余额是多少然后打开客厅灯"):
+            await ask(message,None)
+        self.assertEqual(conv.async_converse.await_count,2)
+        self.assertIn("93.92",await ask("水费余额是多少",None))
+        self.assertEqual(conv.async_converse.await_count,2)
+        it.async_handle.assert_not_awaited()
+
+    async def test_runtime_close_during_index_build_and_no_stale_dispatch(self):
+        import asyncio
+        started=asyncio.Event()
+        release=asyncio.Event()
+        async def executor(build):
+            started.set()
+            await release.wait()
+            return build()
+        self.runtime._index_executor=executor
+        task=asyncio.create_task(self.runtime.session(NOW))
+        await asyncio.wait_for(started.wait(),5)
+        self.runtime.closed=True
+        release.set()
+        with self.assertRaises(ValueError):
+            await task
+        self.assertIsNone(self.runtime.last_assessments)
 
     def test_manifest_only_optional_intent_script_and_builtin_catalog(self):
         m=json.loads((BASE/"manifest.json").read_text())

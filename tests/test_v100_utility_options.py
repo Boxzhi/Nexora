@@ -54,3 +54,18 @@ class NativeOptions(unittest.IsolatedAsyncioTestCase):
         flow.config_entry=NS(options={"native_lights":True,"native_appliances":True,"native_utilities":True})
         form=await flow.async_step_init()
         self.assertEqual(dict((k,v) for k,v in form["data_schema"]),{"native_lights":True,"native_appliances":True,"native_utilities":True,"native_home":False,"manage_bindings":False,"independent_native":False})
+
+    async def test_new_install_defaults_to_unified_and_preserves_rollback_options(self):
+        from nexora_menu_test.runtime_mode import independent_enabled
+        flow=load_flow()()
+        flow.config_entry=NS(data={"independent_native_default":True},options={"native_lights":False,"other":"keep"})
+        self.assertTrue(independent_enabled(flow.config_entry))
+        form=await flow.async_step_init()
+        self.assertEqual(dict((k,v) for k,v in form["data_schema"]),{"manage_bindings":False,"independent_native":True})
+        saved=await flow.async_step_init({"independent_native":True,"native_lights":True})
+        self.assertEqual(saved["data"],{"native_lights":False,"other":"keep","independent_native":True})
+        saved=await flow.async_step_init({"independent_native":False})
+        flow.config_entry.options=saved["data"]
+        self.assertFalse(independent_enabled(flow.config_entry))
+        form=await flow.async_step_init()
+        self.assertIn(("native_lights",False),form["data_schema"])

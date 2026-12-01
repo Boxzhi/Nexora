@@ -8,6 +8,7 @@ from homeassistant.exceptions import ConfigEntryNotReady
 
 from .agent import NexoraAgent
 from .menu import Menu
+from .runtime_mode import independent_enabled
 
 DOMAIN = "nexora"
 _LOGGER = logging.getLogger(__name__)
@@ -49,7 +50,7 @@ def load_bindings(path):
             raise ValueError("Invalid bindings YAML") from err
 
 async def async_setup_entry(hass, entry):
-    if entry.options.get("independent_native") is True:
+    if independent_enabled(entry):
         return await _async_setup_independent(hass,entry)
     try:
         catalogs = await hass.async_add_executor_job(load_catalogs, hass.config.path("nexora", "catalogs"))

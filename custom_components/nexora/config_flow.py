@@ -2,6 +2,7 @@
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.components import conversation
+from .runtime_mode import independent_enabled
 
 class ConfigFlow(config_entries.ConfigFlow, domain="nexora"):
     VERSION = 1
@@ -27,7 +28,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain="nexora"):
             elif not data.get("primary_label"):
                 errors["primary_label"] = "invalid_label"
             else:
-                return self.async_create_entry(title="Nexora", data=data)
+                return self.async_create_entry(title="Nexora", data={**data,"independent_native_default":True})
         defaults = user_input or {}
         return self.async_show_form(step_id="user", data_schema=vol.Schema({
             vol.Required("fallback_agent", default=defaults.get("fallback_agent", "conversation.home_assistant")): str,
@@ -47,6 +48,11 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
                 except (ValueError,TypeError,RuntimeError,OSError):
                     return self.async_abort(reason="binding_unavailable")
                 return await self.async_step_binding_action()
+            if independent_enabled(self.config_entry):
+                # Unified mode has no per-module switches. Preserve the old
+                # options only for an explicit rollback during migration.
+                return self.async_create_entry(title="",data={**self.config_entry.options,
+                    "independent_native":user_input.get("independent_native",True) is True})
             # Preserve unrelated current options.
             return self.async_create_entry(title="",data={**self.config_entry.options,
                 "native_lights":user_input["native_lights"] is True,
@@ -54,6 +60,11 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
                 "native_utilities":user_input["native_utilities"] is True,
                 "native_home":user_input["native_home"] is True,
                 **({"independent_native":user_input["independent_native"] is True} if "independent_native" in user_input else {})})
+        if independent_enabled(self.config_entry):
+            return self.async_show_form(step_id="init",data_schema=vol.Schema({
+                vol.Optional("manage_bindings",default=False):bool,
+                vol.Optional("independent_native",default=True):bool,
+            }))
         return self.async_show_form(step_id="init",data_schema=vol.Schema({
             vol.Required("native_lights",default=self.config_entry.options.get("native_lights",False)):bool,
             vol.Required("native_appliances",default=self.config_entry.options.get("native_appliances",False)):bool,

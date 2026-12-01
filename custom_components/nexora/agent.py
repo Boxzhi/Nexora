@@ -329,7 +329,7 @@ class NexoraAgent(conversation.AbstractConversationAgent):
     async def _execute_query_plan(self,plan,u,cid,key,generation,today,available,visible,get_state,started):
         self.menu.followups.clear(key)
         members=plan.primary+plan.supplements
-        current=lambda:self.menu.followups.is_current(key,generation)
+        current=lambda:self._request_current(key,generation)
         if any(self.menu.capabilities.get(step.capability,{}).get("native_slots") for step in members):
             await self._prepare_capabilities(u,available)
         async def dispatch(step):
@@ -406,6 +406,12 @@ class NexoraAgent(conversation.AbstractConversationAgent):
             return cap["intent"] in available and self.resolver.status(cap,get_state)!="hidden"
         return available,visible,get_state
 
+    def _request_current(self,key,generation):
+        return self.menu.followups.is_current(key,generation)
+
+    def _today(self):
+        return dt_util.now().date()
+
     def _preflight(self,u,today):
         return None
 
@@ -419,11 +425,11 @@ class NexoraAgent(conversation.AbstractConversationAgent):
         from .menu import HELP,BACK,NEXT,PREV,PATH_RE
         text,alias,index,scene_id=self._navigation(u)
         available,visible,get_state=await self._request_environment(u)
-        if not self.menu.followups.is_current(key,generation):
+        if not self._request_current(key,generation):
             return self._reply(u,cid,"查询会话已更新，请重新发送。")
         # Always visit the menu state machine: independent messages cancel old
         # parameter prompts and clear stale business context before any await.
-        today=dt_util.now().date()
+        today=self._today()
         preflight=self._preflight(u,today)
         if preflight:
             self.menu.followups.clear(key)
@@ -437,7 +443,7 @@ class NexoraAgent(conversation.AbstractConversationAgent):
                 if boundary.kind not in {"cancelled","compound","control"}:
                     if prior.menu_scene:
                         await self._prepare_capabilities(u,available)
-                        if not self.menu.followups.is_current(key,generation):
+                        if not self._request_current(key,generation):
                             return self._reply(u,cid,"查询会话已更新，请重新发送。")
                     inherited=self.query_context.resolve_menu(u.text,prior,today,visible)
                     if not inherited.plan and not inherited.message:
@@ -485,7 +491,7 @@ class NexoraAgent(conversation.AbstractConversationAgent):
             if candidate and candidate.plan:
                 plan=candidate.plan
                 native=await self._native_registered_query(u,visible,today,available)
-                if not self.menu.followups.is_current(key,generation):
+                if not self._request_current(key,generation):
                     return self._reply(u,cid,"查询会话已更新，请重新发送。")
                 if native is not None:
                     if native.route is Route.LOCAL_REPLY:
@@ -510,7 +516,7 @@ class NexoraAgent(conversation.AbstractConversationAgent):
                     self.menu.followups.remember_clarification(key,generation,match.options)
             else:
                 native=await self._native_registered_query(u,visible,today,available)
-                if not self.menu.followups.is_current(key,generation):
+                if not self._request_current(key,generation):
                     return self._reply(u,cid,"查询会话已更新，请重新发送。")
                 if native is not None:
                     if (match is not None and native.route is Route.LOCAL_QUERY
@@ -525,7 +531,7 @@ class NexoraAgent(conversation.AbstractConversationAgent):
                 elif match is not None:
                     if match.capability and self.menu.capabilities[match.capability].get("native_slots"):
                         await self._prepare_capabilities(u,available)
-                    if not self.menu.followups.is_current(key,generation):
+                    if not self._request_current(key,generation):
                         return self._reply(u,cid,"查询会话已更新，请重新发送。")
                     decision=from_reply(self.semantic.reply(match,visible),"local_semantic")
         if decision.route is Route.FALLBACK:
@@ -541,7 +547,7 @@ class NexoraAgent(conversation.AbstractConversationAgent):
         self.menu.followups.clear(key)
         cap = self.menu.capabilities[reply.capability]
         execution = await self._execute_registered(cap,reply,u,get_state,started,
-            current=(lambda:self.menu.followups.is_current(key,generation))
+            current=(lambda:self._request_current(key,generation))
                     if self._native_backend(cap) is not None else None)
         if execution.error is not None:
             self._record(route,"error",started)
@@ -554,7 +560,7 @@ class NexoraAgent(conversation.AbstractConversationAgent):
                 self.menu.followups.complete(key,generation,reply.capability,params,today)
             else:
                 self.menu.followups.complete(key,generation,reply.capability)
-        if ok and self.query_context and self.menu.followups.is_current(key,generation):
+        if ok and self.query_context and self._request_current(key,generation):
             params={k:reply.slots[v] for k,v in cap.get("parameter_slots",{}).items()}
             focus=self.query_context.from_registered(reply.capability,params,today)
             self.query_context.remember(key,focus,today,scene=False)

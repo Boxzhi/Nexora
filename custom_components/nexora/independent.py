@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from datetime import datetime
 from time import monotonic
+from functools import partial
 from .registered_recognition import RegisteredRecognizer
 from .recognition import literal
 from .discovery.provider_profiles import catalog,availability,coverage_note
@@ -52,7 +53,7 @@ class Session:
     now:datetime
 
 class IndependentRuntime:
-    def __init__(self,editor,settings,options,sources,contracts,utility_contracts,home_contracts,recognizer_factory=RegisteredRecognizer):
+    def __init__(self,editor,settings,options,sources,contracts,utility_contracts,home_contracts,recognizer_factory=RegisteredRecognizer,*,index_executor=None):
         self.editor=editor
         self.settings=dict(settings)
         self.config=config_from_options(options)
@@ -63,6 +64,7 @@ class IndependentRuntime:
         self.utility_contracts=utility_contracts
         self.home_contracts=home_contracts
         self._recognizer_factory=recognizer_factory
+        self._index_executor=index_executor
         self._alias_key=None
         self._recognizer=None
         self._lock=asyncio.Lock()
@@ -72,7 +74,7 @@ class IndependentRuntime:
     @classmethod
     def from_hass(cls,hass,entry,editor,settings):
         config=config_from_options(entry.options)
-        return cls(editor,settings,entry.options,HistorySources.from_hass(hass,config),catalog(),uc.registry(),hc.registry())
+        return cls(editor,settings,entry.options,HistorySources.from_hass(hass,config),catalog(),uc.registry(),hc.registry(),index_executor=hass.async_add_executor_job)
 
     async def session(self,now):
         if self.closed:
@@ -81,10 +83,13 @@ class IndependentRuntime:
         key=alias_options(profile,self.settings)
         async with self._lock:
             if key!=self._alias_key:
-                index=self._recognizer_factory(fixture_aliases=key[0],account_aliases=key[1])
+                build=partial(self._recognizer_factory,fixture_aliases=key[0],account_aliases=key[1])
+                index=await self._index_executor(build) if self._index_executor else build()
                 self._recognizer=index
                 self._alias_key=key
             recognizer=self._recognizer
+        if self.closed or self.editor.storage.snapshot.revision!=profile.revision:
+            raise ValueError("Runtime or binding revision changed")
         assessments=availability(profile,self.contracts)
         self.last_assessments=assessments
         return Session(profile,assessments,recognizer,self.sources.session(),now)
