@@ -9,12 +9,14 @@ history source session. Four backend switches are ignored in this mode;
 all local dispatch is independent. A failed local query never falls back
 to a legacy handler or a different agent.
 
-Development preview is deliberately admin-only (active, authenticated HA
-user), denies missing user context and does not delegate any unmatched
-input or control to the fallback agent. This is a temporary conservative
-authorization decision, not a claim that CN IM Hub supplies a user
-context. Stage 8.10 must finalize authorization and transport compatibility,
-runtime revision/lifecycle, recognition conflict ordering, query-time
-coverage/permission checks and production migration. No default mode
-change yet. Existing Alpha.5 and its nine YAML remain untouched. No live
+Caller policy (explicit owner decision): no Nexora-level administrator,
+ordinary-user, or missing-user-ID distinction. Accept all requests delivered
+to this agent, independent of transport or caller identity; do not inspect
+authentication records or special-case any messaging integration. HA and
+transport access controls remain unchanged. Any admitted caller can read
+the configured household data, including billing, presence and lock
+information. The registered read-only capability boundary, parameter checks,
+binding identity and query cancellation still apply. Unmatched input and
+controls are not delegated in this development preview; fallback policy
+and runtime lifecycle remain stage 8.10 work. No default mode change yet. Existing Alpha.5 and its nine YAML remain untouched. No live
 HA acceptance or release in this stage.

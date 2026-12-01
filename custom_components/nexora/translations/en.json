@@ -24,14 +24,14 @@
     "step": {
       "init": {
         "title": "Nexora query backend",
-        "description": "Alpha experiment: native lights, appliances, utilities and home status queries can be enabled independently. Retain existing sentences, Intent Scripts and history caches. Disable an option to restore its legacy backend. Select binding management to enter a separate editor without changing backend switches. Independent preview uses confirmed bindings and sources; no legacy intent execution or fallback delegation.",
+        "description": "Alpha experiment: native lights, appliances, utilities and home status queries can be enabled independently. Retain existing sentences, Intent Scripts and history caches. Disable an option to restore its legacy backend. Select binding management to enter a separate editor without changing backend switches. Independent preview uses confirmed bindings and sources; no legacy intent execution or fallback delegation. Nexora does not distinguish caller identity; all callers may use registered read-only queries.",
         "data": {
           "native_lights": "Enable native light queries (Alpha)",
           "native_appliances": "Enable native appliance queries (Alpha)",
           "native_utilities": "Enable native utility queries (Alpha)",
           "native_home": "Enable native home status queries (Alpha)",
           "manage_bindings": "Manage device bindings (preview)",
-          "independent_native": "Independent native queries (admin development preview)"
+          "independent_native": "Independent native queries (development preview)"
         }
       },
       "binding_action": {

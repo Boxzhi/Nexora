@@ -1,4 +1,4 @@
-"""Opt-in independent development entry, with an explicit admin boundary."""
+"""Independent read-only queries; no Nexora-level caller identity restriction."""
 from contextvars import ContextVar
 from uuid import uuid4
 from datetime import datetime
@@ -7,7 +7,6 @@ from .agent import NexoraAgent,intent
 from .router import Route,RouteDecision
 from .menu import Reply
 from .data_access.ha_reader import HAEntityReader
-from .executor import ExecutionResult
 
 class IndependentAgent(NexoraAgent):
     def __init__(self,hass,entry_id,menu,fallback,runtime,*,reader_factory=HAEntityReader.from_hass,clock=None):
@@ -17,19 +16,9 @@ class IndependentAgent(NexoraAgent):
         self.clock=clock or (lambda:datetime.now(ZoneInfo(hass.config.time_zone)))
         self._session=ContextVar("nexora_independent_request")
 
-    async def _admin(self,u):
-        uid=u.context.user_id
-        if not uid:
-            return False
-        try:
-            user=await self.hass.auth.async_get_user(uid)
-            return user is not None and user.is_active and user.is_admin
-        except Exception:
-            return False
-
     async def async_process(self,u):
-        if not await self._admin(u):
-            return self._reply(u,u.conversation_id or uuid4().hex,"独立查询预览仅允许已认证的管理员使用。")
+        # Caller admission belongs to the hosting HA/transport. Nexora treats
+        # identified and unidentified requests alike; capability checks remain.
         try:
             session=await self.runtime.session(self.clock())
         except Exception:
@@ -76,8 +65,6 @@ class IndependentAgent(NexoraAgent):
         return ("independent",self.runtime) if cap.get("id") in self.runtime.contracts else None
 
     async def _execute_registered(self,cap,reply,u,get_state,started,*,current=None):
-        if not await self._admin(u):
-            return ExecutionResult(error="当前用户无权执行独立查询。")
         session=self._session.get()
         result=await self.runtime.execute(session,cap,reply,self.reader_factory(self.hass),intent.IntentResponse,u.language,current=current or (lambda:True))
         route={"LuxeLightQuery":"native_lights","LuxeApplianceQuery":"native_appliances","LuxeUtilityQuery":"native_utilities","LuxeHomeQuery":"native_home"}.get(cap.get("intent"),"independent")

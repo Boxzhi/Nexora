@@ -115,8 +115,8 @@ class IndependentTests(unittest.IsolatedAsyncioTestCase):
         menu=Menu(self.cats,settings=SET)
         layout=__import__("nexora_adapter_test.scene_layout",fromlist=["build_layout"])
         menu.install_scene_layout(layout.build_layout(menu))
-        user=NS(is_active=True,is_admin=True)
-        hass=NS(auth=NS(async_get_user=AsyncMock(return_value=user)))
+        auth=AsyncMock(side_effect=AssertionError("Nexora must not inspect caller identity"))
+        hass=NS(auth=NS(async_get_user=auth))
         it.async_get=lambda _:self.fail("legacy registration accessed")
         it.async_handle=AsyncMock(side_effect=AssertionError("legacy execution"))
         conv.async_get_agent=lambda *_:self.fail("HA recognition accessed")
@@ -131,9 +131,15 @@ class IndependentTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("已关闭",await ask("测试灯具开着吗"))
         self.assertIn("控制",await ask("打开客厅灯"))
         self.assertIn("控制",await ask("水费余额是多少然后打开客厅灯"))
-        self.assertIn("管理员",await ask("水费余额是多少",None))
-        user.is_admin=False
-        self.assertIn("管理员",await ask("水费余额是多少"))
+        # Identified, ordinary and unidentified callers have the same query
+        # capabilities. No auth lookup or caller-source allowlist is used.
+        for uid in ("admin","ordinary","unknown",None):
+            with self.subTest(uid=uid):
+                self.assertIn("水电气",await ask("help",uid))
+                self.assertIn("93.92",await ask("水费余额是多少",uid))
+                self.assertIn("控制",await ask("打开客厅灯",uid))
+                self.assertIn("控制",await ask("水费余额是多少然后打开客厅灯",uid))
+        auth.assert_not_awaited()
         it.async_handle.assert_not_awaited()
         conv.async_converse.assert_not_awaited()
 
