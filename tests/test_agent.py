@@ -65,6 +65,18 @@ class Tests(IsolatedAsyncioTestCase):
         self.agent=self.a.NexoraAgent(object(),"entry",self.menu,"fallback")
         self.u=SimpleNamespace(text="1",conversation_id="test",context=SimpleNamespace(user_id="u"),device_id=None,satellite_id=None,language="zh-CN",extra_system_prompt="p")
         self.agent.resolver.replace_targets("zh-CN",{})
+    async def test_request_navigation_survives_environment_override(self):
+        # Independent mode overrides environment preparation; navigation
+        # must remain owned by async_process, not a legacy-specific method.
+        self.agent._request_environment=AsyncMock(return_value=({"LuxeUtilityQuery"},lambda _:True,lambda _:None))
+        self.menu.route=lambda *a,**kw:SimpleNamespace(capability=None,text="菜单")
+        self.u.text="help"
+        result=await self.agent.async_process(self.u)
+        self.assertEqual(result.response.speech,"菜单")
+        self.agent._request_environment.assert_awaited_once_with(self.u)
+        self.it.async_handle.assert_not_awaited()
+        self.conv.async_converse.assert_not_awaited()
+
     async def test_matching_read_only_query(self):
         r=await self.agent.async_process(self.u)
         self.it.async_handle.assert_awaited_once()
@@ -273,7 +285,15 @@ class Tests(IsolatedAsyncioTestCase):
             return SimpleNamespace(response=Response("zh-CN"),conversation_id="ai")
         self.conv.async_converse=AsyncMock(side_effect=slow)
         task=asyncio.create_task(self.agent.async_process(self.u))
-        await started.wait()
+        try:
+            await asyncio.wait_for(started.wait(),timeout=5)
+        except BaseException:
+            if task.done():
+                await task
+            else:
+                task.cancel()
+                await asyncio.gather(task,return_exceptions=True)
+            raise
         try:
             r=await self.agent.async_process(self.u)
             self.assertIn("正在处理",r.response.speech)

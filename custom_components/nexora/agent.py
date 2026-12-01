@@ -377,6 +377,15 @@ class NexoraAgent(conversation.AbstractConversationAgent):
         self._record("local_menu_scene" if plan.title else "local_planner","completed" if composed.primary_completed else "error",started)
         return self._reply(u,cid,composed.text,query=True)
 
+    def _navigation(self,u):
+        """Compute request-local navigation for both execution modes."""
+        from .menu import TRANSLATE
+        text=u.text.strip().casefold().translate(TRANSLATE)
+        alias=text in self.menu.aliases or text in getattr(self.menu,"scene_aliases",{})
+        index=getattr(self.menu,"scene_language",None)
+        scene_id=index.match(u.text) if index else None
+        return text,alias,index,scene_id
+
     async def _request_environment(self,u):
         handlers=[h for h in intent.async_get(self.hass)
                   if type(h) is ScriptIntentHandler and "speech" in h.config
@@ -387,11 +396,8 @@ class NexoraAgent(conversation.AbstractConversationAgent):
             self.resolver.targets.clear()
             self.resolver.modes.clear()
             self.resolver.invalidate()
-        from .menu import HELP,BACK,NEXT,PREV,TRANSLATE,PATH_RE
-        text=u.text.strip().casefold().translate(TRANSLATE)
-        alias=text in self.menu.aliases or text in getattr(self.menu,"scene_aliases",{})
-        index=getattr(self.menu,"scene_language",None)
-        scene_id=index.match(u.text) if index else None
+        from .menu import HELP,BACK,NEXT,PREV,PATH_RE
+        text,alias,_,scene_id=self._navigation(u)
         if text in HELP|BACK|NEXT|PREV or alias or scene_id or PATH_RE.fullmatch(text) or self.menu.followups.is_followup_message(text.rstrip("？?。！!").strip()):
             await self._prepare_capabilities(u,available)
         get_state=getattr(getattr(self.hass,"states",None),"get",lambda _:None)
@@ -410,6 +416,8 @@ class NexoraAgent(conversation.AbstractConversationAgent):
         key=(u.context.user_id,u.device_id,u.satellite_id,cid)
         generation=self.menu.followups.begin(key)
         prior=self.query_context.consume(key) if self.query_context else None
+        from .menu import HELP,BACK,NEXT,PREV,PATH_RE
+        text,alias,index,scene_id=self._navigation(u)
         available,visible,get_state=await self._request_environment(u)
         if not self.menu.followups.is_current(key,generation):
             return self._reply(u,cid,"查询会话已更新，请重新发送。")
