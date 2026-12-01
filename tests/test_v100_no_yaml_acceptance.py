@@ -1,0 +1,219 @@
+"""End-to-end independent dispatch matrix with synthetic HA data, no YAML.
+
+These are offline adapter tests, not a running Home Assistant acceptance.
+"""
+import asyncio
+import importlib.util
+import json
+import sys
+import unittest
+from collections import Counter
+from dataclasses import replace
+from types import SimpleNamespace as NS,ModuleType
+from unittest.mock import AsyncMock,patch
+from test_agent import load_adapter,Response
+from test_menu import BASE,SET,mod
+from test_v053_menu_regression import INPUTS,PARAMS,path_for
+from test_v100_provider_profiles import group,snap,all_inventory
+from test_v100_home_foundation import Reader
+from test_v100_appliance_parity import STATES,ATTRS
+from test_v100_utility_parity import profile as utility_profile
+from test_v100_independent import NOW
+from home_profiles import profile as home_profile
+from nexora_menu_test.discovery import provider_roles as roles
+from nexora_menu_test.discovery.provider_profiles import project,catalog
+from nexora_menu_test.providers.utilities.history_sources import HistorySources
+from nexora_menu_test.providers.utilities.history_audit import config_from_options
+from nexora_menu_test.providers.utilities import contract as uc
+from nexora_menu_test.providers.home import contract as hc
+from nexora_menu_test.independent import IndependentRuntime
+from nexora_menu_test.scene_layout import build_layout
+from nexora_menu_test.core.bindings import BindingSnapshot
+
+HIDDEN={"home.family.person_grandfather","home.access.door.windows_all"}
+
+def load_independent():
+    a,conv,it=load_adapter()
+    name="nexora_adapter_test.independent_agent"
+    spec=importlib.util.spec_from_file_location(name,BASE/"independent_agent.py")
+    module=importlib.util.module_from_spec(spec)
+    with patch.dict(sys.modules,{"nexora_adapter_test.agent":a,name:module}):
+        spec.loader.exec_module(module)
+    return a,conv,it,module
+
+class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        bs=[]
+        for i,(cid,g) in enumerate(roles.GROUPS.items()):
+            if cid=="home.family.爷爷":continue
+            opts=()
+            if cid.startswith("home.presence."):opts=(("sensor_kind","es3"),)
+            elif cid=="home.utility":opts=(("e1_label","测试账户一电费"),("e2_label","测试账户二电费"))
+            raw={r:[domain.split("|")[0]+f".matrix_{i}_{j}"] for j,(r,domain) in enumerate(g.domains)}
+            bs.append(group(cid,raw,opts))
+        # The old cache roles are used solely to construct independent
+        # test data. Remove them from the runtime bindings and registry.
+        old=project(snap(*bs),all_inventory(bs))
+        ureader=Reader()
+        utility_profile(ureader,old.utilities,NOW,"normal")
+        cache={k:ureader.values[old.utilities.refs[k].entity_id][1] for k in ("h.j","h.l","h.g")}
+        bs=[replace(b,roles=tuple(r for r in b.roles if r.role!="history")) for b in bs]
+        self.snapshot=snap(*bs)
+        self.inventory=all_inventory(bs)
+        self.editor=NS(storage=NS(snapshot=self.snapshot))
+        async def profiles(**kw):
+            return project(self.editor.storage.snapshot,self.inventory,**kw)
+        self.editor.async_profiles=profiles
+        self.options={"history_sgcc_primary":"1234","history_sgcc_secondary":"5678","history_crcgas":True}
+        config=config_from_options(self.options)
+        async def sgcc(suffix):
+            v=cache["h.j" if suffix=="1234" else "h.l"]
+            return {k:v[k] for k in ("daily","monthly")}
+        async def gas():
+            return {k:cache["h.g"][k] for k in ("usage","charge")}
+        self.sources=HistorySources(config,sgcc,gas,clock=lambda:NOW)
+        self.runtime=IndependentRuntime(self.editor,SET,self.options,self.sources,catalog(),uc.registry(),hc.registry())
+        self.reader=Reader()
+        self.reader.values.update({e:v for e,v in ureader.values.items() if e not in {old.utilities.refs[k].entity_id for k in cache}})
+        self.reader.values.update(home_profile(old.home.data,"normal"))
+        for b in bs:
+            cid=b.target.id.removeprefix("native:")
+            for role in b.roles:
+                e=role.entities[0].entity_id
+                if cid.startswith("appliance."):
+                    k=cid.split(".")[-1]
+                    self.reader.values[e]=(STATES[k][role.role],ATTRS.get(k,{}).get(role.role,{}))
+                elif cid.startswith("lights."):
+                    self.reader.values[e]=("on",{"supported_color_modes":["color_temp"],"color_mode":"color_temp",
+                                                "brightness":128,"color_temp_kelvin":3500})
+        self.allowed={e.ref.entity_id for e in self.inventory.entities}
+        self.cats=[json.loads(f.read_text()) for f in sorted((BASE/"catalogs").glob("*.json"))]
+        self.menu=mod.Menu(self.cats,settings=SET)
+        self.menu.install_scene_layout(build_layout(self.menu))
+
+    def params(self,cap):
+        return {k:PARAMS[k] for k in cap.get("parameter_slots",{})}
+
+    async def test_all_registered_dispatch_and_hidden_boundary(self):
+        counts=Counter()
+        hidden=set()
+        errors=[]
+        session=await self.runtime.session(NOW)
+        self.assertFalse(any(k.startswith("h.") for k in session.profile.utilities.refs))
+        for cid,cap in self.menu.capabilities.items():
+            result=await self.runtime.execute(session,cap,self.menu._query(cid,self.params(cap)),self.reader,
+                Response,"zh-CN",current=lambda:True)
+            if session.assessments[cid].status=="hidden":
+                hidden.add(cid)
+                self.assertIsNotNone(result.error,cid)
+            elif result.error is not None or not result.response.speech:
+                errors.append((cid,result.error))
+            else:
+                counts[cap["intent"]]+=1
+        self.assertEqual(hidden,HIDDEN)
+        self.assertEqual(errors,[])
+        self.assertEqual(counts,{"LuxeLightQuery":144,"LuxeApplianceQuery":78,"LuxeUtilityQuery":136,"LuxeHomeQuery":83})
+        self.assertTrue(all(e.entity_id in self.allowed for refs,_ in self.reader.calls for e in refs))
+        print("V100_NO_YAML_DISPATCH="+json.dumps({"executed":sum(counts.values()),"hidden":len(hidden),"modules":counts}))
+
+    async def test_all_visible_scenes_numeric_and_natural_actual_agent(self):
+        a,conv,it,module=load_independent()
+        Menu=__import__("nexora_adapter_test.menu",fromlist=["Menu"]).Menu
+        menu=Menu(self.cats,settings=SET)
+        layout=__import__("nexora_adapter_test.scene_layout",fromlist=["build_layout"])
+        menu.install_scene_layout(layout.build_layout(menu))
+        it.async_get=lambda _:self.fail("legacy registration accessed")
+        it.async_handle=AsyncMock(side_effect=AssertionError("legacy execution"))
+        conv.async_get_agent=lambda *_:self.fail("HA recognizer or fallback accessed")
+        conv.async_converse=AsyncMock(side_effect=AssertionError("fallback"))
+        agent=module.IndependentAgent(NS(),"entry",menu,"fallback",self.runtime,
+                                      reader_factory=lambda _:self.reader,clock=lambda:NOW)
+        session=await self.runtime.session(NOW)
+        visible=lambda c:session.assessments[c["id"]].status!="hidden"
+        original=self.runtime.execute
+        calls=[]
+        async def track(session,cap,reply,*args,**kw):
+            result=await original(session,cap,reply,*args,**kw)
+            calls.append((cap["id"],result.error))
+            return result
+        self.runtime.execute=track
+        async def ask(text,cid):
+            u=NS(text=text,conversation_id=cid,context=NS(user_id=None),device_id=None,satellite_id=None,
+                 language="zh-CN",extra_system_prompt=None)
+            return (await agent.async_process(u)).response.speech
+        errors=[];completed=0;hidden=0
+        for sid,scene in menu.scenes.items():
+            if not menu._available(sid,visible):
+                hidden+=1
+                continue
+            cap=menu._parameter_cap(sid)
+            params=self.params(cap)
+            phrases=[q for q,target in menu.scene_language.exact.items() if target==sid]
+            self.assertTrue(phrases,sid)
+            await ask("help","numeric")
+            calls.clear()
+            numeric=await ask(path_for(menu,sid,"scene",visible),"numeric")
+            if cap.get("parameter"):
+                numeric=await ask(INPUTS[cap["parameter"]],"numeric")
+            numeric_calls=tuple(calls)
+            await ask("exit","natural")
+            calls.clear()
+            natural=await ask(phrases[0],"natural")
+            if cap.get("parameter"):
+                natural=await ask(INPUTS[cap["parameter"]],"natural")
+            natural_calls=tuple(calls)
+            if (not numeric_calls or any(err for _,err in numeric_calls+natural_calls)
+                or numeric_calls!=natural_calls or numeric!=natural
+                or not set(k for k,_ in numeric_calls)<=set(scene.members)):
+                errors.append({"scene":sid,"numeric":numeric_calls,"natural":natural_calls,
+                               "same_reply":numeric==natural,"natural_prompt":phrases[0]})
+            else:
+                completed+=1
+        self.assertEqual(errors,[])
+        self.assertEqual((completed,hidden),(149,1))
+        it.async_handle.assert_not_awaited()
+        conv.async_converse.assert_not_awaited()
+        print("V100_NO_YAML_SCENES="+json.dumps({"numeric":completed,"natural":completed,"hidden":hidden}))
+
+    async def test_empty_bindings_no_reads_and_configured_history_only(self):
+        self.editor.storage.snapshot=BindingSnapshot(2,())
+        session=await self.runtime.session(NOW)
+        for cid,cap in self.menu.capabilities.items():
+            slots=cap["slots"]
+            direct=cap["intent"]=="LuxeUtilityQuery" and slots["utility_kind"] in ("e","g") and slots["utility_metric"].startswith("h_")
+            self.assertEqual(session.assessments[cid].status!="hidden",direct,cid)
+        self.assertFalse(self.reader.calls)
+
+    async def test_entry_setup_unload_without_local_config_files(self):
+        a,conv,it,module=load_independent()
+        # Exercise real entry setup code, substituting only the external HA
+        # boundary and existing editor/reader. Local config.path must never run.
+        name="nexora_menu_test.entry_acceptance"
+        spec=importlib.util.spec_from_file_location(name,BASE/"__init__.py")
+        integration=importlib.util.module_from_spec(spec)
+        ha=ModuleType("homeassistant")
+        components=ModuleType("homeassistant.components")
+        components.conversation=conv
+        exceptions=ModuleType("homeassistant.exceptions")
+        exceptions.ConfigEntryNotReady=type("ConfigEntryNotReady",(Exception,),{})
+        actual_editor=__import__("nexora_menu_test.discovery.provider_editor",fromlist=["get_editor"])
+        installed={}
+        conv.async_set_agent=lambda hass,entry,agent:installed.update({entry.entry_id:agent})
+        conv.async_get_agent=lambda hass,eid:installed.get(eid)
+        conv.async_unset_agent=lambda hass,entry:installed.pop(entry.entry_id,None)
+        async def job(fn,*args):
+            return fn(*args)
+        hass=NS(config=NS(path=lambda *_:self.fail("local YAML path requested"),time_zone="UTC"),
+                async_add_executor_job=job)
+        entry=NS(entry_id="entry",data={**SET,"fallback_agent":"fallback","independent_native_default":True},
+                 options={},async_on_unload=lambda cb:None,add_update_listener=lambda cb:cb)
+        with patch.dict(sys.modules,{"homeassistant":ha,"homeassistant.components":components,
+            "homeassistant.exceptions":exceptions,"nexora_menu_test.agent":a,
+            "nexora_menu_test.independent_agent":module,name:integration}):
+            spec.loader.exec_module(integration)
+            with patch.object(actual_editor,"get_editor",return_value=self.editor),patch.object(IndependentRuntime,"from_hass",return_value=self.runtime):
+                self.assertTrue(await integration.async_setup_entry(hass,entry))
+                self.assertEqual(len(installed["entry"].menu.capabilities),443)
+                self.assertTrue(await integration.async_unload_entry(hass,entry))
+        self.assertTrue(self.runtime.closed)
+        self.assertFalse(installed)
