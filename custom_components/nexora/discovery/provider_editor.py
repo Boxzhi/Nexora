@@ -76,7 +76,8 @@ def validate(binding,inventory,*,origin):
             resolved=resolver.resolve(e)
             if resolved.status not in (ResolutionStatus.READY,ResolutionStatus.TEMPORARY):
                 raise ValueError("Missing or disabled entity")
-            if e.entity_id.split(".")[0]!=resolved.resolved.entity_id.split(".")[0]:
+            if (e.registry_id is None and resolved.resolved.registry_id is not None
+                    or e.entity_id.split(".")[0]!=resolved.resolved.entity_id.split(".")[0]):
                 raise ValueError("Entity domain changed")
             out.append(resolved.resolved)
         refs[r.role]=tuple(out)
@@ -102,7 +103,7 @@ def check_collisions(bindings,inventory=None):
             elif cid.startswith("home.curtain."):key="curtain"
             elif cid.startswith("home.water."):key="water"
             elif cid.startswith("home.battery."):key="battery"
-            elif cid.startswith("utility.e.") and r.role in ("balance","history"):key="utility_e:"+r.role
+            elif cid.startswith("utility.") and r.role in ("balance","history"):key="utility:"+r.role
             elif cid=="home.utility":key="home_utility"
             elif cid=="home.gasdebt":key="home_utility"
             elif cid=="home.lid":key="contact"
@@ -213,8 +214,12 @@ class ProviderEditor:
             now=tuple(b for b in fresh.proposals if b.origin==BindingOrigin.LEGACY)
             if original!=now or view.preview.issues!=fresh.issues:
                 raise ValueError("Legacy preview changed")
+            # Static source parsing yielded to the event loop. Validate all
+            # selected identities again against the latest registry snapshot.
+            inventory=self._scan()
             selected=list(current.bindings)
             existing={b.target for b in selected}
+            eligible=[]
             imported=preserved=unresolved=0
             seen=set()
             for b in now:
@@ -239,7 +244,21 @@ class ProviderEditor:
                 except ValueError:
                     unresolved+=1
                     continue
-                selected.append(chosen)
+                eligible.append(chosen)
+            # Two new conflicting legacy groups must not depend on import
+            # ordering. Skip both rather than arbitrarily choosing the first.
+            conflicts=set()
+            for i,a in enumerate(eligible):
+                for b in eligible[i+1:]:
+                    try:
+                        check_collisions((a,b),inventory)
+                    except ValueError:
+                        conflicts.update((a.target,b.target))
+            for b in eligible:
+                if b.target in conflicts:
+                    unresolved+=1
+                    continue
+                selected.append(b)
                 imported+=1
             await self._commit(current,selected,inventory)
             return ImportReport(imported,preserved,unresolved)

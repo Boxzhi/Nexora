@@ -115,3 +115,20 @@ class EditorTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(fresh.snapshot.revision,0)
         await self.editor.async_exclude(fresh,CID)
         self.assertEqual(self.editor.storage.snapshot.revision,1)
+
+    async def test_batch_conflicting_new_groups_neither_wins(self):
+        ref=EntityRef("light.a","stable")
+        self.legacy=tuple(p.proposal(cid,{"light":(ref,)},BindingOrigin.LEGACY) for cid in (CID,"lights.living_spot"))
+        result=await self.editor.async_import(await self.editor.async_open())
+        self.assertEqual((result.imported,result.unresolved),(0,2))
+        self.assertEqual(self.backend.writes,0)
+
+    async def test_unregistered_ref_cannot_promote_recycled_registry_identity(self):
+        from test_v100_discovery_scanner import state
+        self.inv=inventory(states=(state("light.raw"),))
+        view=await self.editor.async_open()
+        b=manual_proposal(view,CID,{"light":["light.raw"]})
+        self.inv=inventory(ent("light.raw",id="new"))
+        with self.assertRaises(ValueError):
+            await self.editor.async_save(view,b)
+        self.assertEqual(self.backend.writes,0)
