@@ -221,3 +221,46 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(await integration.async_unload_entry(hass,entry))
         self.assertTrue(self.runtime.closed)
         self.assertFalse(installed)
+
+    async def test_alpha7_terse_dates_dispatch_exact_registered_history(self):
+        a,conv,it,module=load_independent()
+        Menu=__import__("nexora_adapter_test.menu",fromlist=["Menu"]).Menu
+        menu=Menu(self.cats,settings=SET)
+        layout=__import__("nexora_adapter_test.scene_layout",fromlist=["build_layout"])
+        menu.install_scene_layout(layout.build_layout(menu))
+        it.async_handle=AsyncMock(side_effect=AssertionError("legacy execution"))
+        conv.async_get_agent=lambda *_:self.fail("HA recognizer or fallback accessed")
+        conv.async_converse=AsyncMock(side_effect=AssertionError("fallback"))
+        agent=module.IndependentAgent(NS(),"entry",menu,"fallback",self.runtime,
+                                      reader_factory=lambda _:self.reader,clock=lambda:NOW)
+        calls=[]
+        original=self.runtime.execute
+        async def track(session,cap,reply,*args,**kw):
+            result=await original(session,cap,reply,*args,**kw)
+            calls.append((cap["id"],{k:reply.slots[v] for k,v in cap.get("parameter_slots",{}).items()},result.error))
+            return result
+        self.runtime.execute=track
+        cases=[
+            ("主账户2026年11月电费","utility.electric.j.history.h_month_cost.h_month_cost_explicit",{"year":2026,"month":11},"12.34"),
+            ("第二账户2026年11月电费","utility.electric.l.history.h_month_cost.h_month_cost_explicit",{"year":2026,"month":11},"12.34"),
+            ("2026年11月燃气费","utility.gas.history.h_month_cost.h_month_cost_explicit",{"year":2026,"month":11},"12.34"),
+            ("2026年11月水费","utility.water.history.history_cost.history_cost_year",{"month":11},"12.34"),
+            ("2025年1月水费","utility.water.history.history_cost.history_cost_last_year",{"month":1},"32.00"),
+        ]
+        for i,(q,cid,params,value) in enumerate(cases):
+            with self.subTest(q=q):
+                calls.clear()
+                u=NS(text=q,conversation_id=f"alpha7-date-{i}",context=NS(user_id=None),
+                     device_id=None,satellite_id=None,language="zh-CN",extra_system_prompt=None)
+                result=await agent.async_process(u)
+                self.assertEqual(calls,[(cid,params,None)])
+                self.assertIn(value,result.response.speech)
+        calls.clear()
+        u=NS(text="查询2026年2月30日用电量",conversation_id="alpha7-invalid",
+             context=NS(user_id=None),device_id=None,satellite_id=None,
+             language="zh-CN",extra_system_prompt=None)
+        result=await agent.async_process(u)
+        self.assertIn("日期无效",result.response.speech)
+        self.assertFalse(calls)
+        conv.async_converse.assert_not_awaited()
+        it.async_handle.assert_not_awaited()

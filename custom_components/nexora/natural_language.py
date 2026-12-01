@@ -57,7 +57,7 @@ PERIODS={"今天":"today","今日":"today","昨天":"yesterday","昨日":"yester
          "今年":"year","本年":"year","去年":"last_year","上一年":"last_year"}
 DATE_RE=re.compile(r"(?:(?P<year>"+YEAR+r")年|(?P<relative>今年|本年|去年|上一年|前年))?"
                    r"(?P<month>"+SMALL+r")月(?:份)?(?:(?P<day>"+SMALL+r")(?:日|号))?")
-ISO_RE=re.compile(r"(?P<year>[0-9]{4})-(?P<month>[0-9]{1,2})(?:-(?P<day>[0-9]{1,2}))?")
+ISO_RE=re.compile(r"(?P<year>[0-9]{4})(?P<sep>[-/.])(?P<month>[0-9]{1,2})(?:(?P=sep)(?P<day>[0-9]{1,2}))?")
 YEAR_RE=re.compile(r"(?P<year>"+YEAR+r")年")
 
 def take_time(value):
@@ -382,7 +382,7 @@ class QueryParser:
                 continue
             ts,rest=take_time(value)
             if ts!=TimeSpec() and time==TimeSpec():
-                time,value=ts,rest
+                time,value=ts,rest.lstrip().removeprefix("的").lstrip()
                 continue
             break
         value=value.lstrip()
@@ -409,10 +409,25 @@ class QueryParser:
             for sub in subjects:
                 if (explicit or time!=TimeSpec()) and sub.family!="utility":
                     continue
-                for metric,goal in self._metrics(sub,tail):
+                metrics=self._metrics(sub,tail)
+                # A dated fee noun is a complete bill-cost request, not
+                # a balance or a payment. Do not infer a metric from an
+                # undated noun or from a bare fuel/aggregate subject.
+                if (not tail and time!=TimeSpec() and sub.family=="utility"
+                        and value[:n] in {"电费","水费","燃气费","天然气费"}):
+                    metrics={("cost","")}
+                for metric,goal in metrics:
                     if sub.family=="utility" and sub.target=="e" and time==TimeSpec(period="year") and metric=="cost" and tail in {"是多少","多少","多少钱","多少元"}:
                         metric="year_cost"
                     result.add(Frame(replace(sub,domain="utility") if sub.domain=="utility_all" else sub,metric,goal,account,time,explicit,correction,scope="all" if sub.domain=="utility_all" else ""))
+        # Explicit usage nouns already identify the utility; a second
+        # object noun is redundant for a dated, fully consumed query.
+        if not matches and time!=TimeSpec():
+            for noun,target in (("用电量","e"),("用水量","w"),("用气量","g"),
+                                ("耗电量","e"),("耗水量","w"),("耗气量","g")):
+                if value in {noun,noun+"多少",noun+"是多少"}:
+                    result.add(Frame(Subject("utility",target,"utility"),
+                                     "usage","",account,time,explicit))
         # Object-last form, with exact independent metric fragment and a known
         # target at the end, no unconstrained text deletion.
         if not matches:

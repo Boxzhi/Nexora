@@ -164,9 +164,32 @@ class CapabilityIndex:
             return RegisteredMatch("invalid_date")
         return RegisteredMatch("matched",contract.cid,tuple(sorted(checked.items())))
 
+def terse_bill_rules(rules):
+    """Derive reviewed short forms from existing absolute bill contracts.
+
+    Use the same account slot (including runtime aliases), never infer an
+    entity or a new period. Water's explicit monthly year is resolved by
+    the structured planner against the existing relative-year contracts.
+    """
+    extra=[]
+    for rule in rules:
+        if rule.intent!="LuxeUtilityQuery":
+            continue
+        slots=dict(rule.slots)
+        if slots.get("utility_period")!="explicit":
+            continue
+        metric=slots.get("utility_metric")
+        template=rule.template
+        if metric=="h_month_cost" and template.endswith(("电费是多少","燃气费是多少")):
+            extra.append(Rule(rule.intent,rule.slots,template.removesuffix("是多少")))
+        elif metric=="h_year_cost" and "年账单累计" in template:
+            extra.append(Rule(rule.intent,rule.slots,template.replace("年账单累计","年",1)))
+    return tuple(extra)
+
 class RegisteredRecognizer:
     def __init__(self,**local_aliases):
-        self.rules=load_rules()+tuple(Rule("LuxeHomeQuery",(("luxe_home_query","battery_low"),("luxe_home_target","all")),s) for s in EXTRA_BATTERY)
+        base=load_rules()
+        self.rules=base+terse_bill_rules(base)+tuple(Rule("LuxeHomeQuery",(("luxe_home_query","battery_low"),("luxe_home_target","all")),s) for s in EXTRA_BATTERY)
         self.index=SentenceIndex(self.rules,lists_for(**local_aliases))
         self.catalog=CapabilityIndex()
 

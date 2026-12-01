@@ -156,3 +156,31 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(self.ids("洗衣机开机了吗"),("appliance.washer.power",))
         self.assertEqual(self.ids("厨房的灯现在全关了吗"),("lights.rooms.chu_fang.list_on",))
         self.assertEqual(self.ids("厨房灯都关了吗"),("lights.rooms.chu_fang.all_off",))
+
+    def test_alpha7_terse_dated_bill_and_usage_queries(self):
+        cases=[
+            ("主账户2026年11月电费","utility.electric.j.history.h_month_cost.h_month_cost_explicit",{"year":2026,"month":11}),
+            ("第二账户2026年11月电费","utility.electric.l.history.h_month_cost.h_month_cost_explicit",{"year":2026,"month":11}),
+            ("2026年1月燃气费","utility.gas.history.h_month_cost.h_month_cost_explicit",{"year":2026,"month":1}),
+            ("2026年1月水费","utility.water.history.history_cost.history_cost_year",{"month":1}),
+            ("2025年1月水费","utility.water.history.history_cost.history_cost_last_year",{"month":1}),
+            ("2026年1月的水费","utility.water.history.history_cost.history_cost_year",{"month":1}),
+            ("水费2026/01","utility.water.history.history_cost.history_cost_year",{"month":1}),
+            ("第二账户二〇二六年十一月电费","utility.electric.l.history.h_month_cost.h_month_cost_explicit",{"year":2026,"month":11}),
+            ("2025年燃气费","utility.gas.history.h_year_cost.h_year_cost_explicit",{"year":2025}),
+            ("第二账户2026-11-26用电量","utility.electric.l.history.day.h_day_explicit",{"year":2026,"month":11,"day":26}),
+        ]
+        for q,cid,params in cases:
+            with self.subTest(q=q):
+                result=self.p.plan(q,TODAY)
+                self.assertIsNotNone(result.plan,result.message)
+                step,=result.plan.primary
+                self.assertEqual((step.capability,dict(step.params)),(cid,params))
+        for q in ("查询2026年2月30日用电量","2026年13月水费","2027年1月燃气费"):
+            with self.subTest(q=q):
+                result=self.p.plan(q,TODAY)
+                self.assertIsNone(result.plan)
+                self.assertIn("日期无效",result.message)
+        for q in ("2024年1月水费","2026年1月1日水费","2026年1月1日电费","2026年1月电费政策",
+                  "不要查2026年1月水费","2026年1月水费然后开灯","2026年1月燃气","电费"):
+            self.assertIsNone(self.p.plan(q,TODAY).plan,q)

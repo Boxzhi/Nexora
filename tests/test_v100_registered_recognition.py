@@ -101,3 +101,17 @@ class RegisteredRecognitionTests(unittest.TestCase):
         self.assertEqual(rr.recognize("同名账户的电费余额",TODAY).status,"ambiguous")
         for text in ("打开客厅灯","哪些设备电量低然后关灯","不要查询低电量设备","全屋概况并打开门锁"):
             self.assertNotEqual(rr.recognize(text,TODAY).status,"matched")
+
+    def test_alpha7_terse_bill_dynamic_accounts_and_dates(self):
+        cases=[
+            ("测试主账户2026年11月电费","utility.electric.j.history.h_month_cost.h_month_cost_explicit",{"year":2026,"month":11}),
+            ("测试别名的2026年11月电费","utility.electric.l.history.h_month_cost.h_month_cost_explicit",{"year":2026,"month":11}),
+            ("2026年1月燃气费","utility.gas.history.h_month_cost.h_month_cost_explicit",{"year":2026,"month":1}),
+            ("测试第二账户2025年电费","utility.electric.l.history.h_year_cost.h_year_cost_explicit",{"year":2025}),
+        ]
+        for q,cid,params in cases:
+            with self.subTest(q=q):
+                got=self.rr.recognize(q,TODAY)
+                self.assertEqual((got.status,got.capability,dict(got.params)),("matched",cid,params))
+        self.assertEqual(self.rr.recognize("测试主账户2027年1月电费",TODAY).status,"invalid_date")
+        self.assertEqual(self.rr.recognize("2026年1月电费政策",TODAY).status,"unmatched")
