@@ -33,7 +33,8 @@ from nexora_menu_test.core.bindings import BindingSnapshot
 HIDDEN={"home.family.person_grandfather","home.access.door.windows_all"}
 
 def load_independent():
-    a,conv,it=load_adapter()
+    a,conv,it=load_adapter(with_intent_script=False)
+    assert a.ScriptIntentHandler is None
     name="nexora_adapter_test.independent_agent"
     spec=importlib.util.spec_from_file_location(name,BASE/"independent_agent.py")
     module=importlib.util.module_from_spec(spec)
@@ -191,6 +192,9 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
         name="nexora_menu_test.entry_acceptance"
         spec=importlib.util.spec_from_file_location(name,BASE/"__init__.py")
         integration=importlib.util.module_from_spec(spec)
+        # Load __init__.py as a test module within the synthetic package,
+        # not as a second nested package with different relative imports.
+        integration.__package__="nexora_menu_test"
         ha=ModuleType("homeassistant")
         components=ModuleType("homeassistant.components")
         components.conversation=conv

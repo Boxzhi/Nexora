@@ -21,7 +21,7 @@ class Response:
     def as_dict(self):
         return {"response_type":"action_done","speech":{"plain":{"speech":self.speech}}}
 
-def load_adapter():
+def load_adapter(*,with_intent_script=True):
     modules={n:ModuleType(n) for n in ("homeassistant","homeassistant.components","homeassistant.components.conversation","homeassistant.components.intent_script","homeassistant.components.intent_script.helpers","homeassistant.helpers","homeassistant.helpers.intent","homeassistant.util","homeassistant.util.dt")}
     conv=modules["homeassistant.components.conversation"]
     conv.AbstractConversationAgent=object
@@ -45,6 +45,12 @@ def load_adapter():
     sys.modules[pkg.__name__]=pkg
     spec=importlib.util.spec_from_file_location("nexora_adapter_test.agent",base/"agent.py")
     adapter=importlib.util.module_from_spec(spec)
+    if not with_intent_script:
+        # Simulate the optional integration being entirely absent, rather
+        # than merely having no registered handlers.
+        modules["homeassistant.components.intent_script"]=None
+        modules["homeassistant.components.intent_script.helpers"]=None
+        delattr(modules["homeassistant.components"],"intent_script")
     with patch.dict(sys.modules,modules):
         spec.loader.exec_module(adapter)
     return adapter,conv,it
