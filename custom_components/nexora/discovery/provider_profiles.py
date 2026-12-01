@@ -19,6 +19,7 @@ from ..providers.home.provider import select as home_select
 from ..providers.utilities.bindings import Bindings as UtilityBindings
 from ..providers.utilities.metrics import ELECTRIC,GAS
 from ..providers.utilities.contract import Request as UtilityRequest
+from ..providers.utilities.history_sources import SourceConfig
 from ..providers.utilities.provider import select as utility_select
 from .provider_roles import GROUPS,HOME_LIGHT_KEYS,LIGHT_ROOMS,SCOPES,E_METRICS,G_METRICS
 from .provider_editor import cid_for,options_for,check_collisions
@@ -72,6 +73,7 @@ class Profiles:
     home:hb.Bindings
     utilities:UtilityBindings
     home_requirements:Mapping
+    history_config:SourceConfig|None=None
 
 def _home_shape(one,many,options):
     d={}
@@ -95,7 +97,9 @@ def _home_shape(one,many,options):
     d["utility"]={n:one("home.utility",r) for n,r in zip(labels,("e1","e2","g","w"))}
     return d
 
-def project(snapshot,inventory,*,previous=None):
+def project(snapshot,inventory,*,previous=None,history_config=None):
+    if history_config is not None and not isinstance(history_config,SourceConfig):
+        raise ValueError("Invalid source configuration")
     if not isinstance(snapshot,BindingSnapshot):
         raise ValueError("Invalid provider snapshot")
     check_collisions(snapshot.bindings,inventory)
@@ -191,9 +195,12 @@ def project(snapshot,inventory,*,previous=None):
     for r in ("balance","bill"):
         role=get("utility.w",r)
         if role.refs:urefs["w."+r]=role.refs[0]
+    if history_config is not None:
+        # In independent mode never fall back to cache entities.
+        urefs={k:v for k,v in urefs.items() if not k.startswith("h.")}
     utilities=UtilityBindings(MappingProxyType(labels),MappingProxyType(urefs),ELECTRIC,GAS,partial=True)
     return Profiles(snapshot.revision,MappingProxyType(groups),MappingProxyType(roles),lights,
-                    MappingProxyType(targets),appliances,home,utilities,symbolic)
+                    MappingProxyType(targets),appliances,home,utilities,symbolic,history_config)
 
 @dataclass(frozen=True,slots=True)
 class Assessment:
@@ -285,6 +292,11 @@ def assess(p,cap):
         return _assess(p,keys)
     if intent=="LuxeUtilityQuery":
         req=UtilityRequest(slots["utility_kind"],slots["utility_metric"],slots["luxe_utility_property"],slots.get("utility_period",""))
+        if p.history_config is not None and req.metric.startswith("h_") and req.kind in ("e","g"):
+            role="h.g" if req.kind=="g" else "h."+req.property
+            # Configuration is evidence of a queryable source, not a claim
+            # that the database is online. No database I/O while rendering menus.
+            return Assessment("visible","source_configured",False,True) if p.history_config.configured(role) else Assessment("hidden","source_unconfigured")
         _,roles=utility_select(req,p.utilities)
         keys=tuple(_utility_key(r) for r in roles)
         if req.kind=="all" or req.metric=="update" and req.kind=="w":

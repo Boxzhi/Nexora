@@ -159,7 +159,7 @@ class ProviderEditor:
             preview=await self._sources(inventory)
             return EditorView(saved,inventory,preview)
 
-    async def async_profiles(self):
+    async def async_profiles(self,*,history_config=None):
         """Refresh independent projections from the same confirmed storage.
 
         Does not scan legacy templates or write on discovery. A failed or
@@ -171,7 +171,7 @@ class ProviderEditor:
                 await self.storage.async_load()
                 self._loaded=True
             current=self.storage.snapshot
-            profile=project(current,self._scan(),previous=self._profiles)
+            profile=project(current,self._scan(),previous=self._profiles,history_config=history_config)
             self._profiles=profile
             return profile
 
