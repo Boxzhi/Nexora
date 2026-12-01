@@ -60,6 +60,8 @@ def evaluate(req,b,r,now):
     cache=parse_stamp(r.attr(role,"last_success")) if u in ("e","g") else None
     if u in ("e","g"):
         if r.state(role) not in ("ready","stale") or cache is None:
+            if getattr(r,"direct",False):
+                return label+("历史数据源尚未配置。" if r.state(role)=="unconfigured" else "历史数据源暂不可用。")
             return label+"历史数据缓存尚未就绪。"
         c=cache if cache.tzinfo is not None else cache.replace(tzinfo=now.tzinfo)
         stale=r.state(role)!="ready" or (now-c).total_seconds()>7200

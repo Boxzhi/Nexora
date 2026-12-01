@@ -21,13 +21,16 @@ def select(req,bindings):
         return summary,summary.roles(req)
     raise ValueError("Unknown utility kind")
 
-async def evaluate(req,bindings,reader,now):
+async def evaluate(req,bindings,reader,now,*,history_session=None):
     if now.tzinfo is None or now.utcoffset() is None:
         raise ValueError("HA local time required")
     if req.kind in ("g","w") and req.property!="j":
         raise ValueError("Unconfigured utility account")
     module,roles=select(req,bindings)
-    readings=await read_roles(reader,bindings,roles)
+    if history_session is not None and module is history and req.kind in ("e","g"):
+        readings=await history_session.async_read(roles[0])
+    else:
+        readings=await read_roles(reader,bindings,roles)
     text=module.evaluate(req,bindings,readings,now)
     if not isinstance(text,str) or not text.strip():
         raise ValueError("Empty utility reply")
