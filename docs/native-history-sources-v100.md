@@ -39,3 +39,9 @@ and direct source rows by date, value, duplicates and coverage, including
 cache-only records before authorizing deletion. Source selection UI, source
 availability in independent capability assessment and actual dispatch
 wiring are still required in 8.8–8.10. No original YAML changes.
+
+Recorder is declared in after_dependencies, not mandatory dependencies. A
+cancelled request cannot stop an executor query already running; a shared
+source gate remains held until that specific in-flight read completes. No
+new query begins while it is running. No periodic task or result reuse across
+requests is introduced.

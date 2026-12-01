@@ -186,14 +186,30 @@ class HistorySources:
     def session(self):
         return HistorySession(self)
 
+    def _release(self,task):
+        # A cancelled request cannot interrupt an already running executor
+        # query. Release the gate only when that read actually finishes.
+        self._gate.release()
+        if not task.cancelled():
+            task.exception()
+
+    async def _run(self,role):
+        await self._gate.acquire()
+        try:
+            task=asyncio.create_task(self._gas_job() if role=="h.g" else self._sgcc_job(dict(self.config.electricity)[role[2:]]))
+        except BaseException:
+            self._gate.release()
+            raise
+        task.add_done_callback(self._release)
+        return await asyncio.shield(task)
+
     async def read(self,role):
         if role not in ("h.j","h.l","h.g"):
             raise SourceError("Unknown history role")
         if not self.config.configured(role):
             return HistoryReading(role,"unconfigured",MappingProxyType({}))
         try:
-            async with self._gate:
-                data=await (self._gas_job() if role=="h.g" else self._sgcc_job(dict(self.config.electricity)[role[2:]]))
+            data=await self._run(role)
             required={"usage","charge"} if role=="h.g" else {"daily","monthly"}
             if not isinstance(data,Mapping) or set(data)!=required:
                 raise SourceError("Invalid history result")

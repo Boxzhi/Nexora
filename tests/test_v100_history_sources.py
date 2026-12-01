@@ -204,3 +204,27 @@ class SessionTests(unittest.IsolatedAsyncioTestCase):
         old=await provider.evaluate(w,b,reader,NOW)
         self.assertEqual(direct.speech,old.speech)
         self.assertIn("0吨",direct.speech)
+
+    async def test_cancelled_request_does_not_start_overlapping_read(self):
+        started=asyncio.Event()
+        finish=asyncio.Event()
+        calls=[]
+        async def sgcc(suffix):
+            calls.append(suffix)
+            started.set()
+            await finish.wait()
+            return {"daily":[],"monthly":[]}
+        async def gas():
+            return {"usage":[],"charge":[]}
+        sources=s.HistorySources(s.SourceConfig((("j","1234"),),True),sgcc,gas,clock=lambda:NOW)
+        first=asyncio.create_task(sources.session().async_read("h.j"))
+        await started.wait()
+        first.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await first
+        second=asyncio.create_task(sources.session().async_read("h.j"))
+        await asyncio.sleep(0)
+        self.assertEqual(calls,["1234"])
+        finish.set()
+        self.assertEqual((await second).status,"ready")
+        self.assertEqual(calls,["1234","1234"])

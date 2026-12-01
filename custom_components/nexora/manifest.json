@@ -1,6 +1,9 @@
 {
   "domain": "nexora",
   "name": "Nexora",
+  "after_dependencies": [
+    "recorder"
+  ],
   "codeowners": [
     "@Boxzhi"
   ],
