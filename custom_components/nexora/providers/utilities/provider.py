@@ -21,17 +21,28 @@ def select(req,bindings):
         return summary,summary.roles(req)
     raise ValueError("Unknown utility kind")
 
+def direct_history_role(req):
+    if req.kind=="e" and (req.metric.startswith("h_") or req.metric in ("latest_usage","latest_cost")):
+        return "h."+req.property
+    if req.kind=="g" and req.metric.startswith("h_"):
+        return "h.g"
+    return None
+
 async def evaluate(req,bindings,reader,now,*,history_session=None):
     if now.tzinfo is None or now.utcoffset() is None:
         raise ValueError("HA local time required")
     if req.kind in ("g","w") and req.property!="j":
         raise ValueError("Unconfigured utility account")
     module,roles=select(req,bindings)
-    if history_session is not None and module is history and req.kind in ("e","g"):
-        readings=await history_session.async_read(roles[0])
+    direct=direct_history_role(req) if history_session is not None else None
+    if direct is not None:
+        readings=await history_session.async_read(direct)
     else:
         readings=await read_roles(reader,bindings,roles)
-    text=module.evaluate(req,bindings,readings,now)
+    if direct is not None and req.kind=="e" and req.metric in ("latest_usage","latest_cost"):
+        text=history.latest_electricity(req,bindings,readings,now)
+    else:
+        text=module.evaluate(req,bindings,readings,now)
     if not isinstance(text,str) or not text.strip():
         raise ValueError("Empty utility reply")
     return Evaluation(text,readings)

@@ -20,7 +20,7 @@ from ..providers.utilities.bindings import Bindings as UtilityBindings
 from ..providers.utilities.metrics import ELECTRIC,GAS
 from ..providers.utilities.contract import Request as UtilityRequest
 from ..providers.utilities.history_sources import SourceConfig
-from ..providers.utilities.provider import select as utility_select
+from ..providers.utilities.provider import select as utility_select,direct_history_role
 from .provider_roles import GROUPS,HOME_LIGHT_KEYS,LIGHT_ROOMS,SCOPES,E_METRICS,G_METRICS
 from .provider_editor import cid_for,options_for,check_collisions
 from .resolver import IdentityResolver,ResolutionStatus
@@ -292,8 +292,8 @@ def assess(p,cap):
         return _assess(p,keys)
     if intent=="LuxeUtilityQuery":
         req=UtilityRequest(slots["utility_kind"],slots["utility_metric"],slots["luxe_utility_property"],slots.get("utility_period",""))
-        if p.history_config is not None and req.metric.startswith("h_") and req.kind in ("e","g"):
-            role="h.g" if req.kind=="g" else "h."+req.property
+        role=direct_history_role(req) if p.history_config is not None else None
+        if role is not None:
             # Configuration is evidence of a queryable source, not a claim
             # that the database is online. No database I/O while rendering menus.
             return Assessment("visible","source_configured",False,True) if p.history_config.configured(role) else Assessment("hidden","source_unconfigured")

@@ -48,6 +48,26 @@ def range_text(keys,monthly):
     unit="个月" if monthly else "天"
     return f"{keys[0]}至{keys[-1]}，共{len(keys)}{unit}，范围内缺少{size-len(keys)}{unit}"
 
+def latest_electricity(req,b,r,now):
+    """Latest formal SGCC month, using one consistent history snapshot.
+
+    Choose the newest actual period, never an entity reset date or an older
+    valid value substituted for an invalid latest bill.
+    """
+    label=b.labels[req.property]
+    role="h."+req.property
+    descriptor=b.electric[req.metric]
+    if r.state(role)!="ready":
+        return label+("历史数据源尚未配置。" if r.state(role)=="unconfigured" else "历史数据源暂不可用。")
+    monthly=rows(r.attr(role,"monthly"),"e",req.metric=="latest_cost",now.date(),True)
+    if not monthly:
+        return label+"暂无有效月度账单。"
+    period=max(monthly)
+    values=monthly[period]
+    if len(values)!=1:
+        return label+descriptor[0]+"：存在重复记录，暂无法确认（账单月份："+period+"）。"
+    return label+descriptor[0]+"："+fmt(values[0],descriptor[3],descriptor[2])+"（账单月份："+period+"）。"
+
 def evaluate(req,b,r,now):
     u,m=req.kind,req.metric
     today=now.date()

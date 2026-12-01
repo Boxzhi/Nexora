@@ -228,3 +228,60 @@ class SessionTests(unittest.IsolatedAsyncioTestCase):
         finish.set()
         self.assertEqual((await second).status,"ready")
         self.assertEqual(calls,["1234","1234"])
+
+    async def test_alpha7_latest_sgcc_bill_uses_formal_period_not_reset(self):
+        b=extract(SOURCE)
+        reader=Reader()
+        calls=[]
+        async def sgcc(suffix):
+            calls.append(suffix)
+            return {"daily":[], "monthly":[
+                {"period":"2026-10","usage":210 if suffix=="1234" else 12,"charge":121.2 if suffix=="1234" else 7.2},
+                {"period":"2026-09","usage":99,"charge":55},
+                {"period":"2026-12","usage":999,"charge":999}]}
+        async def gas():
+            raise AssertionError("gas not requested")
+        configured=s.HistorySources(s.SourceConfig((("j","1234"),("l","5678"))),sgcc,gas,clock=lambda:NOW)
+        session=configured.session()
+        for prop,usage,cost in (("j","210度","121.20元"),("l","12度","7.20元")):
+            for metric,expected in (("latest_usage",usage),("latest_cost",cost)):
+                req=Request("e",metric,prop)
+                reader.values[b.refs["e."+prop+"."+metric].entity_id]=("888",{"last_reset":"2026-11"})
+                direct=await provider.evaluate(req,b,reader,NOW,history_session=session)
+                self.assertIn(expected,direct.speech)
+                self.assertIn("账单月份：2026-10",direct.speech)
+                self.assertNotIn("888",direct.speech)
+        self.assertEqual(calls,["1234","5678"])
+        self.assertFalse(reader.calls)
+        old=await provider.evaluate(Request("e","latest_cost","j"),b,reader,NOW)
+        self.assertIn("888.00元",old.speech)
+        self.assertIn("2026-11",old.speech)
+
+    async def test_alpha7_latest_bill_does_not_substitute_older_values(self):
+        b=extract(SOURCE)
+        reader=Reader()
+        cases=[
+            ([{"period":"2026-10","usage":0,"charge":0}],"0.00元","2026-10"),
+            ([{"period":"2026-10","charge":"unknown"},{"period":"2026-09","charge":55}],"数据不可用","2026-10"),
+            ([{"period":"2026-10","charge":2},{"period":"2026-10","charge":3}],"重复记录","2026-10"),
+            ([],"暂无有效月度账单",""),
+        ]
+        for records,expected,period in cases:
+            async def sgcc(_):
+                return {"daily":[],"monthly":records}
+            async def gas():
+                raise AssertionError("gas not requested")
+            configured=s.HistorySources(s.SourceConfig((("j","1234"),)),sgcc,gas,clock=lambda:NOW)
+            direct=await provider.evaluate(Request("e","latest_cost","j"),b,reader,NOW,history_session=configured.session())
+            self.assertIn(expected,direct.speech)
+            if period:
+                self.assertIn(period,direct.speech)
+            self.assertNotIn("55.00元",direct.speech)
+        async def fail(_):
+            raise OSError("private")
+        configured=s.HistorySources(s.SourceConfig((("j","1234"),)),fail,gas,clock=lambda:NOW)
+        direct=await provider.evaluate(Request("e","latest_cost","j"),b,reader,NOW,history_session=configured.session())
+        self.assertIn("历史数据源暂不可用",direct.speech)
+        direct=await provider.evaluate(Request("e","latest_cost","l"),b,reader,NOW,history_session=configured.session())
+        self.assertIn("历史数据源尚未配置",direct.speech)
+        self.assertFalse(reader.calls)

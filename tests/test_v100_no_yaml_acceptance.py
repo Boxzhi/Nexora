@@ -181,7 +181,9 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
         session=await self.runtime.session(NOW)
         for cid,cap in self.menu.capabilities.items():
             slots=cap["slots"]
-            direct=cap["intent"]=="LuxeUtilityQuery" and slots["utility_kind"] in ("e","g") and slots["utility_metric"].startswith("h_")
+            direct=cap["intent"]=="LuxeUtilityQuery" and (
+                slots["utility_kind"] in ("e","g") and slots["utility_metric"].startswith("h_")
+                or slots["utility_kind"]=="e" and slots["utility_metric"] in ("latest_usage","latest_cost"))
             self.assertEqual(session.assessments[cid].status!="hidden",direct,cid)
         self.assertFalse(self.reader.calls)
 
