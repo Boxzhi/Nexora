@@ -50,6 +50,18 @@ class IndependentAgent(NexoraAgent):
     async def _prepare_capabilities(self,u,available):
         return None
 
+    def _preflight(self,u,today):
+        recognizer=self._session.get().recognizer
+        def known(text):
+            return recognizer.recognize(text,today).status!="unmatched"
+        boundary=self.fallback_guard.classify(u.text,known)
+        if boundary.kind in ("cancelled","compound","control"):
+            return boundary.reply or "独立查询预览不执行设备控制。"
+        match=recognizer.recognize(u.text,today)
+        if match.status not in ("matched","unmatched"):
+            return "查询存在歧义、日期无效或未唯一注册，请明确查询对象及日期。"
+        return None
+
     async def _native_registered_query(self,u,visible,today,available):
         match=self._session.get().recognizer.recognize(u.text,today)
         if match.status=="unmatched":

@@ -14,6 +14,8 @@ _LOGGER = logging.getLogger(__name__)
 
 def load_catalogs(local):
     """Load built-in and administrator-supplied catalogs at entry setup."""
+    if local is None:
+        return [json.loads(p.read_text(encoding="utf-8")) for p in sorted((Path(__file__).parent/"catalogs").glob("*.json"))]
     import yaml
     paths = [Path(__file__).parent / "catalogs"]
     if local is not None:
@@ -108,10 +110,9 @@ async def _async_reload_entry(hass,entry):
     await hass.config_entries.async_reload(entry.entry_id)
 
 async def async_unload_entry(hass, entry):
-    if entry.options.get("independent_native") is True:
-        agent=conversation.async_get_agent(hass,entry.entry_id)
-        runtime=getattr(agent,"runtime",None)
-        if runtime is not None:
-            runtime.closed=True
+    agent=conversation.async_get_agent(hass,entry.entry_id)
+    runtime=getattr(agent,"runtime",None)
+    if runtime is not None:
+        runtime.closed=True
     conversation.async_unset_agent(hass, entry)
     return True

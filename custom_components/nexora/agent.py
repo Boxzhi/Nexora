@@ -400,6 +400,9 @@ class NexoraAgent(conversation.AbstractConversationAgent):
             return cap["intent"] in available and self.resolver.status(cap,get_state)!="hidden"
         return available,visible,get_state
 
+    def _preflight(self,u,today):
+        return None
+
     async def async_process(self,u):
         """Standard HA Conversation Agent entry; no transport-specific protocols."""
         started=self.route_diagnostics.clock()
@@ -413,6 +416,11 @@ class NexoraAgent(conversation.AbstractConversationAgent):
         # Always visit the menu state machine: independent messages cancel old
         # parameter prompts and clear stale business context before any await.
         today=dt_util.now().date()
+        preflight=self._preflight(u,today)
+        if preflight:
+            self.menu.followups.clear(key)
+            self._record("guard","blocked",started)
+            return self._reply(u,cid,preflight)
         if prior and self.query_context:
             session=self.menu.sessions.get(key)
             from .menu import EXIT

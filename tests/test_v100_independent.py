@@ -1,0 +1,145 @@
+"""Independent entry runtime with no Intent Script registration or YAML files."""
+import unittest
+import json
+import sys
+import importlib.util
+from types import SimpleNamespace as NS
+from unittest.mock import AsyncMock,patch
+from datetime import datetime,timezone
+from test_menu import BASE,mod,SET
+from test_agent import load_adapter,Response
+from test_v100_provider_profiles import group,snap,all_inventory
+from test_v100_home_foundation import Reader
+from nexora_menu_test.discovery.provider_profiles import project,catalog
+from nexora_menu_test.providers.utilities.history_sources import HistorySources
+from nexora_menu_test.providers.utilities.history_audit import config_from_options
+from nexora_menu_test.providers.utilities import contract as uc
+from nexora_menu_test.providers.home import contract as hc
+from nexora_menu_test.independent import IndependentRuntime
+from nexora_menu_test.scene_layout import build_layout
+from nexora_menu_test.core.bindings import BindingSnapshot
+
+NOW=datetime(2026,11,27,17,tzinfo=timezone.utc)
+
+class IndependentTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        groups=(
+            group("lights.living_ceiling",{"light":["light.a"]},name="测试灯具"),
+            group("appliance.w",{"power":["switch.washer"]}),
+            group("utility.w",{"balance":["sensor.water"]}),
+            group("home.environment.主卧",{"temp":["sensor.temp"],"hum":["sensor.hum"]}),
+        )
+        self.b=snap(*groups)
+        self.inventory=all_inventory(groups)
+        self.editor=NS(storage=NS(snapshot=self.b))
+        async def profiles(**kw):
+            return project(self.editor.storage.snapshot,self.inventory,**kw)
+        self.editor.async_profiles=profiles
+        self.options={"history_sgcc_primary":"1234"}
+        config=config_from_options(self.options)
+        self.sgcc=AsyncMock(return_value={"daily":[{"period":"2026-11-26","usage":3}],"monthly":[]})
+        self.gas=AsyncMock()
+        self.sources=HistorySources(config,self.sgcc,self.gas,clock=lambda:NOW)
+        self.runtime=IndependentRuntime(self.editor,SET,self.options,self.sources,catalog(),uc.registry(),hc.registry())
+        self.reader=Reader()
+        self.reader.values={"light.a":("off",{"supported_color_modes":["color_temp"]}),
+                            "switch.washer":("off",{}),"sensor.water":("93.92",{"arrears":0}),
+                            "sensor.temp":("21.5",{}),"sensor.hum":("55",{})}
+        self.cats=[json.loads(f.read_text()) for f in sorted((BASE/"catalogs").glob("*.json"))]
+        self.menu=mod.Menu(self.cats,settings=SET)
+        self.menu.install_scene_layout(build_layout(self.menu))
+
+    async def dispatch(self,cid,params=None,session=None):
+        session=session or await self.runtime.session(NOW)
+        return await self.runtime.execute(session,self.menu.capabilities[cid],self.menu._query(cid,params or {}),
+            self.reader,Response,"zh-CN",current=lambda:True)
+
+    async def test_four_modules_and_direct_history_without_cache(self):
+        examples={
+            "lights.fixtures.living_ceiling.single_state":"已关闭",
+            "appliance.washer.power":"关",
+            "utility.water.balance":"93.92",
+            "home.environment.temp_主卧":"21.5",
+            "utility.electric.j.history.day.h_day_yesterday":"3度",
+        }
+        # Home temperature ID derived from the trusted catalog rather than
+        # assuming a public naming convention for a Chinese target.
+        examples.pop("home.environment.temp_主卧")
+        cid=next(c["id"] for c in self.menu.capabilities.values() if c["intent"]=="LuxeHomeQuery" and c["slots"]=={"luxe_home_query":"temp","luxe_home_target":"主卧"})
+        examples[cid]="21.5"
+        session=await self.runtime.session(NOW)
+        self.assertFalse(any(k.startswith("h.") for k in session.profile.utilities.refs))
+        for cid,expected in examples.items():
+            with self.subTest(cid=cid):
+                result=await self.dispatch(cid,session=session)
+                self.assertIsNone(result.error)
+                self.assertIn(expected,result.response.speech)
+        self.sgcc.assert_awaited_once_with("1234")
+        self.gas.assert_not_awaited()
+        self.assertEqual(len(session.assessments),443)
+
+    async def test_untrusted_capability_slots_and_stale_revision(self):
+        session=await self.runtime.session(NOW)
+        cid="utility.water.balance"
+        cap=self.menu.capabilities[cid]
+        reply=self.menu._query(cid,{})
+        bad=await self.runtime.execute(session,{**cap,"read_only":False},reply,self.reader,Response,"zh-CN",current=lambda:True)
+        self.assertIsNotNone(bad.error)
+        reply.slots["utility_kind"]="g"
+        bad=await self.runtime.execute(session,cap,reply,self.reader,Response,"zh-CN",current=lambda:True)
+        self.assertIsNotNone(bad.error)
+        self.editor.storage.snapshot=BindingSnapshot(self.b.revision+1,self.b.bindings)
+        bad=await self.dispatch(cid,session=session)
+        self.assertIn("已更新",bad.error)
+        self.assertFalse(self.reader.calls)
+
+    async def test_configured_alias_and_unregistered_history(self):
+        session=await self.runtime.session(NOW)
+        match=session.recognizer.recognize("测试灯具亮度多少",NOW.date())
+        self.assertEqual(match.capability,"lights.fixtures.living_ceiling.brightness")
+        match=session.recognizer.recognize("家里有哪些低电量设备",NOW.date())
+        self.assertEqual(match.capability,"home.battery.battery_low_all")
+        result=await self.dispatch("utility.electric.l.history.day.h_day_yesterday",session=session)
+        self.assertIsNotNone(result.error)
+        self.sgcc.assert_not_awaited()
+
+    async def test_actual_agent_without_registered_intents(self):
+        a,conv,it=load_adapter()
+        # Load subclass against the exact already-loaded mock HA adapter.
+        module_name="nexora_adapter_test.independent_agent"
+        spec=importlib.util.spec_from_file_location(module_name,BASE/"independent_agent.py")
+        module=importlib.util.module_from_spec(spec)
+        with patch.dict(sys.modules,{"nexora_adapter_test.agent":a,module_name:module}):
+            spec.loader.exec_module(module)
+        Menu=__import__("nexora_adapter_test.menu",fromlist=["Menu"]).Menu
+        menu=Menu(self.cats,settings=SET)
+        layout=__import__("nexora_adapter_test.scene_layout",fromlist=["build_layout"])
+        menu.install_scene_layout(layout.build_layout(menu))
+        user=NS(is_active=True,is_admin=True)
+        hass=NS(auth=NS(async_get_user=AsyncMock(return_value=user)))
+        it.async_get=lambda _:self.fail("legacy registration accessed")
+        it.async_handle=AsyncMock(side_effect=AssertionError("legacy execution"))
+        conv.async_get_agent=lambda *_:self.fail("HA recognition accessed")
+        conv.async_converse=AsyncMock(side_effect=AssertionError("fallback"))
+        a.dt_util.now=lambda:NOW
+        agent=module.IndependentAgent(hass,"entry",menu,"fallback",self.runtime,reader_factory=lambda _:self.reader,clock=lambda:NOW)
+        async def ask(text,uid="admin"):
+            u=NS(text=text,conversation_id="test",context=NS(user_id=uid),device_id=None,satellite_id=None,language="zh-CN",extra_system_prompt=None)
+            return (await agent.async_process(u)).response.speech
+        self.assertIn("水电气",await ask("help"))
+        self.assertIn("93.92",await ask("水费余额是多少"))
+        self.assertIn("已关闭",await ask("测试灯具开着吗"))
+        self.assertIn("控制",await ask("打开客厅灯"))
+        self.assertIn("控制",await ask("水费余额是多少然后打开客厅灯"))
+        self.assertIn("管理员",await ask("水费余额是多少",None))
+        user.is_admin=False
+        self.assertIn("管理员",await ask("水费余额是多少"))
+        it.async_handle.assert_not_awaited()
+        conv.async_converse.assert_not_awaited()
+
+    def test_manifest_only_optional_intent_script_and_builtin_catalog(self):
+        m=json.loads((BASE/"manifest.json").read_text())
+        self.assertEqual(m["dependencies"],["conversation"])
+        self.assertIn("intent_script",m["after_dependencies"])
+        self.assertEqual(len(self.menu.capabilities),443)
+        self.assertEqual(len(self.menu.scenes),150)
