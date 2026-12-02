@@ -317,7 +317,7 @@ class IndependentTests(unittest.IsolatedAsyncioTestCase):
                 result=await self.dispatch("utility.electric.j.history.day.h_day_yesterday",session=session)
             self.assertIsNone(result.error)
             cap=self.menu.capabilities["utility.water.balance"]
-            result=await self.runtime.execute(session,{**cap,"read_only":False},self.menu._query(cap["id"]),self.reader,Response,"zh-CN",current=lambda:True)
+            result=await self.runtime.execute(session,{**cap,"read_only":False},self.menu._query(cap["id"],{}),self.reader,Response,"zh-CN",current=lambda:True)
             self.assertIsNotNone(result.error)
         snapshot=performance.snapshot()
         for stage in ("profile","recognizer_index","availability","history_read","native_execute"):

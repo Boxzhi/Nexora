@@ -202,3 +202,15 @@ in downloadable HA diagnostics. No cache, timeout or routing change.
 Counters reset on agent recreation; real HA measurements are pending.
 Batch 7 CI #46832604870 passed 730 Python, 13 JS, 441 Native, 149+149
 scenes, Hassfest; HACS Topics/Brands remain. Four new tests for batch 8.
+
+### Batch 8 correction
+
+CI #46834233087 executed 734 Python tests with one error in the new
+Native failure-classification test. Menu._query requires an explicit
+params argument even for a fixed capability; the test omitted it.
+Supply an empty parameter dictionary for the fixed water-balance
+capability. Keep the intentionally changed read_only contract, the
+expected rejected execution, and all timing and failure assertions.
+No production code changed. Native coverage remained 441 executions
+and 149+149 scenes, Hassfest passed; JavaScript tests were not reached.
+Repeat full CI before proceeding to batch 9.
