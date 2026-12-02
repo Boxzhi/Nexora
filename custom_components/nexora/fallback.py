@@ -68,7 +68,7 @@ QUESTION = re.compile(r"多少|几(?:度|档|组|盏|个|台|人|次|天|方|吨
 INQUIRY = re.compile(r"^(?:请|麻烦|帮我|请帮我)?(?:查查|查询|查一下|查一查|查看|看看|看一下|告诉我|请问)")
 NEGATED_READ = re.compile(r"^(?:请|麻烦|帮我|请帮我)?(?:不要|不用|别|不必|无需|停止)(?:再)?(?:帮我)?(?:查询|查|查看|看一下|看看|读取)")
 EDUCATION = re.compile(r"^(?:请问|请|帮我|给我|请帮我)?(?:介绍|解释|科普|讲解|什么是|如何|怎么|怎样|为什么|写|编写|设计|制定|推荐|比较|分析一下.*原理)")
-HOWTO = re.compile(r"(?:怎么|如何|怎样)(?:清洁|保养|省电|使用|安装|配置|设置|维修|工作|缴费|交费|交|充值|选购|挑选|换滤芯|换电池|计算|接入|连接)")
+HOWTO = re.compile(r"(?:怎么|如何|怎样)(?:清洁|保养|省电|使用|安装|配置|设置|维修|工作|缴费|交费|交|充值|选购|挑选|换滤芯|换电池|计算|接入|连接|查看|查询)")
 # An interrogative state ("灯关了吗") must not be mistaken for a command.
 STATUS_QUESTION = re.compile(r"(?:了没|了吗|了没有|开着没|关着没|亮着没|开着吗|关着吗|亮着吗|没开|没关|是否|是不是|有没有|多少|几度|几档|多久)")
 CONTROL = re.compile(r"^(?:(?:请|帮我|麻烦|能不能|可以|给我|你能|一下|不要|别|不用|先|再)\s*)*(?:打开|关闭|开启|关掉|开灯|关灯|启动|停止|暂停|恢复|设置|调节|调整|调高|调低|解锁|上锁|反锁|执行|控制|turn on|turn off|unlock|lock |set )")
@@ -185,13 +185,15 @@ class FallbackGuard:
             term=term.casefold()
             if value.startswith(term) and TERSE_DEVICE_METRIC.fullmatch(value[len(term):].removeprefix("的")):
                 return True
-        # Explicit domestic scope can precede a named device.
-        for scope in ("我家","家里","家中"):
+        # Domestic or room scope can precede a device category.
+        # Only exact metric tails qualify, not free-form device descriptions.
+        for scope in ("我家","家里","家中",*sorted(ROOMS,key=lambda v:(-len(v),v))):
             if value.startswith(scope):
                 tail=value[len(scope):].removeprefix("的")
-                return any(tail.startswith(term.casefold()) and
+                if any(tail.startswith(term.casefold()) and
                     TERSE_DEVICE_METRIC.fullmatch(tail[len(term):].removeprefix("的"))
-                    for term in (*self.terms,*UNREGISTERED_DEVICE_NOUNS))
+                    for term in (*self.terms,*UNREGISTERED_DEVICE_NOUNS,"灯","门","窗")):
+                    return True
         return False
 
     @staticmethod

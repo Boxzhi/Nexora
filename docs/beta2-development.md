@@ -75,3 +75,6 @@ capabilities. Add pure boundary tests and extend actual IndependentAgent
 tests with zero-AI-call assertions and valid general delegation.
 CI pending. A finite classifier cannot guarantee arbitrary free-form
 utterance coverage and does not replace external Agent permissions.
+
+Pre-CI review: support room-plus-device-category readings and retain
+how-to viewing/querying instructions as general educational delegation.
