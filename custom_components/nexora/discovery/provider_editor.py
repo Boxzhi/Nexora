@@ -1,8 +1,8 @@
 """Single-entry, revision-checked editor for provider roles.
 
 Uses the existing private BindingStorage. No provider execution, services,
-supplier requests or writes to legacy YAML. An explicit import is a batch
-of independently reviewed legacy groups, never an automatic rescan write.
+supplier requests or historical template reads. Discovery is explicitly
+reviewed before any write.
 """
 import asyncio
 from dataclasses import dataclass,replace
@@ -164,10 +164,7 @@ def manual_proposal(view,cid,selections,*,name=None,options=None):
     opts=options_for(cid,options or {},{k:v for k,v in refs.items() if v})
     return proposal(cid,refs,BindingOrigin.MANUAL,name=name,options=opts)
 
-def _legacy_candidates(preview):
-    return tuple(b for b in preview.proposals if b.origin==BindingOrigin.LEGACY)
-
-def _plan_import(current,inventory,candidates):
+def _plan_candidates(current,inventory,candidates):
     """Pure plan used for both reviewed preview and final commit.
 
     No source calls, persistence, or state changes. Counts are per candidate
@@ -192,14 +189,9 @@ def _plan_import(current,inventory,candidates):
             continue
         try:
             if not b.roles:
-                # Preserve explicitly empty legacy family membership.
-                if not cid_for(b).startswith("home.family."):
-                    skip(b,ImportIssue("empty_binding"))
-                    continue
-                chosen=replace(proposal(cid_for(b),{},BindingOrigin.CONFIRMED),
-                               disposition=BindingDisposition.EXCLUDED)
-            else:
-                chosen=validate(b,inventory,origin=BindingOrigin.CONFIRMED)
+                skip(b,ImportIssue("empty_binding"))
+                continue
+            chosen=validate(b,inventory,origin=BindingOrigin.CONFIRMED)
         except BindingValidationError as err:
             skip(b,*err.issues)
             continue
@@ -228,10 +220,6 @@ def _plan_import(current,inventory,candidates):
         imported+=1
     return tuple(selected),ImportReport(imported,preserved,len(details),tuple(details))
 
-def preview_import(view):
-    """Evaluate all legacy candidates against the reviewed inventory."""
-    return _plan_import(view.snapshot,view.inventory,_legacy_candidates(view.preview))[1]
-
 def discovery_candidates(preview):
     """Only reviewed metadata/adapter proposals, never legacy or manual input."""
     return tuple(b for b in preview.proposals if b.roles and b.origin in
@@ -241,7 +229,7 @@ def discovery_candidates(preview):
 def plan_discovery(view):
     # Reuse strict identity, group uniqueness, existing decisions and
     # pairwise collision checks. No empty family exclusion is inferred.
-    return _plan_import(view.snapshot,view.inventory,discovery_candidates(view.preview))
+    return _plan_candidates(view.snapshot,view.inventory,discovery_candidates(view.preview))
 
 def import_details(report):
     """Local options-flow display: stable group, reason, role and entity ID.
@@ -282,16 +270,15 @@ def plan_retire_history(snapshot,ready_roles):
     return tuple(selected),tuple(removed)
 
 class ProviderEditor:
-    def __init__(self,storage,scan,sources,*,migration_sources=None):
+    def __init__(self,storage,scan,sources):
         self.storage=storage
         self._scan=scan
         self._sources=sources
-        self._migration_sources=migration_sources
         self._lock=asyncio.Lock()
         self._loaded=False
         self._profiles=None
 
-    async def async_open(self,*,include_legacy=False):
+    async def async_open(self):
         async with self._lock:
             if not self._loaded:
                 await self.storage.async_load()
@@ -302,8 +289,7 @@ class ProviderEditor:
                 # Reopening after ambiguous I/O is an explicit reload.
                 saved=await self.storage.async_load()
             inventory=self._scan()
-            source=(self._migration_sources if include_legacy else None) or self._sources
-            preview=await source(inventory)
+            preview=await self._sources(inventory)
             return EditorView(saved,inventory,preview)
 
     async def async_profiles(self,*,history_config=None):
@@ -343,7 +329,7 @@ class ProviderEditor:
             current=self._current(view)
             inventory=self._scan()
             # Non-manual confirmation must be from the displayed preview.
-            if binding.origin!=BindingOrigin.MANUAL and binding not in view.preview.proposals:
+            if binding.origin!=BindingOrigin.MANUAL and binding not in discovery_candidates(view.preview):
                 raise ValueError("Unknown candidate")
             # A manual proposal must also refer to a reviewed identity. No
             # supplied unregistered reference may bypass the displayed scan.
@@ -396,27 +382,6 @@ class ProviderEditor:
                 raise ValueError("Retired history plan changed")
             return await self._commit(current,selected,self._scan())
 
-    async def async_import(self,view):
-        async with self._lock:
-            current=self._current(view)
-            original=_legacy_candidates(view.preview)
-            reviewed=_plan_import(current,view.inventory,original)
-            inventory=self._scan()
-            source=self._migration_sources or self._sources
-            fresh=await source(inventory)
-            now=_legacy_candidates(fresh)
-            if original!=now or view.preview.issues!=fresh.issues:
-                raise ImportPreviewChanged("Legacy preview changed")
-            # Parsing yielded to the event loop. Revalidate against the latest
-            # inventory and reject any changed outcome or resolved identity.
-            inventory=self._scan()
-            planned=_plan_import(current,inventory,now)
-            if planned!=reviewed:
-                raise ImportPreviewChanged("Legacy import validation changed")
-            selected,report=planned
-            await self._commit(current,selected,inventory)
-            return report
-
 def get_editor(hass,entry_id):
     """One editor/store per config entry, shared by concurrent option flows."""
     from .scanner import async_scan
@@ -427,25 +392,5 @@ def get_editor(hass,entry_id):
         async def sources(inventory):
             return await hass.async_add_executor_job(lambda:discover_configured_roles(inventory))
 
-        async def migration_sources(inventory):
-            from homeassistant.helpers import intent
-            # Only an explicit migration preview reads the registered handlers.
-            # No intent execution. Capture speech-only registered sources,
-            # then perform static parsing off the HA event loop.
-            raw={}
-            try:
-                from homeassistant.components.intent_script.helpers import ScriptIntentHandler
-            except ImportError:
-                return await hass.async_add_executor_job(lambda:discover_configured_roles(inventory))
-            for h in intent.async_get(hass):
-                if (type(h) is not ScriptIntentHandler or h.intent_type not in
-                        ("LuxeLightQuery","LuxeApplianceQuery","LuxeUtilityQuery","LuxeHomeQuery")
-                        or any(k in h.config for k in ("action","reprompt","card"))):
-                    continue
-                speech=h.config.get("speech")
-                value=getattr(speech.get("text"),"template",None) if isinstance(speech,dict) else None
-                if isinstance(value,str):
-                    raw[h.intent_type]=value
-            return await hass.async_add_executor_job(lambda:discover_configured_roles(inventory,legacy_sources=raw))
-        editors[entry_id]=ProviderEditor(create_storage(hass,entry_id),lambda:async_scan(hass),sources,migration_sources=migration_sources)
+        editors[entry_id]=ProviderEditor(create_storage(hass,entry_id),lambda:async_scan(hass),sources)
     return editors[entry_id]

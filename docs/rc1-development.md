@@ -102,3 +102,22 @@ validation and preservation regressions. Fresh and Beta.2 entry setup/unload
 are tested through HA-free doubles. No live claim until RC acceptance.
 Remaining legacy import, retired history role handling and lifecycle audit
 are separate phase 3 work; CI pending.
+
+## Phase 3B — remove live legacy Intent Script import
+
+Phase 3A CI #46857890735 succeeded. Remove the legacy import entry,
+six localized forms, option handlers, editor migration callback and batch
+import API. The production discovery entry accepts only current inventory,
+metadata and verified adapter rules; it no longer accepts historical
+template sources. Drop intent_script from manifest after_dependencies;
+retain recorder ordering. Existing legacy-origin serialization values are
+not changed. No automatic write, deletion or reinterpretation of existing
+bindings. The temporary maintenance menu is now only exposed when a
+known retired cache role exists (phase 3C reviews that remaining feature).
+Keep shared strict identity/preview/collision/atomic-write checks for
+explicit batch discovery. Replace legacy-import flow/editor assertions
+with current discovery regressions for preservation, invalid candidates,
+changed preview and conflict checks. The pure historical template parser
+and old parity fixtures still exist as test references in production
+modules; audit their relocation/removal in phase 3E, rather than changing
+provider contracts in this phase. Full CI pending.

@@ -163,40 +163,6 @@
           "confirm": "Confirm"
         }
       },
-      "binding_import": {
-        "title": "Import legacy bindings",
-        "description": "Legacy candidates: {count}; source discovery issues: {issues}.\n\nExpected: save {imported}, preserve {preserved}, skip {unresolved}. Existing saved and excluded decisions are preserved; temporarily unavailable entities with valid identities may be imported.\n\nSkipped groups (group: reason, role, entity):\n\n{details}\n\nReasons: missing_entity, disabled_entity, identity_changed, duplicate_candidate, empty_binding, invalid_mapping, conflict_saved (saved binding conflict), conflict_candidates (new candidate conflict).",
-        "data": {
-          "confirm": "Confirm import"
-        }
-      },
-      "binding_import_clean": {
-        "title": "Import legacy bindings",
-        "description": "Legacy candidates: {count}; source discovery issues: {issues}.\n\nExpected: save {imported}, preserve {preserved}, skip {unresolved}. Existing saved and excluded decisions are preserved; temporarily unavailable entities with valid identities may be imported.",
-        "data": {
-          "confirm": "Confirm import"
-        }
-      },
-      "binding_import_noop": {
-        "title": "Import legacy bindings",
-        "description": "Legacy candidates: {count}; source discovery issues: {issues}.\n\nExpected: save {imported}, preserve {preserved}, skip {unresolved}. Existing saved and excluded decisions are preserved; temporarily unavailable entities with valid identities may be imported.\n\nNo new mappings to import. Existing saved and excluded decisions remain unchanged; finish or close without importing.",
-        "data": {}
-      },
-      "binding_import_noop_skipped": {
-        "title": "Import legacy bindings",
-        "description": "Legacy candidates: {count}; source discovery issues: {issues}.\n\nExpected: save {imported}, preserve {preserved}, skip {unresolved}. Existing saved and excluded decisions are preserved; temporarily unavailable entities with valid identities may be imported.\n\nSkipped groups (group: reason, role, entity):\n\n{details}\n\nReasons: missing_entity, disabled_entity, identity_changed, duplicate_candidate, empty_binding, invalid_mapping, conflict_saved (saved binding conflict), conflict_candidates (new candidate conflict).\n\nNo new mappings can be saved. Review the skipped groups and reopen the preview after resolving them. Nothing will be written.",
-        "data": {}
-      },
-      "binding_result_clean": {
-        "title": "Import result",
-        "description": "Saved {imported} groups, preserved {preserved}, skipped {unresolved}. Query backend settings are unchanged.",
-        "data": {}
-      },
-      "binding_result": {
-        "title": "Import result",
-        "description": "Saved {imported} groups, preserved {preserved}, skipped {unresolved}. Query backend settings are unchanged.\n\nSkipped groups:\n\n{details}\n\nReasons: missing_entity, disabled_entity, identity_changed, duplicate_candidate, empty_binding, invalid_mapping, conflict_saved (saved binding conflict), conflict_candidates (new candidate conflict).",
-        "data": {}
-      },
       "history_config": {
         "title": "History source configuration",
         "description": "Primary: {primary}\nSecond: {secondary}\n\nDiscovered SGCC suffixes: {candidates}\nReview the account correspondence yourself. Enter a suffix or leave blank to disable that account's history. Submit to verify before saving.",
@@ -268,7 +234,6 @@
       "binding_maintenance": {
         "title": "Maintenance",
         "menu_options": {
-          "binding_import_start": "Import legacy bindings",
           "binding_retire_start": "Retire obsolete history cache roles"
         }
       },

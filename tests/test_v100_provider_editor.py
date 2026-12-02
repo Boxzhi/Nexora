@@ -6,7 +6,7 @@ from test_v100_binding_storage import Backend
 from test_v100_provider_roles import inventory,candidates
 from test_v100_discovery_scanner import ent
 from nexora_menu_test.discovery import provider_roles as p
-from nexora_menu_test.discovery.provider_editor import ProviderEditor,manual_proposal,preview_import,import_details,ImportPreviewChanged
+from nexora_menu_test.discovery.provider_editor import ProviderEditor,manual_proposal,plan_discovery,import_details,ImportPreviewChanged
 from nexora_menu_test.discovery.storage import BindingStorage
 from nexora_menu_test.core.bindings import BindingOrigin,BindingDisposition,EntityRef
 
@@ -17,10 +17,10 @@ class EditorTests(unittest.IsolatedAsyncioTestCase):
         self.inv=inventory(ent("light.a",id="stable",name="客厅吸顶灯",area_id="living"),
             ent("light.b",id="other",name="客厅射灯",area_id="living"))
         self.backend=Backend()
-        self.legacy=()
+        self.synthetic=None
         async def sources(i):
             preview=p.discover_provider_roles(i)
-            return replace(preview,proposals=preview.proposals+self.legacy)
+            return preview if self.synthetic is None else replace(preview,proposals=self.synthetic)
         self.sources=sources
         self.editor=ProviderEditor(BindingStorage(self.backend),lambda:self.inv,sources)
 
@@ -66,30 +66,30 @@ class EditorTests(unittest.IsolatedAsyncioTestCase):
         await restarted.async_clear(view,CID)
         self.assertIsNone(restarted.storage.snapshot.get(p.GROUPS[CID].target))
 
-    async def test_batch_import_preserves_existing_and_is_idempotent(self):
+    async def test_batch_discovery_preserves_existing_and_is_idempotent(self):
         view=await self.editor.async_open()
         await self.editor.async_save(view,manual_proposal(view,CID,{"light":["light.a"]}))
-        self.legacy=(
-            p.proposal(CID,{"light":(EntityRef("light.b","other"),)},BindingOrigin.LEGACY),
-            p.proposal("home.light.living_ceiling",{"light":(EntityRef("light.a","stable"),)},BindingOrigin.LEGACY),
-            p.proposal("home.family.爷爷",{},BindingOrigin.LEGACY),
-            p.proposal("home.lid",{"contact":(EntityRef("sensor.missing"),)},BindingOrigin.LEGACY,options=(("invert_contact",True),)),
+        await self.editor.async_exclude(await self.editor.async_open(),"home.family.爷爷")
+        self.synthetic=(
+            p.proposal(CID,{"light":(EntityRef("light.b","other"),)},BindingOrigin.ADAPTER),
+            p.proposal("home.light.living_ceiling",{"light":(EntityRef("light.a","stable"),)},BindingOrigin.ADAPTER),
+            p.proposal("home.lid",{"contact":(EntityRef("sensor.missing"),)},BindingOrigin.ADAPTER,options=(("invert_contact",True),)),
         )
-        report=await self.editor.async_import(await self.editor.async_open())
-        self.assertEqual((report.imported,report.preserved,report.unresolved),(2,1,1))
-        self.assertEqual(self.backend.writes,2)
+        report=await self.editor.async_confirm_discovery(await self.editor.async_open())
+        self.assertEqual((report.imported,report.preserved,report.unresolved),(1,1,1))
+        self.assertEqual(self.backend.writes,3)
         current=await self.editor.async_open()
         self.assertEqual(current.snapshot.active(p.GROUPS[CID].target).roles[0].entities[0].entity_id,"light.a")
         self.assertEqual(current.snapshot.get(p.GROUPS["home.family.爷爷"].target).disposition,BindingDisposition.EXCLUDED)
-        report=await self.editor.async_import(current)
-        self.assertEqual((report.imported,report.preserved,report.unresolved),(0,3,1))
-        self.assertEqual(self.backend.writes,2)
+        report=await self.editor.async_confirm_discovery(current)
+        self.assertEqual((report.imported,report.preserved,report.unresolved),(0,2,1))
+        self.assertEqual(self.backend.writes,3)
 
-    async def test_changed_import_preview_rejected(self):
+    async def test_changed_discovery_preview_rejected(self):
         view=await self.editor.async_open()
-        self.legacy=(p.proposal(CID,{"light":(EntityRef("light.a","stable"),)},BindingOrigin.LEGACY),)
+        self.synthetic=(p.proposal(CID,{"light":(EntityRef("light.a","stable"),)},BindingOrigin.ADAPTER),)
         with self.assertRaises(ValueError):
-            await self.editor.async_import(view)
+            await self.editor.async_confirm_discovery(view)
         self.assertEqual(self.backend.writes,0)
 
     async def test_duplicate_light_and_bad_options(self):
@@ -118,8 +118,8 @@ class EditorTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_batch_conflicting_new_groups_neither_wins(self):
         ref=EntityRef("light.a","stable")
-        self.legacy=tuple(p.proposal(cid,{"light":(ref,)},BindingOrigin.LEGACY) for cid in (CID,"lights.living_spot"))
-        result=await self.editor.async_import(await self.editor.async_open())
+        self.synthetic=tuple(p.proposal(cid,{"light":(ref,)},BindingOrigin.ADAPTER) for cid in (CID,"lights.living_spot"))
+        result=await self.editor.async_confirm_discovery(await self.editor.async_open())
         self.assertEqual((result.imported,result.unresolved),(0,2))
         self.assertEqual(self.backend.writes,0)
 
@@ -133,66 +133,65 @@ class EditorTests(unittest.IsolatedAsyncioTestCase):
             await self.editor.async_save(view,b)
         self.assertEqual(self.backend.writes,0)
 
-    async def test_alpha7_import_preview_matches_commit_and_explains_skips(self):
+    async def test_discovery_preview_matches_commit_and_explains_skips(self):
         self.inv=inventory(ent("light.a",id="stable"),ent("light.b",id="other",disabled_by="user"),
                            ent("light.c",id="temp"))
-        self.legacy=(
-            p.proposal(CID,{"light":(EntityRef("light.a","stable"),)},BindingOrigin.LEGACY),
-            p.proposal("lights.living_spot",{"light":(EntityRef("light.b","other"),)},BindingOrigin.LEGACY),
-            p.proposal("home.lid",{"contact":(EntityRef("sensor.missing"),)},BindingOrigin.LEGACY,options=(("invert_contact",True),)),
-            p.proposal("home.family.爷爷",{},BindingOrigin.LEGACY),
-            p.proposal("home.light.living_ceiling",{"light":(EntityRef("light.c","temp"),)},BindingOrigin.LEGACY),
+        self.synthetic=(
+            p.proposal(CID,{"light":(EntityRef("light.a","stable"),)},BindingOrigin.ADAPTER),
+            p.proposal("lights.living_spot",{"light":(EntityRef("light.b","other"),)},BindingOrigin.ADAPTER),
+            p.proposal("home.lid",{"contact":(EntityRef("sensor.missing"),)},BindingOrigin.ADAPTER,options=(("invert_contact",True),)),
+            p.proposal("home.light.living_ceiling",{"light":(EntityRef("light.c","temp"),)},BindingOrigin.ADAPTER),
         )
         view=await self.editor.async_open()
-        preview=preview_import(view)
-        self.assertEqual((preview.imported,preview.preserved,preview.unresolved),(3,0,2))
+        preview=plan_discovery(view)[1]
+        self.assertEqual((preview.imported,preview.preserved,preview.unresolved),(2,0,2))
         self.assertEqual(self.backend.writes,0)
         details=import_details(preview)
         self.assertIn("lights.living_spot: disabled_entity light light.b",details)
         self.assertIn("home.lid: missing_entity contact sensor.missing",details)
-        self.assertEqual(await self.editor.async_import(view),preview)
+        self.assertEqual(await self.editor.async_confirm_discovery(view),preview)
         view=await self.editor.async_open()
-        report=preview_import(view)
-        self.assertEqual((report.imported,report.preserved,report.unresolved),(0,3,2))
-        self.assertEqual(await self.editor.async_import(view),report)
+        report=plan_discovery(view)[1]
+        self.assertEqual((report.imported,report.preserved,report.unresolved),(0,2,2))
+        self.assertEqual(await self.editor.async_confirm_discovery(view),report)
         self.assertEqual(self.backend.writes,1)
 
-    async def test_alpha7_validation_change_rejects_unreviewed_import(self):
-        self.legacy=(p.proposal(CID,{"light":(EntityRef("light.a","stable"),)},BindingOrigin.LEGACY),)
+    async def test_validation_change_rejects_unreviewed_discovery(self):
+        self.synthetic=(p.proposal(CID,{"light":(EntityRef("light.a","stable"),)},BindingOrigin.ADAPTER),)
         view=await self.editor.async_open()
-        self.assertEqual(preview_import(view).imported,1)
+        self.assertEqual(plan_discovery(view)[1].imported,1)
         self.inv=inventory(ent("light.a",id="stable",disabled_by="user"))
         with self.assertRaises(ImportPreviewChanged):
-            await self.editor.async_import(view)
+            await self.editor.async_confirm_discovery(view)
         self.assertEqual(self.backend.writes,0)
         fresh=await self.editor.async_open()
-        self.assertEqual(preview_import(fresh).unresolved,1)
-        self.assertEqual(await self.editor.async_import(fresh),preview_import(fresh))
+        self.assertEqual(plan_discovery(fresh)[1].unresolved,1)
+        self.assertEqual(await self.editor.async_confirm_discovery(fresh),plan_discovery(fresh)[1])
         self.assertEqual(self.backend.writes,0)
         self.inv=inventory(ent("light.a",id="stable"))
         with self.assertRaises(ImportPreviewChanged):
-            await self.editor.async_import(fresh)
+            await self.editor.async_confirm_discovery(fresh)
         self.assertEqual(self.backend.writes,0)
         updated=await self.editor.async_open()
-        self.assertEqual((await self.editor.async_import(updated)).imported,1)
+        self.assertEqual((await self.editor.async_confirm_discovery(updated)).imported,1)
 
-    async def test_alpha7_preview_conflict_reasons_preserve_existing(self):
+    async def test_discovery_conflict_reasons_preserve_existing(self):
         view=await self.editor.async_open()
         await self.editor.async_save(view,manual_proposal(view,CID,{"light":["light.a"]}))
         a=EntityRef("light.a","stable")
         b=EntityRef("light.b","other")
-        self.legacy=(
-            p.proposal("lights.living_spot",{"light":(a,)},BindingOrigin.LEGACY),
-            p.proposal("lights.living_strip",{"light":(b,)},BindingOrigin.LEGACY),
-            p.proposal("lights.dining_fan",{"light":(b,)},BindingOrigin.LEGACY),
+        self.synthetic=(
+            p.proposal("lights.living_spot",{"light":(a,)},BindingOrigin.ADAPTER),
+            p.proposal("lights.living_strip",{"light":(b,)},BindingOrigin.ADAPTER),
+            p.proposal("lights.dining_fan",{"light":(b,)},BindingOrigin.ADAPTER),
         )
         view=await self.editor.async_open()
-        report=preview_import(view)
+        report=plan_discovery(view)[1]
         self.assertEqual((report.imported,report.unresolved),(0,3))
         self.assertEqual({x.group:x.issues[0].code for x in report.details},
                          {"lights.living_spot":"conflict_saved","lights.living_strip":"conflict_candidates",
                           "lights.dining_fan":"conflict_candidates"})
-        self.assertEqual(await self.editor.async_import(view),report)
+        self.assertEqual(await self.editor.async_confirm_discovery(view),report)
         self.assertEqual(self.backend.writes,1)
 
     async def test_alpha9_retire_only_known_cache_and_preserve_other_bindings(self):
@@ -227,27 +226,15 @@ class EditorTests(unittest.IsolatedAsyncioTestCase):
             await self.editor.async_retire_history(view,roles,reviewed)
         self.assertEqual(self.backend.writes,1)
 
-    async def test_beta_migration_preview_is_explicit_and_does_not_write(self):
-        calls=[]
-        async def normal(inv):
-            calls.append("normal")
-            return p.discover_provider_roles(inv)
-        async def migration(inv):
-            calls.append("migration")
-            return replace(p.discover_provider_roles(inv),proposals=(
-                p.proposal(CID,{"light":(EntityRef("light.a","stable"),)},BindingOrigin.LEGACY),))
-        editor=ProviderEditor(BindingStorage(self.backend),lambda:self.inv,normal,migration_sources=migration)
-        view=await editor.async_open()
-        self.assertEqual(calls,["normal"])
-        self.assertFalse(any(b.origin==BindingOrigin.LEGACY for b in view.preview.proposals))
-        reviewed=await editor.async_open(include_legacy=True)
-        self.assertEqual(calls,["normal","migration"])
+    async def test_rc_legacy_proposals_cannot_be_confirmed_or_saved(self):
+        self.synthetic=(p.proposal(CID,{"light":(EntityRef("light.a","stable"),)},BindingOrigin.LEGACY),)
+        view=await self.editor.async_open()
+        self.assertEqual(plan_discovery(view)[1].imported,0)
+        self.assertFalse(hasattr(self.editor,"async_import"))
+        with self.assertRaises(ValueError):
+            await self.editor.async_save(view,self.synthetic[0])
+        self.assertEqual((await self.editor.async_confirm_discovery(view)).imported,0)
         self.assertEqual(self.backend.writes,0)
-        result=await editor.async_import(reviewed)
-        self.assertEqual(result.imported,1)
-        self.assertEqual(calls,["normal","migration","migration"])
-        self.assertEqual(self.backend.writes,1)
-        self.assertEqual((await editor.async_open()).snapshot.revision,1)
 
     async def test_beta_discovery_batch_empty_install_confirm_and_restart(self):
         from nexora_menu_test.discovery.provider_editor import plan_discovery

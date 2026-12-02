@@ -260,7 +260,7 @@ def discover_provider_roles(inventory,*,legacy_sources=None,adapters=(),adapter_
 VERIFIED_PROVIDER_RULES=()
 VERIFIED_PROVIDER_ROUTES=()
 
-def discover_configured_roles(inventory,*,legacy_sources=None,rules=None,routes=None):
+def discover_configured_roles(inventory,*,rules=None,routes=None):
     """Production editor entry: metadata + exact verified adapters, review only."""
     rules=VERIFIED_PROVIDER_RULES if rules is None else rules
     routes=VERIFIED_PROVIDER_ROUTES if routes is None else routes
@@ -280,8 +280,7 @@ def discover_configured_roles(inventory,*,legacy_sources=None,rules=None,routes=
     reviewed=tuple(b for b in bindings if all(e in refs for r in b.roles for e in r.entities))
     if len(reviewed)!=len(bindings):
         issues=(*issues,"provider_adapter_entity_invalid")
-    preview=discover_provider_roles(inventory,legacy_sources=legacy_sources,
-        adapters=reviewed,adapter_targets=routes)
+    preview=discover_provider_roles(inventory,adapters=reviewed,adapter_targets=routes)
     return replace(preview,issues=(*preview.issues,*issues))
 
 def inspect_binding(binding,inventory):

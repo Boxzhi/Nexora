@@ -42,7 +42,7 @@ Actual visible scenes depend on bindings and data sources. Windows are not imple
 
 Already migrated Alpha.9 installations retain confirmed bindings, exclusions and source selectors; do not re-import solely for the upgrade or restore removed YAML. After restarting, check all four configuration entries: Basic settings, Device bindings, History sources, Runtime diagnostics. Never delete legacy YAML, entities or databases solely on the basis of offline CI. Downgrade using a compatible prior version and configuration backup; there is no Beta legacy execution toggle.
 
-Optional legacy import remains a reviewed maintenance action using registered handlers, not a runtime dependency on legacy execution. The production legacy Agent and bridges are no longer packaged; historical implementations are test references.
+The published Beta.2 includes an optional legacy import maintenance action. On the RC.1 development branch this action and its Intent Script integration have been removed; existing confirmed bindings and reviewed discovery are preserved. See [RC.1 development](docs/rc1-development.md). The published release instructions above are historical for Beta.2, not the RC upgrade contract.
 
 ## Validation and limitations
 
