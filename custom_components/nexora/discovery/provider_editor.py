@@ -417,10 +417,11 @@ def get_editor(hass,entry_id):
     """One editor/store per config entry, shared by concurrent option flows."""
     from .scanner import async_scan
     from .storage import create_storage
+    from .provider_roles import discover_configured_roles
     editors=hass.data.setdefault("nexora_provider_editors",{})
     if entry_id not in editors:
         async def sources(inventory):
-            return await hass.async_add_executor_job(lambda:discover_provider_roles(inventory))
+            return await hass.async_add_executor_job(lambda:discover_configured_roles(inventory))
 
         async def migration_sources(inventory):
             from homeassistant.helpers import intent
@@ -431,7 +432,7 @@ def get_editor(hass,entry_id):
             try:
                 from homeassistant.components.intent_script.helpers import ScriptIntentHandler
             except ImportError:
-                return await hass.async_add_executor_job(lambda:discover_provider_roles(inventory))
+                return await hass.async_add_executor_job(lambda:discover_configured_roles(inventory))
             for h in intent.async_get(hass):
                 if (type(h) is not ScriptIntentHandler or h.intent_type not in
                         ("LuxeLightQuery","LuxeApplianceQuery","LuxeUtilityQuery","LuxeHomeQuery")
@@ -441,6 +442,6 @@ def get_editor(hass,entry_id):
                 value=getattr(speech.get("text"),"template",None) if isinstance(speech,dict) else None
                 if isinstance(value,str):
                     raw[h.intent_type]=value
-            return await hass.async_add_executor_job(lambda:discover_provider_roles(inventory,legacy_sources=raw))
+            return await hass.async_add_executor_job(lambda:discover_configured_roles(inventory,legacy_sources=raw))
         editors[entry_id]=ProviderEditor(create_storage(hass,entry_id),lambda:async_scan(hass),sources,migration_sources=migration_sources)
     return editors[entry_id]

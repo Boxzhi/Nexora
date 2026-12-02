@@ -117,3 +117,83 @@ class ProviderRolesTests(unittest.TestCase):
         b=candidates(view,"lights.living_ceiling")[0]
         self.assertEqual(b.roles[0].entities[0].registry_id,"known")
         self.assertEqual(dict(b.options)["scope"],"ke_ting")
+
+    def test_beta_exact_area_aliases_and_generic_fixture_names(self):
+        areas=(NS(id="living",name="Living Room"),NS(id="master",name="Primary Bedroom"),
+               NS(id="other",name="Bedroom"),NS(id="hall",name="走廊"))
+        i=scan((ent("light.living",name="Ceiling Light",area_id="living"),
+                ent("light.master",name="吸顶灯",area_id="master"),
+                ent("light.unknown",name="Ceiling Light",area_id="other"),
+                ent("light.hall",name="Downlight",area_id="hall"),
+                ent("light.similar",name="Ceiling Light Backup",area_id="living"),
+                ent("light.group",name="Ceiling Light",area_id="living",platform="group"),
+                ent("light.hidden",name="Ceiling Light",area_id="living",hidden_by="user")),
+               (),areas,())
+        v=p.discover_configured_roles(i)
+        for cid,eid in (("living_ceiling","light.living"),("master_ceiling","light.master"),
+                        ("hall_downlight","light.hall")):
+            for prefix in ("lights.","home.light."):
+                found=candidates(v,prefix+cid)
+                self.assertEqual(len(found),1)
+                self.assertEqual(found[0].roles[0].entities[0].entity_id,eid)
+                self.assertEqual(found[0].disposition,BindingDisposition.CANDIDATE)
+        self.assertFalse(candidates(v,"lights.secondary_ceiling"))
+
+    def test_beta_area_aliases_preserve_ambiguity_and_distinct_room_semantics(self):
+        areas=(NS(id="a",name="客厅"),NS(id="b",name="Living Room"),
+               NS(id="c",name="Living and Dining Room"))
+        i=scan((ent("light.a",name="Ceiling Light",area_id="a"),
+                ent("light.b",name="Ceiling Light",area_id="b"),
+                ent("light.c",name="Ceiling Light",area_id="c")),(),areas,())
+        v=p.discover_configured_roles(i)
+        self.assertEqual(len(candidates(v,"lights.living_ceiling")),2)
+        self.assertIn("lights.living_ceiling",v.ambiguous)
+        self.assertFalse(any(e.entity_id=="light.c" for b in v.proposals for r in b.roles for e in r.entities))
+
+    def test_beta_named_climate_fan_and_paired_sensors(self):
+        areas=(NS(id="a",name="Master Bedroom"),NS(id="b",name="Dining Room"),
+               NS(id="c",name="Living and Dining Room"))
+        i=scan((ent("climate.ac",name="Air Conditioner",area_id="a"),
+                ent("climate.heat",name="Thermostat",area_id="a"),
+                ent("fan.dining",name="Ceiling Fan",area_id="b"),
+                ent("sensor.t",device_id="d",device_class="temperature",unit_of_measurement="°C"),
+                ent("sensor.h",device_id="d",device_class="humidity",unit_of_measurement="%")),
+               (dev(id="d",area_id="c"),),areas,())
+        v=p.discover_configured_roles(i)
+        self.assertEqual(len(candidates(v,"appliance.m")),1)
+        self.assertEqual(candidates(v,"appliance.m")[0].roles[0].entities[0].entity_id,"climate.ac")
+        self.assertEqual(len(candidates(v,"appliance.f")),1)
+        self.assertEqual(len(candidates(v,"home.environment.客餐厅")),1)
+        self.assertFalse(candidates(v,"home.environment.主卧"))
+
+    def test_beta_production_adapter_entry_uses_exact_rules_and_requires_review(self):
+        from dataclasses import replace
+        rule=AdapterRule("test.washer","washer","Synthetic","model","test",
+                        (RoleRule("power","switch","power"),RoleRule("phase","sensor","phase")))
+        route=((rule.id,"appliance.w"),)
+        i=inventory(ent("switch.w",translation_key="power"),ent("sensor.w",translation_key="phase"),
+                    devices=(dev(manufacturer="Synthetic",model_id="model"),))
+        self.assertFalse(candidates(p.discover_configured_roles(i),"appliance.w"))
+        v=p.discover_configured_roles(i,rules=(rule,),routes=route)
+        b=candidates(v,"appliance.w")[0]
+        self.assertEqual(b.disposition,BindingDisposition.CANDIDATE)
+        self.assertEqual(b.origin,BindingOrigin.ADAPTER)
+        self.assertFalse(b.entities_for("power"))
+        for r,rr in (((replace(rule,auto_confirm=True),),route),((rule,),()),
+                     ((rule,),(("wrong","appliance.w"),))):
+            with self.assertRaises(ValueError):
+                p.discover_configured_roles(i,rules=r,routes=rr)
+
+    def test_beta_adapter_issues_are_exposed_and_config_entities_rejected(self):
+        rule=AdapterRule("test.washer","washer","Synthetic","model","test",
+                        (RoleRule("power","switch","power"),RoleRule("phase","sensor","phase")))
+        route=((rule.id,"appliance.w"),)
+        d=dev(manufacturer="Synthetic",model_id="model")
+        for es,issue in (
+            ((ent("switch.w",translation_key="power",entity_category="config"),
+              ent("sensor.w",translation_key="phase")),"provider_adapter_entity_invalid"),
+            ((ent("switch.w",translation_key="power"),ent("switch.other",translation_key="power"),
+              ent("sensor.w",translation_key="phase")),"missing_or_ambiguous_role")):
+            v=p.discover_configured_roles(inventory(*es,devices=(d,)),rules=(rule,),routes=route)
+            self.assertFalse(candidates(v,"appliance.w"))
+            self.assertIn(issue,v.issues)

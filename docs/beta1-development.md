@@ -88,3 +88,31 @@ A real HA new installation has not yet been exercised.
 The corrected batch 2 CI #46825982055 passed 709 Python and 13 JS tests,
 441 Native executions, 149+149 scenes and Hassfest. HACS only Topics and
 Brands remain. Batch 3 must independently pass CI.
+
+## Batch 4 — conservative generic discovery and production adapter hook
+
+Exact bilingual aliases map recognized HA area names to the existing
+semantic room roles. Exact short fixture names, e.g. Ceiling Light,
+require the correct area and a registered non-group light. Named ACs
+and fans require the correct domain and room; thermostats are not
+classified as air conditioners. Same-device Celsius temperature and
+humidity and curtain class constraints remain. Unknown areas, generic
+bedroom names and different semantic roles are not silently merged.
+Multiple matching candidates remain ambiguous.
+
+The production editor now calls discover_configured_roles for normal
+and explicit legacy previews. This invokes the existing exact adapter
+matcher with a verified-rule registry and explicit target routes,
+rejects automatic activation and invalid entity categories, and
+surfaces adapter issues. The production vendor registry is intentionally
+empty pending actual verified manufacturer/model/platform/translation-key
+samples. Synthetic rules are used only for regression tests. This
+improves discovery across supported semantic slots, not arbitrary
+room/fixture counts or vendor coverage. Confirmed bindings, exclusions,
+query capability IDs, business calculations and storage format are
+unchanged. Real installations and concrete vendor samples still need
+validation.
+
+Batch 3 CI #46826970405 passed 715 Python and 13 JS tests, 441 Native
+executions, 149+149 scenes and Hassfest; HACS Topics and Brands remain.
+Batch 4 adds five regression tests and requires independent CI.

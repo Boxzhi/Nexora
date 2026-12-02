@@ -1,6 +1,6 @@
 """Reviewable semantic role proposals; no execution, persistence or vendor I/O."""
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass,replace
 from types import MappingProxyType
 import unicodedata
 from ..binding_extractor import extract
@@ -13,6 +13,7 @@ from ..providers.lights.contract import source_key as light_key
 from ..providers.home import bindings as home
 from ..providers.utilities.bindings import extract as utility_extract
 from .resolver import IdentityResolver
+from .adapters import discover_adapters
 
 # Domain constraints verified against Appliance v1.0.0, not vendor semantics.
 APP_DOMAINS={
@@ -159,31 +160,71 @@ def _legacy(sources,inventory):
             issues.append("provider_legacy_schema_invalid")
     return tuple(result),tuple(issues)
 
+# Exact aliases for existing semantic targets, not a substring classifier.
+# An unspecified bedroom or living room is not inferred to be a different room.
+AREA_ALIASES={
+    "客厅":("living room","lounge"),"餐厅":("dining room",),
+    "主卧":("主卧室","master bedroom","primary bedroom"),
+    "次卧":("次卧室","secondary bedroom","second bedroom"),
+    "儿童房":("儿童卧室","kids room","children's room","child bedroom"),
+    "玄关":("entryway","entrance","foyer"),"过道":("走廊","hallway","corridor"),
+    "厨房":("kitchen",),"卫生间":("浴室","bathroom"),"阳台":("balcony",),
+    "客餐厅":("客厅餐厅","living dining room","living and dining room"),
+}
+SHORT_FIXTURE_ALIASES={
+    "living_ceiling":("吸顶灯","主灯","ceiling light","main light"),
+    "living_spot":("射灯","spotlight","spot light"),
+    "living_strip":("灯带","light strip","led strip"),
+    "dining_fan":("风扇灯","fan light","ceiling fan light"),
+    "dining_strip":("餐边柜灯","餐边柜灯带","sideboard light","sideboard light strip"),
+    "master_ceiling":("吸顶灯","主灯","ceiling light","main light"),
+    "secondary_ceiling":("吸顶灯","主灯","ceiling light","main light"),
+    "child_ceiling":("吸顶灯","主灯","ceiling light","main light"),
+    "entry_downlight":("筒灯","downlight"),
+    "shoe_strip":("鞋柜灯","鞋柜灯带","shoe cabinet light"),
+    "hall_downlight":("筒灯","downlight"),
+    "kitchen_downlight":("筒灯","downlight"),
+    "bath_panel":("平板灯","panel light"),
+    "bath_heater":("浴霸灯","bath heater light"),
+    "airer":("晾衣机灯","晾衣架灯","airer light","drying rack light","balcony light"),
+}
+APP_METADATA_ALIASES={
+    "m":("空调","air conditioner","ac","master bedroom air conditioner"),
+    "s":("空调","air conditioner","ac","secondary bedroom air conditioner"),
+    "f":("风扇","fan","ceiling fan","dining room fan"),
+}
+
+def canonical_area(name):
+    value=norm(name)
+    matches=[room for room,aliases in AREA_ALIASES.items()
+             if value in {norm(room),*(norm(a) for a in aliases)}]
+    return matches[0] if len(matches)==1 else None
+
 def _metadata(inventory):
-    area={a.id:norm(a.name) for a in inventory.areas}
+    area={a.id:canonical_area(a.name) for a in inventory.areas}
     es=[e for e in inventory.entities if not (e.disabled or e.hidden or e.category=="config") and e.ref.registry_id is not None]
     matches=defaultdict(list)
     def put(cid,values,**kw):
         matches[cid].append(proposal(cid,values,BindingOrigin.METADATA,**kw))
     for k,aliases in FIXTURE_ALIASES.items():
-        names={norm(s) for s in aliases}
+        names={norm(s) for s in (*aliases,*SHORT_FIXTURE_ALIASES[k])}
         for e in es:
-            if e.domain=="light" and e.platform!="group" and e.category!="diagnostic" and area.get(e.area_id)==norm(LIGHT_ROOMS[k]) and norm(e.name) in names:
+            if e.domain=="light" and e.platform!="group" and e.category!="diagnostic" and area.get(e.area_id)==LIGHT_ROOMS[k] and norm(e.name) in names:
                 for cid in ("lights."+k,"home.light."+k):put(cid,{"light":(e.ref,)},options=(("scope",SCOPES[LIGHT_ROOMS[k]]),))
     for n in home.CLIMATE:
         devices=defaultdict(lambda:defaultdict(list))
         for e in es:
-            if e.domain!="sensor" or e.category=="diagnostic" or area.get(e.area_id)!=norm(n) or not e.device_id:continue
+            if e.domain!="sensor" or e.category=="diagnostic" or area.get(e.area_id)!=n or not e.device_id:continue
             if e.device_class=="temperature" and e.unit in ("°C","℃"):devices[e.device_id]["temp"].append(e.ref)
             if e.device_class=="humidity" and e.unit=="%":devices[e.device_id]["hum"].append(e.ref)
         for roles in devices.values():
             if set(roles)=={"temp","hum"} and all(len(v)==1 for v in roles.values()):put("home.environment."+n,{k:tuple(v) for k,v in roles.items()})
         for e in es:
-            if e.domain=="cover" and e.device_class in ("curtain","blind","shade") and area.get(e.area_id)==norm(n) and e.category!="diagnostic":
+            if e.domain=="cover" and e.device_class in ("curtain","blind","shade") and area.get(e.area_id)==n and e.category!="diagnostic":
                 put("home.curtain."+n,{"cover":(e.ref,)})
     for k,room,domain in (("m","主卧","climate"),("s","次卧","climate"),("f","餐厅","fan")):
         for e in es:
-            if e.domain==domain and e.category!="diagnostic" and area.get(e.area_id)==norm(room) and norm(e.name)==norm(APP_NAMES[k]):
+            if e.domain==domain and e.category!="diagnostic" and area.get(e.area_id)==room and norm(e.name) in {norm(a) for a in (APP_NAMES[k],*APP_METADATA_ALIASES[k])}:
                 for cid in ("appliance."+k,"home.appliance."+k):put(cid,{"main":(e.ref,)})
     for n in home.BATTERIES:
         for e in es:
@@ -213,6 +254,35 @@ def discover_provider_roles(inventory,*,legacy_sources=None,adapters=(),adapter_
         if len(signatures)>1:ambiguous.append(cid)
         out.extend(candidates)
     return RolePreview(tuple(out),tuple(issues),tuple(empty),tuple(ambiguous))
+
+# Populate only from verified manufacturer/model/platform/translation-key
+# evidence. No synthetic test rule or guessed private device is shipped.
+VERIFIED_PROVIDER_RULES=()
+VERIFIED_PROVIDER_ROUTES=()
+
+def discover_configured_roles(inventory,*,legacy_sources=None,rules=None,routes=None):
+    """Production editor entry: metadata + exact verified adapters, review only."""
+    rules=VERIFIED_PROVIDER_RULES if rules is None else rules
+    routes=VERIFIED_PROVIDER_ROUTES if routes is None else routes
+    if any(r.auto_confirm for r in rules):
+        raise ValueError("Provider adapters must require explicit confirmation")
+    known={r.id for r in rules}
+    if any(aid not in known or cid not in GROUPS for aid,cid in routes):
+        raise ValueError("Unknown provider adapter route")
+    if set(aid for aid,_ in routes)!=known:
+        raise ValueError("Every provider adapter needs an explicit route")
+    bindings,issues=discover_adapters(inventory,rules)
+    # Never surface unregistered, hidden, disabled or configuration entities
+    # as vendor-confirmed candidates. Retain legitimate battery diagnostics.
+    refs={e.ref for e in inventory.entities if e.ref.registry_id and not e.disabled
+          and not e.hidden and e.category!="config"
+          and (e.category!="diagnostic" or (e.domain=="sensor" and e.device_class=="battery"))}
+    reviewed=tuple(b for b in bindings if all(e in refs for r in b.roles for e in r.entities))
+    if len(reviewed)!=len(bindings):
+        issues=(*issues,"provider_adapter_entity_invalid")
+    preview=discover_provider_roles(inventory,legacy_sources=legacy_sources,
+        adapters=reviewed,adapter_targets=routes)
+    return replace(preview,issues=(*preview.issues,*issues))
 
 def inspect_binding(binding,inventory):
     if binding.target.id.removeprefix("native:") not in GROUPS:raise ValueError("Unknown provider binding")
