@@ -190,6 +190,16 @@ class IndependentTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(last["evidence"]["route"],"guard")
                     self.assertFalse(last["evidence"]["capabilities"])
         self.assertEqual(conv.async_converse.await_count,2)
+        # Guard unmatched terse metrics at the real independent Agent boundary.
+        for message in ("测试灯具累计运行时长","主账户近三个月电费",
+                        "上年度水费","门锁开锁记录","电视使用次数",
+                        "近三个月燃气费","关灯然后门锁开锁记录"):
+            for uid in (None,"ordinary"):
+                with self.subTest(message=message,uid=uid):
+                    await ask(message,uid)
+                    self.assertIn(last["evidence"]["route"],("guard","local_reply"))
+                    self.assertFalse(last["evidence"]["capabilities"])
+        self.assertEqual(conv.async_converse.await_count,2)
         for message in ("冰箱的制冷原理是什么","如何选购电视","冰箱一般多少度","什么是光合作用"):
             await ask(message,None)
             self.assertEqual(last["evidence"]["route"],"ai")
@@ -198,6 +208,11 @@ class IndependentTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("93.92",await ask("水费余额是多少",None))
         self.assertEqual(last["evidence"]["route"],"native")
         self.assertEqual(conv.async_converse.await_count,6)
+        for message in ("年度电费政策","年度水费计算方法","近三个月全国电费"):
+            await ask(message,None)
+            self.assertEqual(last["evidence"]["route"],"ai")
+            self.assertFalse(last["evidence"]["capabilities"])
+        self.assertEqual(conv.async_converse.await_count,9)
         it.async_handle.assert_not_awaited()
 
     async def test_runtime_close_during_index_build_and_no_stale_dispatch(self):

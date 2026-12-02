@@ -126,3 +126,23 @@ class BoundaryTests(unittest.TestCase):
             self.assertEqual(self.guard.classify(q).kind,"missing_context",q)
         for q in ("2026年11月电费政策","那2026年11月的新闻呢","那电费怎么交呢"):
             self.assertEqual(self.guard.classify(q).kind,"delegate",q)
+
+    def test_beta2_terse_household_readings_are_guarded(self):
+        for q in ("甲账户年度电费","乙账户的年度累计电费","甲账户电费","年度电费",
+                  "上年度水费","近三个月燃气费","过去90天用电量","燃气费本季度",
+                  "甲账户近三个月电费","乙账户季度账单金额","甲账户充值金额",
+                  "主卧空调累计运行时长","门锁开锁记录","电视使用次数",
+                  "我家冰箱运行时长","路由器电流","厨房灯具累计开关次数"):
+            with self.subTest(query=q):
+                self.assertEqual(self.guard.classify(q).kind,"live")
+                self.assertTrue(self.guard.classify(q).reply)
+        for q in ("甲账户近三个月电费然后关灯","关灯然后门锁开锁记录"):
+            self.assertEqual(self.guard.classify(q).kind,"compound",q)
+        self.assertEqual(self.guard.classify("不要查询甲账户年度电费").kind,"cancelled")
+
+    def test_beta2_terse_guard_preserves_general_topics(self):
+        for q in ("年度电费政策","年度水费计算方法","近三个月全国电费",
+                  "甲账户年度电费政策","燃气年度缴费教程","电视使用次数与寿命的关系",
+                  "门锁开锁记录如何查看","解释年度电费","如何查询近三个月燃气费",
+                  "电视价格","讲个故事"):
+            self.assertEqual(self.guard.classify(q).kind,"delegate",q)

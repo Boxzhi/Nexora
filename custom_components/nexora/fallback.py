@@ -58,6 +58,12 @@ LIVE = re.compile(r"现在|当前|实时|今天|昨天|前天|刚才|本月|上�
 # dated news, policies and educational questions are not broadly captured.
 HISTORY_PERIOD = re.compile(r"(?<!\d)(?:\d{4}年(?:\d{1,2}月(?:\d{1,2}[日号])?)?|\d{4}[-/.]\d{1,2}(?:[-/.]\d{1,2})?|\d{1,2}月(?:\d{1,2}[日号])?)(?!\d)")
 HISTORY_METRIC = re.compile(r"(?:电费|水费|燃气费|天然气费|燃气|天然气|用电量?|用水量?|用气量?|耗电量|耗水量|耗气量|水电气)(?:账单|费用|记录|统计|缴费记录)?(?:啊|呀|呢)?")
+# Full noun phrases only. A new local reading may be unsupported by the
+# catalog; the guard must not turn it into an AI estimate. Do not match
+# policy/news/price/how-to suffixes or arbitrary text around these nouns.
+TERSE_BILL_PERIOD = re.compile(r"(?:年度|本年度|本年|全年|上年度|上一年度|上年|月度|本月度|季度|本季度|上季度|本周|上周|(?:近|最近|过去|前)(?:[0-9]{1,3}|[一二三四五六七八九十两]+)个?(?:日|天|周|月|季度|年))")
+TERSE_BILL_METRIC = re.compile(r"(?:(?:实际|正式|账单|累计|合计|总计|总|历史|最近|当期|本期|已)(?:的)?){0,3}(?:电费|水费|燃气费|天然气费|用电量|用水量|用气量|耗电量|耗水量|耗气量|缴费金额|缴费次数|账单金额|账单费用|充值金额|充值次数)(?:(?:账单|累计|总额|合计|明细|记录|统计|金额|费用|缴费金额|缴费次数|充值金额|充值次数)){0,2}(?:啊|呀|呢)?")
+TERSE_DEVICE_METRIC = re.compile(r"(?:(?:累计|历史|今日|昨日|本周|上周|本月|上月|本年|年度|总|实际|当前|最近|实时)(?:的)?){0,3}(?:运行时长|运行时间|开机时长|工作时长|使用时长|运行次数|使用次数|开关次数|开锁次数|开锁记录|开关记录|运行记录|故障记录|报警记录|历史记录|累计耗电|累计耗水|累计耗气|耗电量|耗水量|电量历史|温度历史|湿度历史|功率|电压|电流)(?:啊|呀|呢)?")
 QUESTION = re.compile(r"多少|几(?:度|档|组|盏|个|台|人|次|天|方|吨|元|块|钱)|多久|什么时候|为何|为什么|怎么|如何|是不是|是否|有没有|(?:吗|没|没有|不|呢)[？?。！!]*$")
 INQUIRY = re.compile(r"^(?:请|麻烦|帮我|请帮我)?(?:查查|查询|查一下|查一查|查看|看看|看一下|告诉我|请问)")
 NEGATED_READ = re.compile(r"^(?:请|麻烦|帮我|请帮我)?(?:不要|不用|别|不必|无需|停止)(?:再)?(?:帮我)?(?:查询|查|查看|看一下|看看|读取)")
@@ -97,10 +103,13 @@ class FallbackGuard:
         terms.update(alias for aliases in DEVICES.values() for alias in aliases)
         terms.update(alias for aliases in UTILITIES.values() for alias in aliases)
         settings=getattr(menu,"settings",{})
+        account_terms={"主住所","次住所","主账户","第二账户","家里","家中","我家"}
         for key in ("primary_label","secondary_label","secondary"):
             value=settings.get(key)
             if isinstance(value,str) and len(value.strip())>=2:
                 terms.add(value.strip().casefold())
+                account_terms.add(value.strip().casefold())
+        self.account_terms=tuple(sorted({re.sub(r"\s+","",x) for x in account_terms},key=lambda v:(-len(v),v)))
         # Use only typed registry subjects, not arbitrary descriptions or entity IDs.
         for cap in getattr(menu,"capabilities",{}).values():
             p=describe(cap)
@@ -152,6 +161,39 @@ class FallbackGuard:
             and HISTORY_METRIC.fullmatch(remainder[len(term):].removeprefix("的"))
             for term in self.terms))
 
+
+    def _terse_utility(self,value):
+        """Protect compact period/metric readings with exact account scope."""
+        candidates=[(value,False)]
+        for term in self.account_terms:
+            if value.startswith(term) and len(value)>len(term):
+                candidates.append((value[len(term):].removeprefix("的"),True))
+        for tail,scoped in candidates:
+            # Account-scoped bare metrics are actual account requests.
+            if scoped and TERSE_BILL_METRIC.fullmatch(tail):
+                return True
+            # Support period-first or utility-first forms, including
+            # unsupported ranges. The boundary never resolves their dates.
+            for period in TERSE_BILL_PERIOD.finditer(tail):
+                rest=(tail[:period.start()].removesuffix("的")+tail[period.end():].removeprefix("的"))
+                if TERSE_BILL_METRIC.fullmatch(rest):
+                    return True
+        return False
+
+    def _terse_device(self,value):
+        for term in (*self.terms,*UNREGISTERED_DEVICE_NOUNS):
+            term=term.casefold()
+            if value.startswith(term) and TERSE_DEVICE_METRIC.fullmatch(value[len(term):].removeprefix("的")):
+                return True
+        # Explicit domestic scope can precede a named device.
+        for scope in ("我家","家里","家中"):
+            if value.startswith(scope):
+                tail=value[len(scope):].removeprefix("的")
+                return any(tail.startswith(term.casefold()) and
+                    TERSE_DEVICE_METRIC.fullmatch(tail[len(term):].removeprefix("的"))
+                    for term in (*self.terms,*UNREGISTERED_DEVICE_NOUNS))
+        return False
+
     @staticmethod
     def _unregistered_device_query(value):
         match=DEVICE_SUBJECT.fullmatch(value)
@@ -175,7 +217,8 @@ class FallbackGuard:
             tail))
 
     def _query(self,value):
-        return (_missing_context(value) or self._dated_utility(value) or self._unregistered_device_query(value)
+        return (_missing_context(value) or self._dated_utility(value) or self._terse_utility(value)
+                or self._terse_device(value) or self._unregistered_device_query(value)
                 or self._household(value) and (LIVE.search(value) is not None or INQUIRY.search(value) is not None or QUESTION.search(value) is not None or re.search(r"怎么样|哪了|够不够|够用|几天",value) is not None))
 
     def classify(self,text,known_query=None):

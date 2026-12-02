@@ -60,3 +60,18 @@ base nouns, 150 expanded phrases, 450 default/alias matrix cases).
 Add duplicate rejection tests and report per-query semantic assertion
 failures explicitly. No production grammar or calculation changes outside
 the alias table. Repeat full CI before phase 4.
+
+## Phase 4 — household fallback boundary
+
+Phase 3 corrective CI #46845794725 passed 743 Python, 13 JS, 441
+Native, 149+149 scenes, HACS and Hassfest. Protect full terse noun
+queries for actual account metrics (including unregistered annual,
+quarterly and rolling ranges), and named device operational-history
+metrics. Scope account prefixes to configured and request-local aliases;
+do not treat account names as entity identifiers. Preserve general
+policy, news, calculation, purchasing and educational queries. No change
+to AI permissions, caller admission, native dispatch, or registered
+capabilities. Add pure boundary tests and extend actual IndependentAgent
+tests with zero-AI-call assertions and valid general delegation.
+CI pending. A finite classifier cannot guarantee arbitrary free-form
+utterance coverage and does not replace external Agent permissions.

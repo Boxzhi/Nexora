@@ -122,6 +122,9 @@ class IndependentAgent(ConversationRouter):
             if value:
                 terms.add(value)
         guard.terms=tuple(sorted(terms,key=lambda v:(-len(v),v)))
+        account_terms=set(guard.account_terms)
+        account_terms.update(re.sub(r"\s+","",label.casefold()) for label,_ in accounts if label.strip())
+        guard.account_terms=tuple(sorted(account_terms,key=lambda v:(-len(v),v)))
         def known(q):
             if measured('recognition',session.recognizer.recognize,q,today).status!="unmatched":
                 return True
