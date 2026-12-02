@@ -214,3 +214,17 @@ expected rejected execution, and all timing and failure assertions.
 No production code changed. Native coverage remained 441 executions
 and 149+149 scenes, Hassfest passed; JavaScript tests were not reached.
 Repeat full CI before proceeding to batch 9.
+
+## Batch 9 — release documentation and packaging preparation
+
+Corrected batch 8 CI #46835055331 (f6d5a1b) passed 734 Python,
+13 JS, 441 Native executions and 149+149 scenes, Hassfest. HACS
+reported only Topics and Brands failures. Update both READMEs,
+changelog and candidate release/installation/acceptance guides to
+reflect the single Native runtime and explicit Alpha.9 migration boundary.
+Add local square PNG brand assets with a provisional original N monogram.
+Repository Topics are empty and must be configured via repository settings;
+they cannot be set by a source commit. Keep all CI checks enabled.
+The manifest and probe remain at the Alpha.9 version pending batch 10's
+coordinated version bump and final fixed-SHA validation. No release or
+main update in this batch. Real HA acceptance remains outstanding.

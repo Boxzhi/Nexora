@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.0.0-beta.1 — unreleased candidate
+
+- 单一 Native 运行架构；未迁移 Alpha 安装须先在 Alpha.9 完成独立迁移。
+- 全新安装、候选批量确认、通用发现、原生配置菜单、分类绑定及历史源核验优化。
+- 运行诊断增加分阶段计时与异常分类；不增加持久化缓存、不改变超时或业务计算。
+- 保留443项注册能力、150个设计场景及只读查询边界。
+
+[Release notes](docs/beta1-release-notes.md) · [Install/migration](docs/beta1-install-migration.md) · [Live acceptance](docs/beta1-release-acceptance.md)
+
 ## v1.0.0-alpha.9 — pre-release
 
 - 独立 Agent 与旧兼容 Agent 分离，正常独立启动不加载旧执行适配器；公共路由及灯光、家电请求契约独立。
