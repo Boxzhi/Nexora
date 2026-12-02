@@ -11,19 +11,7 @@ from ...executor import ExecutionResult
 from .contract import CAPABILITIES
 from .provider import ApplianceProvider,TARGETS,source_key,build_bindings,period_for,render
 
-def request_for(cap,reply):
-    cid=cap.get("id")
-    pair=CAPABILITIES.get(cid)
-    if pair is None:
-        raise ValueError("Unregistered appliance capability")
-    device,metric=pair
-    slots={"luxe_appliance_device":device,"luxe_appliance_query":metric}
-    if (cap.get("intent")!="LuxeApplianceQuery" or cap.get("read_only") is not True
-            or cap.get("parameter") or cap.get("parameter_slots") or cap.get("native_slots")
-            or cap.get("slots")!=slots or reply.capability!=cid or reply.slots!=slots
-            or reply.sentence!=cap.get("sentence")):
-        raise ValueError("Mismatched appliance capability")
-    return QueryRequest("appliance",TARGETS[device],metric,period_for(device,metric))
+from .provider import request_for
 
 class NativeApplianceBridge:
     def __init__(self,reader_factory=HAEntityReader.from_hass):

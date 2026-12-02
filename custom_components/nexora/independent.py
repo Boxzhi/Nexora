@@ -12,9 +12,9 @@ from .providers.utilities.history_sources import HistorySources
 from .providers.utilities.history_audit import config_from_options
 from .providers.utilities import contract as uc,provider as up
 from .providers.home import contract as hc,provider as hp
-from .providers.lights.bridge import request_for as light_request
+from .providers.lights.contract import request_for as light_request
 from .providers.lights.render import render as light_render
-from .providers.appliances.bridge import request_for as app_request
+from .providers.appliances.provider import request_for as app_request
 from .providers.appliances.provider import ApplianceProvider,render as app_render
 from .core.execution import ExecutionContext,QuerySuperseded
 from .core.registry import CapabilityRegistry

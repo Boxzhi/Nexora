@@ -6,7 +6,6 @@ from pathlib import Path
 from homeassistant.components import conversation
 from homeassistant.exceptions import ConfigEntryNotReady
 
-from .agent import NexoraAgent
 from .menu import Menu
 from .runtime_mode import independent_enabled
 
@@ -52,6 +51,7 @@ def load_bindings(path):
 async def async_setup_entry(hass, entry):
     if independent_enabled(entry):
         return await _async_setup_independent(hass,entry)
+    from .agent import NexoraAgent
     try:
         catalogs = await hass.async_add_executor_job(load_catalogs, hass.config.path("nexora", "catalogs"))
         menu = Menu(catalogs, settings=entry.data)

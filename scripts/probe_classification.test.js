@@ -141,3 +141,21 @@ test('Alpha.8 history partial and empty records are distinct',()=>{
  for(const s of ['示例账户暂无有效每日记录。','示例账户暂无该日有效记录。'])assert.equal(classify(s),'data_gap');
  assert.equal(classify('示例账户2026年11月用电量：186.75度（截至2026-11-29，29天有效记录）。'),'reply_received');
 });
+
+test('Alpha.9 combined annual bill classification requires a complete matching pair',()=>{
+ const rows=[
+  '示例账户 · 2026年度账单累计\n\n用电量：1234度\n电费：456.78元\n\n（10期有效账单；缺失或异常月份：11月，仅为已知账单合计；本月暂无账单）',
+  '燃气 · 2026年度账单累计\n\n用气量：123立方米\n燃气费：321.45元\n\n（11期有效账单；本月暂无账单）',
+  '水务 · 2026年度账单累计\n\n用水量：98吨\n水费：234.56元\n\n（11期有效账单；本月暂无账单）',
+ ];
+ for(const s of rows){
+  assert.equal(classify(s),'partial_data');
+  assert.equal(classify(s+'\n另一项数据不可用。'),'data_gap');
+  assert.equal(classify(s+'\n缓存非最新。'),'data_gap');
+  assert.equal(classify(s.replace(/([^\n]+)费：\d+(?:\.\d+)?元/,'电费：数据不可用。')),'data_gap');
+ }
+ assert.equal(classify(rows[0].replace('电费：456.78元','水费：456.78元')),'data_gap');
+ assert.equal(classify(rows[0].replace('用电量：1234度','用电量：1234吨')),'data_gap');
+ assert.equal(classify(rows[0].replace('10期有效账单','0期有效账单')),'data_gap');
+ assert.equal(classify('示例账户 · 2026年度账单累计\n\n用电量：1234度\n电费：456.78元\n\n（12期有效账单）'),'reply_received');
+});

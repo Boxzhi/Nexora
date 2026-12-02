@@ -230,7 +230,12 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
             spec.loader.exec_module(integration)
             with patch.object(actual_editor,"get_editor",return_value=self.editor),patch.object(IndependentRuntime,"from_hass",return_value=self.runtime):
                 self.assertTrue(await integration.async_setup_entry(hass,entry))
-                self.assertEqual(len(installed["entry"].menu.capabilities),443)
+                agent=installed["entry"]
+                self.assertEqual(len(agent.menu.capabilities),443)
+                self.assertIsInstance(agent,a.ConversationRouter)
+                self.assertNotIsInstance(agent,a.NexoraAgent)
+                for name in ("resolver","_resolve_lock","native_lights","native_appliances","native_utilities","native_home"):
+                    self.assertFalse(hasattr(agent,name),name)
                 self.assertTrue(await integration.async_unload_entry(hass,entry))
         self.assertTrue(self.runtime.closed)
         self.assertFalse(installed)

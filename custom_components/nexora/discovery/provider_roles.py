@@ -9,7 +9,7 @@ from ..core.targets import TargetKind,TargetRef
 from ..registered_recognition import FIXTURE_ALIASES
 from ..providers.appliances.contract import ROLES
 from ..providers.appliances.provider import source_key as appliance_key
-from ..providers.lights.bridge import source_key as light_key
+from ..providers.lights.contract import source_key as light_key
 from ..providers.home import bindings as home
 from ..providers.utilities.bindings import extract as utility_extract
 from .resolver import IdentityResolver

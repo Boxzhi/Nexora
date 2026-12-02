@@ -5,7 +5,7 @@ import re
 from uuid import uuid4
 from datetime import datetime
 from zoneinfo import ZoneInfo
-from .agent import NexoraAgent,intent
+from .agent import ConversationRouter,intent
 from .router import Route,RouteDecision
 from .menu import Reply
 from .data_access.ha_reader import HAEntityReader
@@ -16,7 +16,7 @@ from .followup import OTHER_ACCOUNT
 class SessionUnavailable(Exception):
     pass
 
-class IndependentAgent(NexoraAgent):
+class IndependentAgent(ConversationRouter):
     def __init__(self,hass,entry_id,menu,fallback,runtime,*,reader_factory=HAEntityReader.from_hass,clock=None):
         super().__init__(hass,entry_id,menu,fallback)
         self.runtime=runtime

@@ -8,7 +8,7 @@ from ...core.quality import QueryResult,QueryStatus,Limitation
 from ...core.models import QueryRequest
 from ...discovery.capabilities import _spec
 from . import washer,climate,bath_heater,airer,fan,purifier
-from .contract import ROLES,METRICS
+from .contract import ROLES,METRICS,CAPABILITIES
 from .readings import Readings,read_roles
 from .result import Report
 
@@ -137,3 +137,17 @@ def render(reply):
     if reply.result.status!=QueryStatus.COMPLETED or not reply.speech:
         raise ValueError("No completed appliance reply")
     return reply.speech
+
+def request_for(cap,reply):
+    cid=cap.get("id")
+    pair=CAPABILITIES.get(cid)
+    if pair is None:
+        raise ValueError("Unregistered appliance capability")
+    device,metric=pair
+    slots={"luxe_appliance_device":device,"luxe_appliance_query":metric}
+    if (cap.get("intent")!="LuxeApplianceQuery" or cap.get("read_only") is not True
+            or cap.get("parameter") or cap.get("parameter_slots") or cap.get("native_slots")
+            or cap.get("slots")!=slots or reply.capability!=cid or reply.slots!=slots
+            or reply.sentence!=cap.get("sentence")):
+        raise ValueError("Mismatched appliance capability")
+    return QueryRequest("appliance",TARGETS[device],metric,period_for(device,metric))
