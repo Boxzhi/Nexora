@@ -130,3 +130,14 @@ class ComposedMatcherTests(VocabularyTests):
         index=self.semantic.SemanticIndex(self.menu)
         self.assertIsNone(index.match("第二账户电费剩多少"))
         self.assertEqual(index.match("电费剩多少").capability,"utility.electric.j.basic.balance")
+
+    def test_beta2_annual_noun_semantic_index(self):
+        for q,cid in {
+            "主账户年度用电量":"utility.electric.j.basic.year_usage",
+            "第二账户年度电费":"utility.electric.l.basic.year_cost",
+            "次住所年度账单累计电费":"utility.electric.l.history.h_year_cost.h_year_cost_year",
+            "年度用水量":"utility.water.history.h_year_usage.h_year_usage_year",
+            "年度燃气费":"utility.gas.history.h_year_cost.h_year_cost_year",
+            "燃气年度缴费金额":"utility.gas.pay.year_pay",
+        }.items():
+            self.assertEqual(self.index.match(q).capability,cid,q)

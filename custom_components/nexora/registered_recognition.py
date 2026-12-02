@@ -13,6 +13,7 @@ import hashlib
 import json
 from .recognition import Rule, SentenceIndex, Candidate, compile_template
 from .menu import PARAMETERS, parse_parameter, FutureDateError
+from .semantic_lexicon import UTILITY_NOUNS, utility_noun_phrases
 
 ROOT=Path(__file__).parent
 CORPUS_SHA256="60273bcc643a196c16cabe189546fb6716efea89eea5c7dcb0da37ee22e0cc12"
@@ -189,10 +190,24 @@ def terse_bill_rules(rules):
             extra.append(Rule(rule.intent,rule.slots,template.replace("年账单累计","年",1)))
     return tuple(extra)
 
+def utility_noun_rules():
+    """Add exact aliases without rewriting the integrity-pinned source corpus."""
+    extra=[]
+    for kind,metric,period in UTILITY_NOUNS:
+        slots={"utility_kind":kind,"utility_metric":metric}
+        if period:
+            slots["utility_period"]=period
+        scoped=tuple(sorted(slots.items()))
+        default=tuple(sorted({**slots,"luxe_utility_property":"j"}.items()))
+        for phrase in utility_noun_phrases(kind,metric,period):
+            extra.append(Rule("LuxeUtilityQuery",default,phrase))
+            extra.append(Rule("LuxeUtilityQuery",scoped,"{luxe_utility_property}[的]"+phrase))
+    return tuple(extra)
+
 class RegisteredRecognizer:
     def __init__(self,**local_aliases):
         base=load_rules()
-        self.rules=base+terse_bill_rules(base)+tuple(Rule("LuxeHomeQuery",(("luxe_home_query","battery_low"),("luxe_home_target","all")),s) for s in EXTRA_BATTERY)
+        self.rules=base+terse_bill_rules(base)+utility_noun_rules()+tuple(Rule("LuxeHomeQuery",(("luxe_home_query","battery_low"),("luxe_home_target","all")),s) for s in EXTRA_BATTERY)
         self.index=SentenceIndex(self.rules,lists_for(**local_aliases))
         self.catalog=CapabilityIndex()
 

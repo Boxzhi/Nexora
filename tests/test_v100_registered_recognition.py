@@ -125,3 +125,49 @@ class RegisteredRecognitionTests(unittest.TestCase):
                 self.assertEqual(result.status,"invalid_date")
                 self.assertEqual(result.date_error,reason)
                 self.assertIsNone(result.capability)
+
+    def test_beta2_utility_noun_aliases_preserve_registered_meaning(self):
+        # Verify every new phrase with both default and dynamic account slots.
+        from nexora_menu_test.semantic_lexicon import UTILITY_NOUNS,utility_noun_phrases
+        expected={}
+        for kind,metric,period in UTILITY_NOUNS:
+            slots={"utility_kind":kind,"utility_metric":metric}
+            if period:
+                slots["utility_period"]=period
+            for phrase in utility_noun_phrases(kind,metric,period):
+                for prefix,account in (("","j"),("测试主账户","j"),("测试别名的","l")):
+                    candidate=Candidate("LuxeUtilityQuery",tuple(sorted({**slots,"luxe_utility_property":account}.items())))
+                    want=self.rr.catalog.resolve(candidate,TODAY)
+                    got=self.rr.recognize(prefix+phrase,TODAY)
+                    with self.subTest(query=prefix+phrase):
+                        self.assertEqual(got,want)
+                        self.assertIn(got.status,("matched","unregistered"))
+                        if account=="j" or kind=="e":
+                            self.assertEqual(got.status,"matched")
+                        else:
+                            self.assertEqual(got.status,"unregistered")
+                    expected[prefix+phrase]=got.status
+        self.assertGreater(len(expected),300)
+
+    def test_beta2_annual_bill_payment_and_account_boundaries(self):
+        cases={
+          "测试主账户年度用电量":"utility.electric.j.basic.year_usage",
+          "测试主账户年度电费":"utility.electric.j.basic.year_cost",
+          "测试别名年度用电量":"utility.electric.l.basic.year_usage",
+          "测试别名年度电费":"utility.electric.l.basic.year_cost",
+          "测试别名年度账单累计电费":"utility.electric.l.history.h_year_cost.h_year_cost_year",
+          "年度水费":"utility.water.history.h_year_cost.h_year_cost_year",
+          "年度用水量":"utility.water.history.h_year_usage.h_year_usage_year",
+          "年度用气量":"utility.gas.basic.year_usage",
+          "年度燃气费":"utility.gas.history.h_year_cost.h_year_cost_year",
+          "燃气年度缴费金额":"utility.gas.pay.year_pay",
+          "燃气年度缴费次数":"utility.gas.pay.year_pay_count",
+          "燃气上次缴费金额":"utility.gas.pay.last_pay",
+        }
+        for q,cid in cases.items():
+            self.assertEqual(self.rr.recognize(q,TODAY).capability,cid,q)
+        for q in ("年度电费政策","年度水费计算方法","年度燃气缴费教程",
+                  "不要查询测试别名年度电费","打开灯然后查询年度电费"):
+            self.assertNotEqual(self.rr.recognize(q,TODAY).status,"matched",q)
+        rr=r.RegisteredRecognizer(account_aliases=(("同名账户","j"),("同名账户","l")))
+        self.assertEqual(rr.recognize("同名账户年度电费",TODAY).status,"ambiguous")

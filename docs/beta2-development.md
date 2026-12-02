@@ -31,3 +31,20 @@ costs, invalid/future dates, and stale relative anchors. Explicit newly
 requested dates are anchored to the current turn. Contextless prefixed
 refinements remain local. Full independent questions and general AI
 conversation retain existing paths. CI pending.
+
+## Phase 3 — utility noun alias audit
+
+Phase 2 CI #46844368912 passed 739 Python, 13 JS, 441 Native,
+149+149 scenes, HACS and Hassfest. Audit the utility catalog's current
+supplier totals, formal yearly bill accumulation, latest bill, account
+balance/debt, payment amount/count, and prior payment contracts. Add
+a shared finite noun alias table to the legacy semantic index and the
+registered Native recognizer, using its existing typed signature validation
+and request-local account list. The SHA-pinned original grammar, catalogs,
+provider computation and scenes remain unchanged. Explicitly keep water/gas
+annual formal-bill totals apart from electricity supplier totals and gas
+supplier annual usage, and never conflate actual gas payments with billed
+fees. New account-prefixed water/gas aliases must reject unsupported secondary
+accounts rather than reinterpret them as primary. Add full alias matrix,
+collision checks and negative cases. This is a finite reviewed vocabulary,
+not unrestricted natural-language coverage. CI pending.
