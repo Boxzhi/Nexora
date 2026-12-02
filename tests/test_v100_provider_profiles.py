@@ -11,6 +11,7 @@ from test_v100_home_foundation import Reader,fixture
 from test_v100_utility_parity import SOURCE
 from nexora_menu_test.core.bindings import BindingSnapshot,BindingDisposition,BindingOrigin,EntityRef
 from nexora_menu_test.discovery import provider_roles as roles
+from nexora_menu_test.discovery import provider_role_templates as reference_roles
 from nexora_menu_test.discovery import provider_profiles as p
 from nexora_menu_test.providers.home import provider as home
 from nexora_menu_test.providers.home.contract import Request as HomeRequest
@@ -89,7 +90,7 @@ class ProfilesTests(unittest.IsolatedAsyncioTestCase):
             x.home.data["climate"]["主卧"]["temp"]="sensor.other"
 
     async def test_partial_utility_and_public_metric_parity(self):
-        legacy=roles.utility_extract(SOURCE)
+        legacy=reference_roles.utility_extract(SOURCE)
         for actual,original in ((p.ELECTRIC,legacy.electric),(p.GAS,legacy.gas)):
             self.assertEqual(set(actual),set(original))
             for k in actual:
@@ -187,8 +188,8 @@ class ProfilesTests(unittest.IsolatedAsyncioTestCase):
         from nexora_menu_test.providers.home.bindings import build
         from nexora_menu_test.providers.home.contract import registry
         d=fixture()
-        with patch.object(roles,"extract",return_value=d):
-            proposals=roles.discover_provider_roles(inventory(),legacy_sources={"LuxeHomeQuery":"fixture"}).proposals
+        with patch.object(reference_roles,"extract",return_value=d):
+            proposals=reference_roles.discover_provider_roles(inventory(),legacy_sources={"LuxeHomeQuery":"fixture"}).proposals
         bs=tuple(replace(b,origin=BindingOrigin.CONFIRMED,disposition=BindingDisposition.ACTIVE) for b in proposals if b.roles)
         # Build a registry for each original reference without changing the
         # state-only identity if the source was originally unregistered.
@@ -210,8 +211,8 @@ class ProfilesTests(unittest.IsolatedAsyncioTestCase):
         from test_v100_utility_parity import Reader as UReader,profile,NOW,slots_for
         from types import SimpleNamespace
         from nexora_menu_test.providers.utilities.contract import registry,request_for
-        original=roles.utility_extract(SOURCE)
-        proposals=roles.discover_provider_roles(inventory(),legacy_sources={"LuxeUtilityQuery":SOURCE}).proposals
+        original=reference_roles.utility_extract(SOURCE)
+        proposals=reference_roles.discover_provider_roles(inventory(),legacy_sources={"LuxeUtilityQuery":SOURCE}).proposals
         bs=tuple(replace(b,origin=BindingOrigin.CONFIRMED,disposition=BindingDisposition.ACTIVE) for b in proposals)
         refs={e for b in bs for r in b.roles for e in r.entities}
         projected=p.project(snap(*bs),inventory(states=tuple(state(e.entity_id) for e in refs)))

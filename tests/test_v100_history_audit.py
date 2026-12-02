@@ -3,7 +3,7 @@ from datetime import datetime,timezone
 from types import MappingProxyType,SimpleNamespace as NS
 from test_v100_utility_parity import NOW,Reader,SOURCE,profile,slots_for
 from nexora_menu_test.providers.utilities import history_audit as a
-from nexora_menu_test.providers.utilities import history_comparison as legacy
+from nexora_menu_test.providers.utilities import history_comparison as reference_history
 from nexora_menu_test.providers.utilities.history_sources import HistoryReading,SourceConfig,HistorySources
 from nexora_menu_test.providers.utilities.bindings import extract
 from nexora_menu_test.providers.utilities.provider import evaluate
@@ -25,21 +25,21 @@ M=[{"period":"2026-11","usage":"10","charge":"20.00"}]
 
 class AuditTests(unittest.IsolatedAsyncioTestCase):
     def test_order_and_numeric_representation_do_not_change_result(self):
-        r=legacy.compare("h.j",old(D,M),direct(list(reversed(D)),[{"period":"2026-11","usage":10.0,"charge":20}]))
+        r=reference_history.compare("h.j",old(D,M),direct(list(reversed(D)),[{"period":"2026-11","usage":10.0,"charge":20}]))
         self.assertTrue(r.exact)
         self.assertEqual(r.parts[0].changed_periods,0)
         self.assertNotIn("2026-11",str(r.summary()))
         self.assertNotIn("sensor.cache",str(r.summary()))
 
     def test_cache_only_duplicate_and_same_period_changes(self):
-        r=legacy.compare("h.j",old(D+D[:1],M),direct(D,M))
+        r=reference_history.compare("h.j",old(D+D[:1],M),direct(D,M))
         self.assertEqual(r.status,"cache_only_records")
         self.assertEqual(r.parts[0].cache_only_rows,1)
         self.assertEqual(r.parts[0].cache_only_periods,0)
         self.assertEqual(r.parts[0].cache_duplicate_periods,1)
-        r=legacy.compare("h.j",old(D,M),direct(D[1:],M))
+        r=reference_history.compare("h.j",old(D,M),direct(D[1:],M))
         self.assertEqual(r.parts[0].cache_only_periods,1)
-        r=legacy.compare("h.j",old(D,M),direct(D,[{"period":"2026-11","usage":10,"charge":21}]))
+        r=reference_history.compare("h.j",old(D,M),direct(D,[{"period":"2026-11","usage":10,"charge":21}]))
         self.assertEqual(r.status,"changed_records")
         self.assertEqual(r.parts[1].changed_periods,1)
 
@@ -56,10 +56,10 @@ class AuditTests(unittest.IsolatedAsyncioTestCase):
         ]
         for cache,source,status in cases:
             with self.subTest(status=status):
-                self.assertEqual(legacy.compare("h.j",cache,source).status,status)
+                self.assertEqual(reference_history.compare("h.j",cache,source).status,status)
 
     def test_cache_change_while_reading_blocks_exact_result(self):
-        r=legacy.compare("h.j",old(D,M),direct(D,M),after=old(D[1:],M),check_stability=True)
+        r=reference_history.compare("h.j",old(D,M),direct(D,M),after=old(D[1:],M),check_stability=True)
         self.assertEqual(r.status,"cache_changed_during_read")
 
     async def test_audit_uses_only_configured_roles_and_no_cache_writes(self):
@@ -74,7 +74,7 @@ class AuditTests(unittest.IsolatedAsyncioTestCase):
         class R:
             async def async_read(self,ref):
                 return old(D,M)
-        got=await legacy.audit_sources(config,sources,R(),{"h.j":EntityRef("sensor.cache")})
+        got=await reference_history.audit_sources(config,sources,R(),{"h.j":EntityRef("sensor.cache")})
         self.assertEqual(len(got),1)
         self.assertTrue(got[0].exact)
         self.assertEqual(calls,["1234"])
@@ -147,9 +147,9 @@ class AuditTests(unittest.IsolatedAsyncioTestCase):
             async def async_read(self,ref):
                 return old([],[],"unavailable")
         refs={"h.j":EntityRef("sensor.cache")}
-        legacy=await legacy.audit_sources(config,sources,Reader(),refs)
+        legacy=await reference_history.audit_sources(config,sources,Reader(),refs)
         self.assertEqual(legacy[0].status,"cache_unavailable")
-        report=(await legacy.audit_sources(config,sources,Reader(),refs,allow_direct=True))[0]
+        report=(await reference_history.audit_sources(config,sources,Reader(),refs,allow_direct=True))[0]
         self.assertEqual(report.status,"source_ready")
         self.assertFalse(report.exact)
         self.assertEqual([p.source_rows for p in report.parts],[2,1])
@@ -168,7 +168,7 @@ class AuditTests(unittest.IsolatedAsyncioTestCase):
             async def async_read(self,ref):
                 self.count+=1
                 return old([],[],"unavailable") if self.count==1 else old(D,M)
-        r=await legacy.audit_sources(config,sources,Reader(),{"h.j":EntityRef("sensor.cache")},allow_direct=True)
+        r=await reference_history.audit_sources(config,sources,Reader(),{"h.j":EntityRef("sensor.cache")},allow_direct=True)
         self.assertEqual(r[0].status,"cache_changed_during_read")
 
     async def test_rc_preview_reads_only_configured_current_sources(self):

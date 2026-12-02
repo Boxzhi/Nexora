@@ -199,3 +199,14 @@ reference imports; extend production boundary checks. The general binding
 extractor, utility template parsing and shared capability constants still
 need a separate dependency split (3E.2b). No business calculation or storage
 changes. Full CI pending.
+
+### Phase 3E.2a corrective review
+
+CI #46861641362 completed with four Python test errors (751/755 passed),
+HACS and Hassfest passed, JS not reached. Three provider profile parity
+checks still referenced the removed production template API. The history
+comparison test had a module alias shadowed by a local variable. Redirect
+only historical fixture construction to provider_role_templates, leaving
+current projection and discovery assertions on production modules. Rename
+the comparison module alias to reference_history. No production changes,
+no removed or weakened assertions. Require complete CI before 3E.2b.
