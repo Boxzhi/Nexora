@@ -243,18 +243,27 @@ class ConversationRouter(conversation.AbstractConversationAgent):
         cid=u.conversation_id or uuid4().hex
         key=(u.context.user_id,u.device_id,u.satellite_id,cid)
         generation=self.menu.followups.begin(key)
+        legacy_prior=self.menu.followups.take(key)
         prior=self.query_context.consume(key) if self.query_context else None
         from .menu import HELP,BACK,NEXT,PREV,PATH_RE
         text,alias,index,scene_id=self._navigation(u)
         available,visible,get_state=await self._request_environment(u)
         if not self._request_current(key,generation):
             return self._reply(u,cid,"查询会话已更新，请重新发送。")
-        # Always visit the menu state machine: independent messages cancel old
-        # parameter prompts and clear stale business context before any await.
+        # A slow/failed profile load must not leave the previous focus
+        # available to another request. Restore only within the owning turn,
+        # after the environment and generation checks.
+        self.menu.followups.restore(key,generation,legacy_prior)
+        if prior is not None and prior.expires<=self.menu.clock():
+            prior=None
         today=self._today()
         preflight=self._preflight(u,today)
         if preflight:
             self.menu.followups.clear(key)
+            # A rejected request is not a valid pending date response.
+            session=self.menu.sessions.get(key)
+            if session and session.pending:
+                session.pending=None
             self._record("guard","blocked",started)
             return self._reply(u,cid,preflight)
         # An exact account-only follow-up is resolved against the request's

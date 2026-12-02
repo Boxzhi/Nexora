@@ -332,6 +332,58 @@ class IndependentTests(unittest.IsolatedAsyncioTestCase):
         conv.async_converse.assert_not_awaited()
         it.async_handle.assert_not_awaited()
 
+    async def test_beta2_profile_loading_cannot_reuse_consumed_context(self):
+        import asyncio
+        a,conv,it=load_adapter()
+        module_name="nexora_adapter_test.independent_agent"
+        spec=importlib.util.spec_from_file_location(module_name,BASE/"independent_agent.py")
+        module=importlib.util.module_from_spec(spec)
+        with patch.dict(sys.modules,{"nexora_adapter_test.agent":a,module_name:module}):
+            spec.loader.exec_module(module)
+        Menu=__import__("nexora_adapter_test.menu",fromlist=["Menu"]).Menu
+        menu=Menu(self.cats,settings=SET)
+        agent=module.IndependentAgent(NS(),"entry",menu,"fallback",self.runtime,
+                    reader_factory=lambda _:self.reader,clock=lambda:NOW)
+        conv.async_get_agent=lambda *_:self.fail("unexpected AI agent lookup")
+        async def ask(text):
+            u=NS(text=text,conversation_id="lease",context=NS(user_id=None),device_id=None,
+                 satellite_id=None,language="zh-CN",extra_system_prompt=None)
+            response=(await agent.async_process(u)).response
+            return response.speech,response.as_dict()["speech"]["plain"]["extra_data"]["nexora_execution"]
+        key=(None,None,None,"lease")
+        self.assertEqual((await ask("水费余额是多少"))[1]["route"],"native")
+        self.assertIn(key,menu.followups.contexts)
+        original=agent._request_environment
+        started=asyncio.Event()
+        release=asyncio.Event()
+        async def delayed(u):
+            if u.text=="exit":
+                started.set()
+                await release.wait()
+            return await original(u)
+        agent._request_environment=delayed
+        task=asyncio.create_task(ask("exit"))
+        try:
+            await asyncio.wait_for(started.wait(),5)
+            self.assertNotIn(key,menu.followups.contexts)
+            speech,ev=await ask("上月呢")
+            self.assertIn(ev["route"],("local_reply","guard"))
+            self.assertFalse(ev["capabilities"])
+            self.assertIn("失效",speech)
+        finally:
+            release.set()
+            await task
+        self.assertNotIn(key,menu.followups.contexts)
+        self.assertEqual((await ask("水费余额是多少"))[1]["route"],"native")
+        async def failing(u):
+            raise module.SessionUnavailable()
+        agent._request_environment=failing
+        await ask("exit")
+        self.assertNotIn(key,menu.followups.contexts)
+        agent._request_environment=original
+        self.assertFalse((await ask("上月呢"))[1]["capabilities"])
+        conv.async_converse.assert_not_awaited()
+
     async def test_beta_performance_history_and_native_failure_classification(self):
         from nexora_menu_test.performance import Performance,collect,phase
         performance=Performance()

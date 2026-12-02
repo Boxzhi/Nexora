@@ -78,3 +78,18 @@ utterance coverage and does not replace external Agent permissions.
 
 Pre-CI review: support room-plus-device-category readings and retain
 how-to viewing/querying instructions as general educational delegation.
+
+## Phase 5 — context lifecycle
+
+Phase 4 CI #46846413800 passed 745 Python, 13 JS, 441 Native,
+149+149 scenes, HACS and Hassfest. Both semantic and legacy focus now
+detach before profile loading. Legacy focus is restored only by its
+current generation after profile validation, never after expiry or
+supersession. A profile failure/cancellation consumes old focus instead
+of leaving it available for the next request. A preflight rejection
+also cancels a pending menu parameter prompt. Preserve intentional
+clarifications and existing separate AI conversation TTL/timeout rules.
+Add lease, expiry, clarification and actual concurrent Agent regression
+tests. No caller admission, Native calculations or persistent settings
+changes. CI pending. This is not a comprehensive transport concurrency
+proof; final live validation remains required.

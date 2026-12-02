@@ -328,6 +328,36 @@ class V03Tests(unittest.TestCase):
         f.remember("a",q.capability)
         self.assertTrue(f.is_followup_message("费用"))
         self.assertEqual(self.route("费用").slots["utility_metric"],"history_cost")
+    def test_beta2_detached_followup_lease_is_single_use_and_expires(self):
+        f=self.m.followups
+        cap="utility.electric.j.basic.balance"
+        f.remember("a",cap)
+        older=f.begin("a")
+        prior=f.take("a")
+        self.assertNotIn("a",f.contexts)
+        newer=f.begin("a")
+        self.assertEqual(f.take("a"),(None,None))
+        self.assertFalse(f.restore("a",older,prior))
+        self.assertTrue(f.complete("a",newer,"utility.water.balance"))
+        self.assertEqual(f.contexts["a"].capability,"utility.water.balance")
+        owner=f.begin("a")
+        detached=f.take("a")
+        self.now=301
+        self.assertTrue(f.restore("a",owner,detached))
+        self.assertNotIn("a",f.contexts)
+
+    def test_beta2_detached_clarification_cannot_restore_after_supersession(self):
+        from nexora_menu_test.context_transitions import Selection
+        f=self.m.followups
+        token=f.begin("a")
+        self.assertTrue(f.remember_clarification("a",token,{"费用":Selection("utility.water.latest_cost")}))
+        older=f.begin("a")
+        prior=f.take("a")
+        self.assertFalse(f.has_clarification_choice("a","费用"))
+        newer=f.begin("a")
+        self.assertFalse(f.restore("a",older,prior))
+        self.assertTrue(f.restore("a",newer,(None,None)))
+        self.assertFalse(f.has_clarification_choice("a","费用"))
 
 
 class SemanticTests(unittest.TestCase):

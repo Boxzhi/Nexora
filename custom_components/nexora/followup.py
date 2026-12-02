@@ -42,6 +42,27 @@ class Followups:
         return token
     def is_current(self,key,token):
         return self.generations.get(key) is token
+
+    def take(self,key):
+        """Detach the completed turn's legacy focus before any request await."""
+        self.prune()
+        return self.contexts.pop(key,None),self.clarifications.pop(key,None)
+
+    def restore(self,key,token,prior):
+        """Only the owning, still-current request may use an unexpired focus."""
+        if not self.is_current(key,token):
+            return False
+        now=self.clock()
+        context,clarification=prior
+        if context is not None and context.expires>now:
+            if key not in self.contexts and len(self.contexts)>=self.max_sessions:
+                self.clear(min(self.contexts,key=lambda k:self.contexts[k].expires))
+            self.contexts[key]=context
+        if clarification is not None and clarification.expires>now:
+            if key not in self.clarifications and len(self.clarifications)>=self.max_sessions:
+                self.clarifications.pop(min(self.clarifications,key=lambda k:self.clarifications[k].expires))
+            self.clarifications[key]=clarification
+        return True
     def complete(self,key,token,capability,params=None,today=None):
         if self.is_current(key,token):
             self.remember(key,capability,params,today)
