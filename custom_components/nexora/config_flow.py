@@ -2,7 +2,7 @@
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.components import conversation
-from .runtime_mode import independent_enabled,native_options,effective_settings,BASIC_KEYS
+from .runtime_mode import native_options,effective_settings,BASIC_KEYS
 
 DEFAULT_AGENT="conversation.home_assistant"
 
@@ -63,7 +63,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain="nexora"):
                 elif not data["primary_label"] or any(len(data[key])>40 for key in BASIC_KEYS[1:]):
                     errors["base"]="invalid_label"
                 else:
-                    return self.async_create_entry(title="Nexora",data={**data,"independent_native_default":True})
+                    return self.async_create_entry(title="Nexora",data=data)
             defaults.update({key:v for key,v in values.items() if type(v) is str})
         choices=_agent_choices(self.hass,DEFAULT_AGENT)
         if defaults["fallback_agent"] not in choices:
@@ -77,13 +77,9 @@ class ConfigFlow(config_entries.ConfigFlow, domain="nexora"):
 
 class NexoraOptionsFlow(config_entries.OptionsFlow):
     async def async_step_init(self,user_input=None):
-        if not independent_enabled(self.config_entry):
-            return self.async_abort(reason="migration_required")
         return self.async_show_menu(step_id="init",menu_options=["basic","bindings","history","runtime_diagnostics"])
 
     async def async_step_runtime_diagnostics(self,user_input=None):
-        if not independent_enabled(self.config_entry):
-            return self.async_abort(reason="migration_required")
         if user_input is not None:
             return self.async_abort(reason="diagnostics_finished")
         from .performance import format_performance
@@ -97,8 +93,6 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
             description_placeholders={"report":report})
 
     async def async_step_bindings(self,user_input=None):
-        if not independent_enabled(self.config_entry):
-            return self.async_abort(reason="migration_required")
         try:
             self._binding_view=await self._binding_editor().async_open()
         except (ValueError,TypeError,RuntimeError,OSError):
@@ -111,8 +105,6 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
             "binding_review_start","binding_maintenance"])
 
     async def _binding_category_step(self,category):
-        if not independent_enabled(self.config_entry):
-            return self.async_abort(reason="migration_required")
         if not hasattr(self,"_binding_view"):
             return self.async_abort(reason="binding_unavailable")
         self._binding_category=category
@@ -131,8 +123,6 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
         return await self._binding_category_step("home")
 
     async def async_step_binding_review_start(self,user_input=None):
-        if not independent_enabled(self.config_entry):
-            return self.async_abort(reason="migration_required")
         try:
             self._binding_view=await self._binding_editor().async_open()
         except (ValueError,TypeError,RuntimeError,OSError):
@@ -140,8 +130,6 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
         return await self.async_step_binding_review()
 
     async def async_step_binding_maintenance(self,user_input=None):
-        if not independent_enabled(self.config_entry):
-            return self.async_abort(reason="migration_required")
         if not hasattr(self,"_binding_has_retired"):
             return self.async_abort(reason="binding_unavailable")
         actions=["binding_import_start"]
@@ -150,8 +138,6 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
         return self.async_show_menu(step_id="binding_maintenance",menu_options=actions)
 
     async def async_step_binding_import_start(self,user_input=None):
-        if not independent_enabled(self.config_entry):
-            return self.async_abort(reason="migration_required")
         try:
             self._binding_view=await self._binding_editor().async_open(include_legacy=True)
         except (ValueError,TypeError,RuntimeError,OSError):
@@ -159,8 +145,6 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
         return await self.async_step_binding_import()
 
     async def async_step_binding_retire_start(self,user_input=None):
-        if not independent_enabled(self.config_entry):
-            return self.async_abort(reason="migration_required")
         try:
             self._binding_view=await self._binding_editor().async_open()
         except (ValueError,TypeError,RuntimeError,OSError):
@@ -169,8 +153,6 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
         return await self.async_step_retire_history()
 
     async def async_step_history(self,user_input=None):
-        if not independent_enabled(self.config_entry):
-            return self.async_abort(reason="migration_required")
         try:
             self._binding_view=await self._binding_editor().async_open()
         except (ValueError,TypeError,RuntimeError,OSError):
@@ -182,8 +164,6 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
     async def async_step_basic(self,user_input=None):
         defaults={"fallback_agent":"conversation.home_assistant","primary_label":"主账户",
                   "secondary_label":"第二账户","secondary":""}
-        if not independent_enabled(self.config_entry):
-            return self.async_abort(reason="migration_required")
         settings=effective_settings(self.config_entry)
         if user_input is None:
             self._basic_base=dict(self.config_entry.options)
@@ -237,8 +217,6 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
 
     async def async_step_binding_action(self,user_input=None):
         from .binding_labels import ACTIONS,chinese,localized,group_choices
-        if not independent_enabled(self.config_entry):
-            return self.async_abort(reason="migration_required")
         if not hasattr(self,"_binding_category"):
             return self.async_abort(reason="binding_unavailable")
         zh=chinese(self.hass)
@@ -592,8 +570,6 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
         return ready,plan
 
     async def async_step_retire_history(self,user_input=None):
-        if not independent_enabled(self.config_entry):
-            return self.async_abort(reason="binding_unavailable")
         errors={}
         if user_input is None:
             try:

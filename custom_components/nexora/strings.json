@@ -294,7 +294,6 @@
     "abort": {
       "binding_unavailable": "Binding storage or inventory unavailable",
       "binding_no_candidates": "No reviewable candidates; use manual binding.",
-      "migration_required": "This installation has not completed independent migration. Return to v1.0.0-alpha.9, verify bindings and history sources, enable independent Native mode and verify queries before upgrading to Beta.1.",
       "history_unchanged": "Verification finished. Configuration was not saved.",
       "diagnostics_finished": "Diagnostics finished; no configuration saved.",
       "diagnostics_unavailable": "Runtime diagnostics unavailable."

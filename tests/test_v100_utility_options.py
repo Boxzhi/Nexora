@@ -48,25 +48,26 @@ def load_flow(*,initial=False):
     return cls
 
 class NativeOptions(unittest.IsolatedAsyncioTestCase):
-    async def test_legacy_entries_cannot_change_mode_or_options_on_beta(self):
-        from nexora_menu_test.runtime_mode import independent_enabled
+    async def test_rc_single_runtime_ignores_obsolete_mode_flags(self):
+        from nexora_menu_test.runtime_mode import effective_settings
         for data,options in (({},{}),({},{"native_lights":True,"other":"keep"}),
             ({"independent_native_default":True},{"independent_native":False}),
             ({},{"independent_native":"true"})):
             flow=load_flow()()
-            flow.config_entry=NS(data=data,options=options)
+            flow.config_entry=NS(data={**data,"primary_label":"原账户"},options=options)
             before=dict(options)
-            self.assertFalse(independent_enabled(flow.config_entry))
             for submitted in (None,{"manage_bindings":True},{"independent_native":True}):
-                self.assertEqual(await flow.async_step_init(submitted),{"reason":"migration_required"})
+                form=await flow.async_step_init(submitted)
+                self.assertEqual(form["menu_options"],["basic","bindings","history","runtime_diagnostics"])
+                self.assertNotIn("data",form)
+            self.assertEqual(effective_settings(flow.config_entry)["primary_label"],"原账户")
             self.assertEqual(flow.config_entry.options,before)
 
     async def test_new_install_defaults_to_native_and_no_rollback_switch(self):
-        from nexora_menu_test.runtime_mode import independent_enabled,native_options,effective_settings
+        from nexora_menu_test.runtime_mode import native_options,effective_settings
         flow=load_flow()()
-        flow.config_entry=NS(data={"independent_native_default":True,"primary_label":"原账户"},
+        flow.config_entry=NS(data={"primary_label":"原账户"},
                              options={"native_lights":False,"other":"keep"})
-        self.assertTrue(independent_enabled(flow.config_entry))
         form=await flow.async_step_init()
         self.assertEqual(form["step_id"],"init")
         self.assertEqual(form["menu_options"],["basic","bindings","history","runtime_diagnostics"])
@@ -76,15 +77,15 @@ class NativeOptions(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(native_options(flow.config_entry.options),{"other":"keep"})
         self.assertEqual(effective_settings(flow.config_entry)["primary_label"],"原账户")
 
-    async def test_alpha9_explicit_cutover_marker_remains_valid(self):
-        from nexora_menu_test.runtime_mode import independent_enabled,native_options
-        flow=load_flow()()
-        flow.config_entry=NS(data={},options={"independent_native":True,
-            "native_lights":True,"history_sgcc_primary":"1234","other":"keep"})
-        self.assertTrue(independent_enabled(flow.config_entry))
-        self.assertEqual((await flow.async_step_init())["step_id"],"init")
-        self.assertEqual(native_options(flow.config_entry.options),
-            {"independent_native":True,"history_sgcc_primary":"1234","other":"keep"})
+    async def test_beta2_options_override_data_without_cutover_dependency(self):
+        from nexora_menu_test.runtime_mode import effective_settings,validate_setup_settings
+        entry=NS(entry_id="entry",data={"fallback_agent":"old","primary_label":"old",
+            "independent_native_default":True},options={"independent_native":True,
+            "fallback_agent":"new","primary_label":"new","history_sgcc_primary":"1234","other":"keep"})
+        before=dict(entry.options)
+        result=validate_setup_settings(effective_settings(entry),entry.entry_id)
+        self.assertEqual((result["fallback_agent"],result["primary_label"]),("new","new"))
+        self.assertEqual(entry.options,before)
 
     async def test_native_basic_and_history_have_separate_entries(self):
         flow=load_flow()()
@@ -141,8 +142,7 @@ class NativeOptions(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(form["errors"]["base"],"invalid_label")
         result=await flow.async_step_user({"fallback_agent":"conversation.home_assistant","primary_label":" Home "})
         self.assertEqual(result["data"],{"fallback_agent":"conversation.home_assistant",
-            "primary_label":"Home","secondary_label":"第二账户","secondary":"",
-            "independent_native_default":True})
+            "primary_label":"Home","secondary_label":"第二账户","secondary":""})
         flow._async_current_entries=lambda:(object(),)
         self.assertEqual(await flow.async_step_user(),{"reason":"already_configured"})
 
@@ -171,11 +171,15 @@ class NativeOptions(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(bad["errors"]["fallback_agent"],"invalid_agent")
         self.assertNotIn("bad",bad["data_schema"][("fallback_agent","missing")])
 
-    async def test_beta_menu_entries_reject_unmigrated_direct_calls(self):
-        flow=load_flow()()
-        flow.config_entry=NS(data={},options={})
-        for step in (flow.async_step_basic,flow.async_step_bindings,flow.async_step_history):
-            self.assertEqual(await step(),{"reason":"migration_required"})
+    async def test_rc_setup_settings_validation_without_mode_marker(self):
+        from nexora_menu_test.runtime_mode import validate_setup_settings
+        good={"fallback_agent":"conversation.home_assistant","primary_label":"Home"}
+        self.assertEqual(validate_setup_settings(good,"entry"),good)
+        for override in ({"fallback_agent":""},{"fallback_agent":"entry"},
+                         {"primary_label":""},{"primary_label":3},{"secondary_label":None},
+                         {"secondary":"a"*41}):
+            with self.assertRaises(ValueError):
+                validate_setup_settings({**good,**override},"entry")
 
     async def test_beta_diagnostics_page_is_read_only(self):
         flow=load_flow()()

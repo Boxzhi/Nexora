@@ -240,7 +240,7 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
                                   ({},{"independent_native":1})):
                 old=NS(entry_id="old",data=data,options=options)
                 with patch.object(actual_editor,"get_editor",side_effect=AssertionError("legacy storage accessed")):
-                    with self.assertRaisesRegex(exceptions.ConfigEntryError,"v1.0.0-alpha.9"):
+                    with self.assertRaisesRegex(exceptions.ConfigEntryError,"Invalid Nexora account or fallback settings"):
                         await integration.async_setup_entry(hass,old)
                 self.assertFalse(installed)
                 self.assertEqual(updates,[])
@@ -248,13 +248,21 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(await integration.async_setup_entry(hass,entry))
                 agent=installed["entry"]
                 self.assertEqual(len(agent.menu.capabilities),443)
-                self.assertEqual(updates,[{"history_crcgas":True,"other":"keep"}])
+                self.assertEqual(updates,[])
+                self.assertEqual(entry.options,{"native_lights":True,"native_home":False,"history_crcgas":True,"other":"keep"})
                 self.assertIsInstance(agent,a.ConversationRouter)
                 self.assertNotIn("nexora_menu_test.legacy_agent",sys.modules)
                 self.assertNotIn("template_schema_verified",agent.capability_snapshot())
                 for name in ("resolver","_resolve_lock","native_lights","native_appliances","native_utilities","native_home"):
                     self.assertFalse(hasattr(agent,name),name)
                 self.assertTrue(await integration.async_unload_entry(hass,entry))
+                self.runtime.closed=False
+                fresh=NS(entry_id="fresh",data={**SET,"fallback_agent":"fallback"},options={},
+                    async_on_unload=lambda cb:None,add_update_listener=lambda cb:cb)
+                self.assertTrue(await integration.async_setup_entry(hass,fresh))
+                self.assertEqual(len(installed["fresh"].menu.capabilities),443)
+                self.assertEqual(updates,[])
+                self.assertTrue(await integration.async_unload_entry(hass,fresh))
         self.assertTrue(self.runtime.closed)
         self.assertFalse(installed)
 

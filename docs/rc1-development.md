@@ -85,3 +85,20 @@ will be revised in phases 6–7 around the confirmed two installation paths.
 Phase 2 modifies only this document in the RC branch. Run full CI on the
 exact new SHA before phase 3. Main validation is also checked separately
 when triggered by the fast-forward.
+
+## Phase 3A — single-runtime setup
+
+Phase 2 RC CI #46856869572 and main CI #46856761724 passed. Remove
+the Alpha cutover marker as an active setup/options gate, including the
+twelve config-flow checks and obsolete translations. New installations
+do not create the marker. Existing Beta.2 data/options remain unmodified
+on startup; basic options continue overriding entry data. Require valid
+current fallback/account settings (including no self fallback) rather than
+a historical mode flag. Keep binding schema, discovery, history sources and
+all four Native providers unchanged. Existing explicit option-save filtering
+of obsolete switches is retained for now; no automatic cleanup write.
+Replace historical cutover assertions with single-runtime, configuration
+validation and preservation regressions. Fresh and Beta.2 entry setup/unload
+are tested through HA-free doubles. No live claim until RC acceptance.
+Remaining legacy import, retired history role handling and lifecycle audit
+are separate phase 3 work; CI pending.

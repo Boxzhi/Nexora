@@ -1,40 +1,30 @@
 """Nexora independent conversation agent."""
 import json
-import logging
 from pathlib import Path
 
 from homeassistant.components import conversation
 from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
 
 from .menu import Menu
-from .runtime_mode import independent_enabled,effective_settings,native_options
+from .runtime_mode import effective_settings,validate_setup_settings
 
 DOMAIN = "nexora"
-_LOGGER = logging.getLogger(__name__)
 
 def load_catalogs():
-    """Only the built-in catalogs are used by the Beta runtime."""
+    """Only the built-in catalogs are used by the Native runtime."""
     return [json.loads(p.read_text(encoding="utf-8"))
             for p in sorted((Path(__file__).parent/"catalogs").glob("*.json"))]
 
 async def async_setup_entry(hass, entry):
-    # A compatibility entry must be migrated on Alpha.9. Never guess its
-    # configuration, write a cutover marker or silently expose an empty menu.
-    if not independent_enabled(entry):
-        raise ConfigEntryError(
-            "Nexora requires independent Native migration before Beta.1. "
-            "Return to v1.0.0-alpha.9, confirm bindings and history sources, "
-            "enable independent Native mode, and verify queries before upgrading."
-        )
-    return await _async_setup_independent(hass,entry)
-
-async def _async_setup_independent(hass,entry):
+    try:
+        settings=validate_setup_settings(effective_settings(entry),entry.entry_id)
+    except (TypeError,ValueError,KeyError) as err:
+        raise ConfigEntryError("Invalid Nexora account or fallback settings") from err
     from .independent_agent import IndependentAgent
     from .independent import IndependentRuntime
     from .discovery.provider_editor import get_editor
     from .scene_layout import build_layout
     try:
-        settings=effective_settings(entry)
         settings["secondary"]=settings.get("secondary") or settings.get("secondary_label") or "第二账户"
         catalogs=await hass.async_add_executor_job(load_catalogs)
         menu=Menu(catalogs,settings=settings)
@@ -44,11 +34,7 @@ async def _async_setup_independent(hass,entry):
         agent=IndependentAgent(hass,entry.entry_id,menu,settings["fallback_agent"],runtime)
     except (ValueError,TypeError,KeyError,OSError) as err:
         raise ConfigEntryNotReady("Invalid independent Nexora configuration") from err
-    # Remove only obsolete switches after successful native setup, before
-    # registering our reload listener. Keep the cutover marker and all data.
-    options=native_options(entry.options)
-    if options!=dict(entry.options):
-        hass.config_entries.async_update_entry(entry,options=options)
+    # Setup must not rewrite persisted configuration or binding choices.
     conversation.async_set_agent(hass,entry,agent)
     entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
     return True
