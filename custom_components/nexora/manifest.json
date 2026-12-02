@@ -2,6 +2,7 @@
   "domain": "nexora",
   "name": "Nexora",
   "after_dependencies": [
+    "intent_script",
     "recorder"
   ],
   "codeowners": [

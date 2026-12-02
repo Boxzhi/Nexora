@@ -49,3 +49,24 @@ Real HA migration UI and unloaded-handler behavior still need verification.
 The previous batch passed 706 Python and 13 JS tests, 441 Native executions
 and 149+149 scenes; Hassfest passed. HACS Topics and Brands remain outstanding.
 This batch requires its own CI before beginning empty-install work.
+
+### Batch 2 correction
+
+CI #46823522042 ran 709 Python tests with one new fixture error.
+The history-source suggestion requires an ACTIVE, reviewed binding,
+but the new test used a CANDIDATE produced by proposal(). The fixture
+now explicitly tests rejection of the candidate and acceptance of the
+active binding; the production guard is unchanged.
+
+Hassfest correctly requires intent_script in after_dependencies while
+the opt-in migration tool imports ScriptIntentHandler. Restore this
+optional ordering declaration and its test. Do not circumvent HA's
+dependency validation via dynamic import or suppress the check.
+This supersedes the removal of the ordering declaration described
+above. The integration still runs without Intent Script installed or
+configured; normal setup and editor opens do not inspect its handlers.
+Removing this remaining optional dependency requires retiring or
+redesigning the migration tool, not merely deleting a manifest field.
+Native execution modules remain outside the installation package.
+No new business logic changes. Await a complete independent CI run
+before continuing to the empty-install stage.
