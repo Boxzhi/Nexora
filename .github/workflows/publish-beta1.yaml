@@ -1,0 +1,62 @@
+name: Publish verified Nexora Beta.1
+on:
+  push:
+    branches: ['release/v1.0.0-beta.1-publish']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    if: github.repository == 'Boxzhi/Nexora'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: Boxzhi/Nexora
+      TARGET: '8526c61084ba8f63cfa51bbf37f0b97e36a77091'
+      TAG: 'v1.0.0-beta.1'
+    steps:
+      - name: Verify fixed release target and successful validation
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/commits/dev%2Fv1.0.0-beta.1" --jq .sha)" = "$TARGET"
+          test "$(gh api "repos/$GH_REPO/actions/runs/46836681127" --jq '.head_sha + ":" + .conclusion')" = "$TARGET:success"
+          test "$(gh api "repos/$GH_REPO/contents/custom_components/nexora/manifest.json?ref=$TARGET" --jq .content | base64 -d | jq -r .version)" = "1.0.0-beta.1"
+          refs="$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq "[.[] | select(.ref == \"refs/tags/$TAG\")] | length")"
+          if [ "$refs" != 0 ]; then
+            test "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" = "$TARGET"
+          fi
+      - name: Publish pre-release at the validated commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/beta1-notes.md" <<'NOTES'
+          ## Nexora v1.0.0-beta.1
+
+          首个 Beta 预发行版本，单一 Native 只读查询架构。
+
+          - 移除生产环境旧 Legacy 执行模块，保留可选的旧映射导入。
+          - 优化全新安装、候选批量确认、通用发现及原生配置菜单。
+          - 重构分类设备绑定及历史数据源配置、核验。
+          - 新增运行诊断、十类耗时统计与异常分类，不新增历史数据库或持久缓存。
+          - 完善中英文文档、升级指南、HACS Topics 与 Brands。
+
+          ### 自动化验收
+
+          Python 734/734；JavaScript 13/13；Native 441/441（2项预期隐藏）；数字菜单及自然语言各149/149（1项预期隐藏）；Hassfest通过；HACS 10/10。无新增回归错误。
+
+          [完整 CI #46836681127](https://github.com/Boxzhi/Nexora/actions/runs/46836681127) · [固定发布提交](https://github.com/Boxzhi/Nexora/commit/8526c61084ba8f63cfa51bbf37f0b97e36a77091)
+
+          ### 安装与迁移
+
+          最低 HA Core 2026.11.3。已完成独立 Native 迁移的 Alpha.9 用户保留绑定、排除及历史源配置，无需重复导入或恢复已移除的 YAML。未迁移用户须先在 Alpha.9 完成独立迁移与实机核验。真实 HA 环境仍需实机验收；尚无实机性能提升结论。
+
+          [安装及迁移指南](https://github.com/Boxzhi/Nexora/blob/8526c61084ba8f63cfa51bbf37f0b97e36a77091/docs/beta1-install-migration.md) · [实机验收](https://github.com/Boxzhi/Nexora/blob/8526c61084ba8f63cfa51bbf37f0b97e36a77091/docs/beta1-release-acceptance.md) · [发布说明](https://github.com/Boxzhi/Nexora/blob/8526c61084ba8f63cfa51bbf37f0b97e36a77091/docs/beta1-release-notes.md)
+          NOTES
+          if ! gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$GH_REPO" --target "$TARGET" --title "Nexora $TAG" --prerelease --latest=false --notes-file "$RUNNER_TEMP/beta1-notes.md"
+          fi
+          test "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" = "$TARGET"
+          test "$(gh api "repos/$GH_REPO/releases/tags/$TAG" --jq '.prerelease and (.draft | not)')" = true
+          gh release view "$TAG" --repo "$GH_REPO" --json url,tagName,isPrerelease,isDraft
