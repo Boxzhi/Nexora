@@ -23,15 +23,15 @@ that local fallback protection provides authorization.
 | Phase | Scope | Exit gate |
 | --- | --- | --- |
 | 1 | Acceptance archive and branch baseline | Documentation-only diff, immutable release verified, full CI |
-| 2 | Branch and repository layout | Compare default branch and release installation, legacy migration prerequisites and workflow triggers; document safe synchronization decision before changing main |
+| 2 | Branch and repository layout | Synchronize main to the verified Beta.2 release by fast-forward; audit branch/workflow isolation and installation guidance |
 | 3 | Architecture and code | Audit lifecycle, async cancellation, storage, errors, redundant code, dependency and permission boundaries; focused regressions for fixes |
 | 4 | Natural language and menu | Inventory contracts, collision and date/follow-up tests; preserve information and equivalent execution |
 | 5 | Configuration and UI | Preserve fields, binding persistence and selectors; improve wording, order, diagnostics; validate actual HA form contracts |
-| 6 | Installation and lifecycle | Fresh install, legacy migration, Beta.2 upgrade, reload/unload/remove and reinstall; distinguish mocked tests from live evidence |
+| 6 | Installation and lifecycle | Fresh install, Beta.2 upgrade, reload/unload/remove and reinstall; distinguish mocked tests from live evidence |
 | 7 | Docs and HACS readiness | Review current upstream submission requirements; public-safe docs and brand assets, license, manifest and HACS metadata; prepare application separately |
 | 8 | Versioned candidate and CI | Set RC.1 versions and probes, review exact release SHA, complete unchanged or stronger CI; no relaxed acceptance |
 | 9 | RC.1 pre-release and live acceptance | Verify tag/manifest/CI and pre-release metadata; real HA and WeChat tests, no unverified live claims |
-| 10 | Stable release assessment | Review blockers, upgrade compatibility, security and documentation; separate decision to publish stable and submit HACS application |
+| 10 | Stable release assessment | Review blockers, fresh installation and Beta.2/RC upgrade compatibility, security and documentation; separate decision to publish stable and submit HACS application |
 
 Each code phase requires an explicit diff review, relevant focused tests and
 full CI on the exact branch head before proceeding. Failed CI blocks the
@@ -48,3 +48,40 @@ commits, as observed before this phase. Archive only anonymized aggregate
 acceptance results, not household data or raw reports. Create the RC branch
 from the validated tag, preserving production files, tests, workflow and
 prior tags. Phase 1 CI must succeed before phase 2.
+
+## Phase 2 — repository synchronization and supported installation paths
+
+Phase 1 validation [#46855882759](https://github.com/Boxzhi/Nexora/actions/runs/46855882759)
+succeeded (tests, HACS, Hassfest) at `eb987cec59bcb6e8cff6d5fdb6d4ec816699b852`.
+
+The maintainer confirmed on 2026-12-02 that there are no users of earlier
+versions and the only current installation runs Beta.2. Accordingly, RC.1
+acceptance covers fresh installation and upgrades from Beta.2, not Alpha,
+Beta.1 or 0.x migration. No new compatibility adapters or migration schemes
+for those earlier versions are required. Existing legacy gate and optional
+import are not removed in this documentation phase; their purpose and
+possible removal will be reviewed in architecture/lifecycle audit. Rejecting
+malformed state is distinct from supporting old releases. Retain published
+tags and historical migration documents as records, not required RC steps.
+
+Main moved from `33839eecc007f6a804fe900d4fd51e81e543e645` (0.3.1)
+to `4907d457dafc47c026cac1f0d1e5d4d1dad232e5` (Beta.2) by verified
+fast-forward, 222 commits ahead and none behind, without force. Main now
+matches the accepted published release exactly. The RC development branch
+remains separate, and no RC release or version bump occurs in this phase.
+There is no stable release yet. Normal installations should select the
+published compatible version explicitly.
+
+Repository review: the current main and RC branch contain only the validation
+workflow under .github/workflows. The inspected Beta.1, Beta.2 and Alpha.9
+publisher branches have distinct branch-scoped release workflows; the
+Beta.1/Beta.2 workflows verify pinned target, manifest and successful CI.
+Do not merge these publishing branches into main or RC. Historical branch
+cleanup is nonessential and no branch or tag is deleted. Keep main at the
+validated release until a new candidate has passed its gates and the
+maintainer approves synchronization. RC documentation and install guidance
+will be revised in phases 6–7 around the confirmed two installation paths.
+
+Phase 2 modifies only this document in the RC branch. Run full CI on the
+exact new SHA before phase 3. Main validation is also checked separately
+when triggered by the fast-forward.
