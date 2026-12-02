@@ -225,3 +225,13 @@ binding class identity. No production Jinja imports allowed by the new AST
 test. This does not alter HA's own Jinja dependency or runtime providers,
 capability catalog or persisted storage. Remaining legacy Resolver/executor
 and unused helpers are reviewed in 3E.3. Full CI pending.
+
+### Phase 3E.2b corrective review
+
+CI #46862874767 passed HACS and Hassfest; Python ran 743 entries with
+742 passing and one failed module import. The history_sources test module
+contains 14 tests and still imported extract from the production Bindings
+model. Redirect only this historical fixture import to utility_templates.
+Expected full Python count is 756; no production changes, no altered test
+assertions, and no removed coverage. JS was not reached. Full CI is required
+before phase 3E.3.

@@ -10,7 +10,7 @@ from types import SimpleNamespace as NS
 from test_v100_utility_parity import NOW,Reader,SOURCE
 from nexora_menu_test.providers.utilities import history_sources as s
 from nexora_menu_test.providers.utilities import provider,history
-from nexora_menu_test.providers.utilities.bindings import extract
+from nexora_menu_test.providers.utilities.utility_templates import extract
 from nexora_menu_test.providers.utilities.contract import Request
 
 def db_digest(path):
