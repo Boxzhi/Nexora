@@ -121,3 +121,36 @@ class AuditTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(legacy.speech,direct.speech,(c["id"],mode,now))
                     comparisons+=1
         self.assertGreater(comparisons,1000)
+
+    async def test_alpha9_direct_audit_is_opt_in_and_never_claims_parity(self):
+        config=SourceConfig((("j","1234"),))
+        async def sgcc(suffix):
+            return {"daily":D,"monthly":M}
+        sources=HistorySources(config,sgcc,None,clock=lambda:NOW)
+        class Reader:
+            async def async_read(self,ref):
+                return old([],[],"unavailable")
+        refs={"h.j":EntityRef("sensor.cache")}
+        legacy=await a.audit_sources(config,sources,Reader(),refs)
+        self.assertEqual(legacy[0].status,"cache_unavailable")
+        report=(await a.audit_sources(config,sources,Reader(),refs,allow_direct=True))[0]
+        self.assertEqual(report.status,"source_ready")
+        self.assertFalse(report.exact)
+        self.assertEqual([p.source_rows for p in report.parts],[2,1])
+        for daily,monthly,status in (([],M,"source_empty_or_partial"),
+                (D+D[:1],M,"source_duplicates"),
+                ([{"period":"bad","usage":1}],M,"source_invalid")):
+            self.assertEqual(a.inspect_direct("h.j",direct(daily,monthly),"missing").status,status)
+
+    async def test_alpha9_direct_audit_cannot_hide_a_recovered_cache(self):
+        config=SourceConfig((("j","1234"),))
+        async def sgcc(suffix):
+            return {"daily":D,"monthly":M}
+        sources=HistorySources(config,sgcc,None,clock=lambda:NOW)
+        class Reader:
+            count=0
+            async def async_read(self,ref):
+                self.count+=1
+                return old([],[],"unavailable") if self.count==1 else old(D,M)
+        r=await a.audit_sources(config,sources,Reader(),{"h.j":EntityRef("sensor.cache")},allow_direct=True)
+        self.assertEqual(r[0].status,"cache_changed_during_read")

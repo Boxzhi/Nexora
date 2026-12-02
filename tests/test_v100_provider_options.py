@@ -135,3 +135,37 @@ class ProviderOptionsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(form["description_placeholders"]["preserved"],"1")
         self.assertEqual(form["data_schema"],{})
         self.assertEqual(self.backend.writes,1)
+
+    async def test_alpha9_retire_history_is_confirmed_and_rechecks_source(self):
+        from dataclasses import replace
+        from nexora_menu_test.core.bindings import BindingOrigin,BindingDisposition,BindingSnapshot,EntityRef
+        from nexora_menu_test.discovery.provider_roles import proposal
+        from nexora_menu_test.discovery.storage import encode
+        from nexora_menu_test.providers.utilities.history_audit import AuditReport
+        b=replace(proposal("utility.e.j",{"balance":(EntityRef("sensor.balance"),),
+            "history":(EntityRef("sensor.luxe_utility_electricity_jinghuafu"),)},BindingOrigin.CONFIRMED),
+            disposition=BindingDisposition.ACTIVE)
+        self.backend.data=encode(BindingSnapshot(1,(b,)))
+        self.flow.config_entry=NS(data={"independent_native_default":True},
+            options={"history_sgcc_primary":"1234","other":"keep"})
+        self.flow._binding_view=await self.editor.async_open()
+        ready=True
+        async def preview(config):
+            return (AuditReport("h.j","source_ready" if ready else "source_error","unavailable"),)
+        self.flow._history_preview=preview
+        form=await self.flow.async_step_binding_action({"action":"retire_history"})
+        self.assertEqual(form["step_id"],"retire_history")
+        self.assertIn("sensor.luxe_utility_electricity_jinghuafu",form["description_placeholders"]["roles"])
+        self.assertEqual(self.backend.writes,0)
+        denied=await self.flow.async_step_retire_history({"confirm":False})
+        self.assertEqual(denied["errors"]["base"],"binding_confirm_required")
+        ready=False
+        denied=await self.flow.async_step_retire_history({"confirm":True})
+        self.assertEqual(denied["errors"]["base"],"binding_save_failed")
+        self.assertEqual(self.backend.writes,0)
+        ready=True
+        result=await self.flow.async_step_retire_history({"confirm":True})
+        self.assertEqual(result["data"],self.flow.config_entry.options)
+        self.assertEqual(self.backend.writes,1)
+        self.assertEqual(self.editor.storage.snapshot.bindings[0].entities_for("balance"),b.entities_for("balance"))
+        self.assertFalse(self.editor.storage.snapshot.bindings[0].entities_for("history"))

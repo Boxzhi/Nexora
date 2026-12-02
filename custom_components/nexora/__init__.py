@@ -7,7 +7,7 @@ from homeassistant.components import conversation
 from homeassistant.exceptions import ConfigEntryNotReady
 
 from .menu import Menu
-from .runtime_mode import independent_enabled
+from .runtime_mode import independent_enabled,effective_settings,native_options
 
 DOMAIN = "nexora"
 _LOGGER = logging.getLogger(__name__)
@@ -93,16 +93,21 @@ async def _async_setup_independent(hass,entry):
     from .discovery.provider_editor import get_editor
     from .scene_layout import build_layout
     try:
-        settings=dict(entry.data)
+        settings=effective_settings(entry)
         settings["secondary"]=settings.get("secondary") or settings.get("secondary_label") or "第二账户"
         catalogs=await hass.async_add_executor_job(load_catalogs,None)
         menu=Menu(catalogs,settings=settings)
         menu.install_scene_layout(build_layout(menu))
         editor=get_editor(hass,entry.entry_id)
         runtime=await hass.async_add_executor_job(IndependentRuntime.from_hass,hass,entry,editor,settings)
-        agent=IndependentAgent(hass,entry.entry_id,menu,entry.data["fallback_agent"],runtime)
+        agent=IndependentAgent(hass,entry.entry_id,menu,settings["fallback_agent"],runtime)
     except (ValueError,TypeError,KeyError,OSError) as err:
         raise ConfigEntryNotReady("Invalid independent Nexora configuration") from err
+    # Remove only obsolete switches after successful native setup, before
+    # registering our reload listener. Keep the cutover marker and all data.
+    options=native_options(entry.options)
+    if options!=dict(entry.options):
+        hass.config_entries.async_update_entry(entry,options=options)
     conversation.async_set_agent(hass,entry,agent)
     entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
     return True

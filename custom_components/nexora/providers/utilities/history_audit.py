@@ -140,7 +140,23 @@ def compare(role,old,direct,*,after=None,check_stability=False):
         status="equal"
     return AuditReport(role,status,state,parts)
 
-async def audit_sources(config,sources,reader,cache_refs):
+def inspect_direct(role,direct,cache_state):
+    """Source health only: never assert parity with a missing cache."""
+    if role not in PARTS or direct.role!=role:
+        raise ValueError("Invalid audit role")
+    if direct.status!="ready":
+        return AuditReport(role,"source_"+direct.status,cache_state)
+    try:
+        parts=tuple(_part(part,(),direct.attr(role,part)) for part in PARTS[role])
+    except (ValueError,TypeError,KeyError,OverflowError):
+        return AuditReport(role,"source_invalid",cache_state)
+    status=("source_invalid" if any(p.source_invalid_rows for p in parts) else
+            "source_duplicates" if any(p.source_duplicate_periods for p in parts) else
+            "source_empty_or_partial" if not all(p.source_rows for p in parts) else
+            "source_ready")
+    return AuditReport(role,status,cache_state,parts)
+
+async def audit_sources(config,sources,reader,cache_refs,*,allow_direct=False):
     """Before/after legacy snapshot check; no refresh service or source writes."""
     session=sources.session()
     out=[]
@@ -151,7 +167,15 @@ async def audit_sources(config,sources,reader,cache_refs):
         before=await reader.async_read(ref) if ref else None
         direct=await session.async_read(role)
         after=await reader.async_read(ref) if ref else None
-        out.append(compare(role,before,direct,after=after,check_stability=True))
+        report=compare(role,before,direct,after=after,check_stability=True)
+        if allow_direct and report.status=="cache_unavailable" and report.cache_state in ("missing","unknown","unavailable","error"):
+            before_state=before.state if before is not None else None
+            after_state=after.state if after is not None else None
+            if before_state==after_state:
+                report=inspect_direct(role,direct,report.cache_state)
+            else:
+                report=AuditReport(role,"cache_changed_during_read",report.cache_state)
+        out.append(report)
     return tuple(out)
 
 def config_from_options(options):
@@ -194,8 +218,8 @@ def legacy_cache_refs(view):
             result[role]=refs[0]
     return result
 
-async def async_preview(hass,view,config):
+async def async_preview(hass,view,config,*,allow_direct=False):
     import asyncio
     sources=HistorySources.from_hass(hass,config)
     async with asyncio.timeout(15):
-        return await audit_sources(config,sources,HAEntityReader.from_hass(hass),legacy_cache_refs(view))
+        return await audit_sources(config,sources,HAEntityReader.from_hass(hass),legacy_cache_refs(view),allow_direct=allow_direct)

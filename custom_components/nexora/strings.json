@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Nexora",
-        "description": "Select the existing fallback agent. Secondary account sentence alias must already exist in your installed intent library. Leave it blank to hide secondary-account queries.",
+        "description": "Enter a fallback conversation agent ID and electricity account names. A blank secondary alias uses its display name. Configure bindings and history sources after setup.",
         "data": {
           "fallback_agent": "Fallback conversation agent ID",
           "primary_label": "Primary electricity account label",
@@ -24,19 +24,19 @@
     "step": {
       "init": {
         "title": "Nexora query backend",
-        "description": "Unified native mode uses confirmed bindings and history sources for all four modules without YAML. Existing installations should import and verify bindings and sources before enabling it. Disabling restores legacy compatibility; old switches apply only there. All callers are treated equally. General AI conversations use the fallback agent; unmatched live household queries and controls are not forwarded.",
+        "description": "Migration compatibility mode. Import and verify bindings and history sources before enabling unified Native queries. After enabling, the legacy rollback switch is no longer offered; unmigrated entries may continue using their existing backend. Ordinary conversations use the fallback agent; unmatched live household queries and controls are not forwarded.",
         "data": {
           "native_lights": "Enable native light queries (Alpha)",
           "native_appliances": "Enable native appliance queries (Alpha)",
           "native_utilities": "Enable native utility queries (Alpha)",
           "native_home": "Enable native home status queries (Alpha)",
           "manage_bindings": "Manage device bindings (preview)",
-          "independent_native": "Unified native queries (disable for legacy compatibility)"
+          "independent_native": "Enable unified Native queries (migration verified)"
         }
       },
       "binding_action": {
         "title": "Device binding management",
-        "description": "Choose an action and a semantic group. Legacy import does not require a group. Saved bindings are not yet used by live queries.",
+        "description": "Choose an action and a semantic group. Legacy import and retiring obsolete history cache roles do not require a group. Saved bindings are used by unified Native queries.",
         "data": {
           "action": "Action",
           "group": "Role group"
@@ -219,11 +219,39 @@
         }
       },
       "history_confirm": {
-        "title": "History source comparison",
-        "description": "{report}\n\nold-only counts records missing from the source; changed periods have different content. equal means nonempty exact parity; other results need review. Confirmation saves source selectors only; it does not switch execution or authorize YAML removal.",
+        "title": "History source verification",
+        "description": "{report}\n\nWhen a usable old cache exists, records are compared; equal means exact nonempty parity. source_ready means nonempty direct-source records without duplicates or invalid values, not cache parity. Review other results. Confirmation saves source selectors only and does not delete files or data.",
         "data": {
           "confirm": "Confirm source configuration"
         }
+      },
+      "native_settings": {
+        "title": "Nexora settings",
+        "description": "Unified Native queries are enabled. Choose the settings to edit. Normal queries do not require external YAML.",
+        "data": {
+          "action": "Settings"
+        }
+      },
+      "basic": {
+        "title": "Basic settings",
+        "description": "Edit the fallback agent and electricity account names. A blank secondary alias uses its display name. Device bindings and history sources are unchanged.",
+        "data": {
+          "fallback_agent": "Fallback conversation agent ID",
+          "primary_label": "Primary electricity account name",
+          "secondary_label": "Secondary electricity account name",
+          "secondary": "Secondary account alias (optional)"
+        }
+      },
+      "retire_history": {
+        "title": "Retire obsolete history cache roles",
+        "description": "{roles}\n\nDirect sources have nonempty records without duplicate periods or invalid values, and the old cache is unavailable. This removes only the listed binding roles, preserves other roles and exclusions, and does not delete entities, YAML or databases. Confirm only when the old cache mapping is no longer needed.",
+        "data": {
+          "confirm": "Confirm retirement of the listed roles"
+        }
+      },
+      "retire_history_noop": {
+        "title": "No eligible history cache roles",
+        "description": "No obsolete cache roles qualify for retirement. Direct source checks must pass, the old cache must be unavailable, and the account must retain other roles. Existing bindings are unchanged."
       }
     },
     "error": {
@@ -231,7 +259,9 @@
       "binding_confirm_required": "Explicit confirmation required",
       "binding_preview_changed": "Legacy mappings or validation results changed. Nothing was saved. Reopen the editor and review a new preview before confirming.",
       "binding_save_failed": "Save failed: check role, entity identity or revision; reopen the editor if needed.",
-      "history_invalid": "Invalid source configuration or overlapping account selectors."
+      "history_invalid": "Invalid source configuration or overlapping account selectors.",
+      "invalid_agent": "Fallback agent not found, or Nexora was selected as its own fallback.",
+      "invalid_label": "The primary account name must not be blank; account names and aliases must be at most 40 characters."
     },
     "abort": {
       "binding_unavailable": "Binding storage or inventory unavailable",

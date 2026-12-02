@@ -222,8 +222,14 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
             return fn(*args)
         hass=NS(config=NS(path=lambda *_:self.fail("local YAML path requested"),time_zone="UTC"),
                 async_add_executor_job=job)
+        updates=[]
         entry=NS(entry_id="entry",data={**SET,"fallback_agent":"fallback","independent_native_default":True},
-                 options={},async_on_unload=lambda cb:None,add_update_listener=lambda cb:cb)
+                 options={"native_lights":True,"native_home":False,"history_crcgas":True,"other":"keep"},
+                 async_on_unload=lambda cb:None,add_update_listener=lambda cb:cb)
+        def update_entry(entry,*,options):
+            updates.append(options)
+            entry.options=options
+        hass.config_entries=NS(async_update_entry=update_entry)
         with patch.dict(sys.modules,{"homeassistant":ha,"homeassistant.components":components,
             "homeassistant.exceptions":exceptions,"nexora_menu_test.agent":a,
             "nexora_menu_test.independent_agent":module,name:integration}):
@@ -232,6 +238,7 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(await integration.async_setup_entry(hass,entry))
                 agent=installed["entry"]
                 self.assertEqual(len(agent.menu.capabilities),443)
+                self.assertEqual(updates,[{"history_crcgas":True,"other":"keep"}])
                 self.assertIsInstance(agent,a.ConversationRouter)
                 self.assertNotIsInstance(agent,a.NexoraAgent)
                 for name in ("resolver","_resolve_lock","native_lights","native_appliances","native_utilities","native_home"):

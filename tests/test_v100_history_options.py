@@ -44,3 +44,18 @@ class HistoryOptionsTests(unittest.IsolatedAsyncioTestCase):
         f=await self.flow.async_step_history_config({"history_sgcc_primary":"1234"})
         self.assertIn("preview_failed",f["description_placeholders"]["report"])
         self.assertNotIn("data",f)
+
+    async def test_alpha9_native_history_source_summary_not_cache_parity(self):
+        from nexora_menu_test.providers.utilities.history_audit import inspect_direct
+        from test_v100_history_audit import direct,D,M
+        self.flow.config_entry=NS(data={"independent_native_default":True},options={"history_sgcc_primary":"1234","other":"keep"})
+        async def preview(config):
+            return (inspect_direct("h.j",direct(D,M),"unavailable"),)
+        self.flow._history_preview=preview
+        self.flow._history_base=dict(self.flow.config_entry.options)
+        f=await self.flow.async_step_history_config({"history_sgcc_primary":"1234"})
+        report=f["description_placeholders"]["report"]
+        self.assertIn("source_ready",report)
+        self.assertIn("daily: source=2, duplicates=0, invalid=0",report)
+        self.assertNotIn("old-only",report)
+        self.assertNotIn("new-only",report)

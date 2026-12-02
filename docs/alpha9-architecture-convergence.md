@@ -25,3 +25,30 @@ new identity restrictions or CN IM Hub changes.
 The new regression assertions exercise independent setup without the
 legacy resolver and bridge instances, and positive/negative grouped
 annual classification. Existing regression coverage remains required.
+
+## Second batch: independent options and history-role retirement
+
+The independent options entry now exposes basic settings, device bindings
+and history sources directly. Account names and fallback changes are
+whitelisted option overrides. Existing config-entry data, saved bindings,
+exclusions and unrelated options remain intact. After successful independent
+setup the four obsolete per-module switches are removed; the cutover
+marker is retained. Legacy installations retain their current mode until
+the user explicitly chooses the migration cutover. There is no automatic
+migration of an unreviewed legacy installation.
+
+After cache removal, history verification can inspect direct sources
+without asserting old-cache parity. Nonempty valid parts without duplicate
+periods produce source_ready; invalid, duplicate or empty parts remain
+explicit limitations. The retirement action only considers the exact three
+bundled old cache role/entity pairs when their configured direct sources
+pass and the cache is unavailable. It requires a reviewed, explicit
+confirmation and rechecks source health, source configuration and binding
+revision before committing. It preserves other roles, group identity and
+exclusions; history-only groups and custom mappings are retained. No files,
+entity registry entries or historical records are deleted.
+
+The legacy import entry and optional intent-script ordering remain for
+unmigrated installations. Removing all compatibility execution and migration
+artifacts is still a separate decision; this batch does not pretend they
+are gone. No release has been prepared by this batch.

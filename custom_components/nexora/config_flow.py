@@ -2,7 +2,7 @@
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.components import conversation
-from .runtime_mode import independent_enabled
+from .runtime_mode import independent_enabled,native_options,effective_settings,BASIC_KEYS
 
 class ConfigFlow(config_entries.ConfigFlow, domain="nexora"):
     VERSION = 1
@@ -39,6 +39,8 @@ class ConfigFlow(config_entries.ConfigFlow, domain="nexora"):
 
 class NexoraOptionsFlow(config_entries.OptionsFlow):
     async def async_step_init(self,user_input=None):
+        if independent_enabled(self.config_entry):
+            return await self.async_step_native_settings(user_input)
         if user_input is not None:
             if user_input.get("manage_bindings") is True:
                 # Binding management is a separate transaction; do not change
@@ -48,23 +50,14 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
                 except (ValueError,TypeError,RuntimeError,OSError):
                     return self.async_abort(reason="binding_unavailable")
                 return await self.async_step_binding_action()
-            if independent_enabled(self.config_entry):
-                # Unified mode has no per-module switches. Preserve the old
-                # options only for an explicit rollback during migration.
-                return self.async_create_entry(title="",data={**self.config_entry.options,
-                    "independent_native":user_input.get("independent_native",True) is True})
             # Preserve unrelated current options.
-            return self.async_create_entry(title="",data={**self.config_entry.options,
+            options={**self.config_entry.options,
                 "native_lights":user_input["native_lights"] is True,
                 "native_appliances":user_input["native_appliances"] is True,
                 "native_utilities":user_input["native_utilities"] is True,
                 "native_home":user_input["native_home"] is True,
-                **({"independent_native":user_input["independent_native"] is True} if "independent_native" in user_input else {})})
-        if independent_enabled(self.config_entry):
-            return self.async_show_form(step_id="init",data_schema=vol.Schema({
-                vol.Optional("manage_bindings",default=False):bool,
-                vol.Optional("independent_native",default=True):bool,
-            }))
+                **({"independent_native":user_input["independent_native"] is True} if "independent_native" in user_input else {})}
+            return self.async_create_entry(title="",data=native_options(options) if options.get("independent_native") is True else options)
         return self.async_show_form(step_id="init",data_schema=vol.Schema({
             vol.Required("native_lights",default=self.config_entry.options.get("native_lights",False)):bool,
             vol.Required("native_appliances",default=self.config_entry.options.get("native_appliances",False)):bool,
@@ -74,12 +67,59 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
             vol.Optional("independent_native",default=self.config_entry.options.get("independent_native",False)):bool
         }))
 
+    async def async_step_native_settings(self,user_input=None):
+        errors={}
+        if user_input is not None:
+            action=user_input.get("action")
+            if action=="basic":
+                self._basic_base=dict(self.config_entry.options)
+                return await self.async_step_basic()
+            if action in ("bindings","history"):
+                try:
+                    self._binding_view=await self._binding_editor().async_open()
+                except (ValueError,TypeError,RuntimeError,OSError):
+                    return self.async_abort(reason="binding_unavailable")
+                if action=="history":
+                    self._history_base=dict(self.config_entry.options)
+                    return await self.async_step_history_config()
+                return await self.async_step_binding_action()
+            errors["base"]="binding_invalid"
+        return self.async_show_form(step_id="native_settings",data_schema=vol.Schema({
+            vol.Required("action",default="bindings"):vol.In({"basic":"Basic / 基础配置","bindings":"Bindings / 设备绑定","history":"History / 历史数据源"})
+        }),errors=errors)
+
+    async def async_step_basic(self,user_input=None):
+        defaults={"fallback_agent":"conversation.home_assistant","primary_label":"主账户",
+                  "secondary_label":"第二账户","secondary":""}
+        settings=effective_settings(self.config_entry)
+        errors={}
+        if user_input is not None:
+            try:
+                if any(type(user_input.get(k,"")) is not str for k in BASIC_KEYS):
+                    raise ValueError("Invalid basic settings")
+                data={k:user_input.get(k,"").strip() for k in BASIC_KEYS}
+                agent=conversation.async_get_agent(self.hass,data["fallback_agent"])
+            except (KeyError,ValueError,TypeError):
+                agent=None
+            if agent is None or data["fallback_agent"]==self.config_entry.entry_id:
+                errors["fallback_agent"]="invalid_agent"
+            elif not data["primary_label"] or any(len(data[k])>40 for k in BASIC_KEYS[1:]):
+                errors["base"]="invalid_label"
+            elif dict(self.config_entry.options)!=self._basic_base:
+                errors["base"]="binding_save_failed"
+            else:
+                return self.async_create_entry(title="",data=native_options({**self._basic_base,**data}))
+        return self.async_show_form(step_id="basic",data_schema=vol.Schema({
+            (vol.Optional if k=="secondary" else vol.Required)(k,default=settings.get(k,defaults[k])):str for k in BASIC_KEYS
+        }),errors=errors)
+
     def _binding_editor(self):
         from .discovery.provider_editor import get_editor
         return get_editor(self.hass,self.config_entry.entry_id)
 
     def _binding_done(self):
-        return self.async_create_entry(title="",data=dict(self.config_entry.options))
+        options=dict(self.config_entry.options)
+        return self.async_create_entry(title="",data=native_options(options) if independent_enabled(self.config_entry) else options)
 
     def _entity_selector(self,domains,multiple):
         from homeassistant.helpers import selector
@@ -92,11 +132,14 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
         if user_input is not None:
             action=user_input.get("action")
             cid=user_input.get("group")
-            if action=="history":
+            if action=="history" and not independent_enabled(self.config_entry):
                 self._history_base=dict(self.config_entry.options)
                 return await self.async_step_history_config()
             if action=="import":
                 return await self.async_step_binding_import()
+            if action=="retire_history" and independent_enabled(self.config_entry):
+                self._retire_base=dict(self.config_entry.options)
+                return await self.async_step_retire_history()
             if action in ("edit","candidate","exclude","restore") and cid in GROUPS:
                 self._binding_group=cid
                 self._binding_action=action
@@ -114,7 +157,11 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
             choices[cid]=f"{cid} · {spec.name} [{status}]"
         actions={"edit":"Edit / 手动绑定","candidate":"Confirm candidate / 确认候选",
                  "exclude":"Exclude / 排除","restore":"Clear decision / 清除绑定决定",
-                 "import":"Import legacy / 导入旧映射","history":"History sources / 历史数据源"}
+                 "import":"Import legacy / 导入旧映射"}
+        if independent_enabled(self.config_entry):
+            actions["retire_history"]="Retire old cache roles / 清理废弃历史缓存角色"
+        else:
+            actions["history"]="History sources / 历史数据源"
         return self.async_show_form(step_id="binding_action",data_schema=vol.Schema({
             vol.Required("action",default="edit"):vol.In(actions),
             vol.Optional("group"):vol.In(choices),
@@ -303,7 +350,7 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
 
     async def _history_preview(self,config):
         from .providers.utilities.history_audit import async_preview
-        return await async_preview(self.hass,self._binding_view,config)
+        return await async_preview(self.hass,self._binding_view,config,allow_direct=independent_enabled(self.config_entry))
 
     async def async_step_history_config(self,user_input=None):
         from .providers.utilities.history_audit import config_from_options,source_defaults
@@ -345,15 +392,20 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
                 # Store only source selectors, never history data or reports.
                 # Preview status never authorizes switching the runtime or
                 # removing a user's original YAML configuration.
-                return self.async_create_entry(title="",data={**self._history_base,**self._history_selected})
+                options={**self._history_base,**self._history_selected}
+                return self.async_create_entry(title="",data=native_options(options) if independent_enabled(self.config_entry) else options)
         lines=[]
         for r in self._history_reports:
             lines.append(r.role+" · "+r.status+" · cache="+r.cache_state)
             for p in r.parts:
-                lines.append(f"  {p.part}: old={p.cache_rows}, source={p.source_rows}, "
-                    f"old-only={p.cache_only_rows}, new-only={p.source_only_rows}, "
-                    f"changed periods={p.changed_periods}, duplicates={p.cache_duplicate_periods}/{p.source_duplicate_periods}, "
-                    f"invalid={p.cache_invalid_rows}/{p.source_invalid_rows}")
+                if r.status in ("source_ready","source_invalid","source_duplicates","source_empty_or_partial"):
+                    lines.append(f"  {p.part}: source={p.source_rows}, "
+                        f"duplicates={p.source_duplicate_periods}, invalid={p.source_invalid_rows}")
+                else:
+                    lines.append(f"  {p.part}: old={p.cache_rows}, source={p.source_rows}, "
+                        f"old-only={p.cache_only_rows}, new-only={p.source_only_rows}, "
+                        f"changed periods={p.changed_periods}, duplicates={p.cache_duplicate_periods}/{p.source_duplicate_periods}, "
+                        f"invalid={p.cache_invalid_rows}/{p.source_invalid_rows}")
         if self._history_preview_failed:
             lines.append("preview_failed")
         elif not lines:
@@ -361,3 +413,46 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
         return self.async_show_form(step_id="history_confirm",data_schema=vol.Schema({
             vol.Required("confirm",default=False):bool
         }),description_placeholders={"report":"\n".join(lines)},errors=errors)
+
+    async def _retire_plan(self):
+        from .discovery.provider_editor import plan_retire_history
+        from .providers.utilities.history_audit import config_from_options
+        config=config_from_options(self._retire_base)
+        reports=await self._history_preview(config)
+        ready={r.role for r in reports if r.status=="source_ready" and config.configured(r.role)}
+        _,plan=plan_retire_history(self._binding_view.snapshot,ready)
+        return ready,plan
+
+    async def async_step_retire_history(self,user_input=None):
+        if not independent_enabled(self.config_entry):
+            return self.async_abort(reason="binding_unavailable")
+        errors={}
+        if user_input is None:
+            try:
+                _,self._retire_reviewed=await self._retire_plan()
+            except (ValueError,TypeError,RuntimeError,OSError,TimeoutError,KeyError):
+                return self.async_abort(reason="binding_unavailable")
+            if not self._retire_reviewed:
+                return self.async_show_form(step_id="retire_history_noop",data_schema=vol.Schema({}))
+        elif user_input.get("confirm") is not True:
+            errors["base"]="binding_confirm_required"
+        else:
+            try:
+                if dict(self.config_entry.options)!=self._retire_base:
+                    raise ValueError("Source configuration changed")
+                ready,plan=await self._retire_plan()
+                if plan!=self._retire_reviewed or dict(self.config_entry.options)!=self._retire_base:
+                    raise ValueError("Retirement preview changed")
+                await self._binding_editor().async_retire_history(self._binding_view,ready,plan)
+                return self._binding_done()
+            except (ValueError,TypeError,RuntimeError,OSError,TimeoutError,KeyError):
+                errors["base"]="binding_save_failed"
+        return self.async_show_form(step_id="retire_history",
+            data_schema=vol.Schema({vol.Required("confirm",default=False):bool}),
+            description_placeholders={"roles":"\n".join(f"{cid}: {entity}" for cid,_,entity in self._retire_reviewed)},
+            errors=errors)
+
+    async def async_step_retire_history_noop(self,user_input=None):
+        if user_input is not None:
+            return self._binding_done()
+        return await self.async_step_retire_history()
