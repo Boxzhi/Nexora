@@ -4,6 +4,7 @@ SGCC uses the exact bounded queries of the verified LUXE v1.1.0 package.
 Recorder uses a single SELECT via its configured read-only session (not a
 hardcoded SQLite path). Water already reads the supplier entity directly.
 """
+from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime,timezone
@@ -64,16 +65,52 @@ def sgcc_file(config_dir):
         raise SourceError("Invalid SGCC source path")
     return resolved
 
-def _tables(con,suffix):
+def _table_names(con):
     rows=con.execute("SELECT name FROM sqlite_master WHERE type='table' AND (name LIKE 'daily%' OR name LIKE 'data%') LIMIT ?",(MAX_SCHEMA+1,)).fetchall()
     if len(rows)>MAX_SCHEMA:
         raise SourceError("Too many SGCC tables")
-    names=[n for (n,) in rows if TABLE.fullmatch(n)]
+    return [n for (n,) in rows if TABLE.fullmatch(n)]
+
+def _tables(con,suffix):
+    return _match_tables(_table_names(con),suffix)
+
+def _match_tables(names,suffix):
     daily=[n for n in names if n.startswith("daily") and n[5:].endswith(suffix) and len(n[5:])>len(suffix)]
     monthly=[n for n in names if n.startswith("data") and n[4:].endswith(suffix) and len(n[4:])>len(suffix)]
     if len(daily)!=1 or len(monthly)!=1 or daily[0][5:]!=monthly[0][4:]:
         raise SourceError("SGCC account table mapping missing or ambiguous")
     return daily[0],monthly[0]
+
+def discover_sgcc_selectors(config_dir):
+    """Read only the bounded schema; expose short unambiguous suffixes.
+
+    No account assignment, full account numbers, bill data or file writes.
+    A suffix longer than eight digits must be entered manually.
+    """
+    path=sgcc_file(config_dir)
+    deadline=monotonic()+3
+    con=sqlite3.connect(path.as_uri()+"?mode=ro",uri=True,timeout=1)
+    try:
+        con.set_progress_handler(lambda:int(monotonic()>deadline),1000)
+        con.execute("PRAGMA query_only=ON")
+        names=_table_names(con)
+        # Count all daily/monthly matches, even orphan tables; same strict
+        # uniqueness requirements as read_sgcc. Never prefer a paired table
+        # if an unmatched table makes the short suffix ambiguous.
+        daily={n[5:] for n in names if n.startswith("daily")}
+        monthly={n[4:] for n in names if n.startswith("data")}
+        counts_d=Counter(v[-n:] for v in daily for n in range(4,min(8,len(v)-1)+1))
+        counts_m=Counter(v[-n:] for v in monthly for n in range(4,min(8,len(v)-1)+1))
+        selectors=[]
+        for value in sorted(daily&monthly):
+            for n in range(4,min(8,len(value)-1)+1):
+                suffix=value[-n:]
+                if counts_d[suffix]==counts_m[suffix]==1:
+                    selectors.append(suffix)
+                    break
+        return tuple(sorted(selectors))
+    finally:
+        con.close()
 
 def read_sgcc(config_dir,suffix):
     """One consistent transaction. Never create/modify a source DB."""

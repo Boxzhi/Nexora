@@ -21,7 +21,7 @@ class HistoryOptionsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(f["step_id"],"history_config")
         f=await self.flow.async_step_history_config({"history_sgcc_primary":"1234","history_sgcc_secondary":"","history_crcgas":False})
         self.assertEqual(f["step_id"],"history_confirm")
-        self.assertIn("cache_unavailable",f["description_placeholders"]["report"])
+        self.assertIn("旧缓存不可用，无法比较",f["description_placeholders"]["report"])
         self.assertNotIn("1234",f["description_placeholders"]["report"])
         bad=await self.flow.async_step_history_confirm({"confirm":False})
         self.assertEqual(bad["errors"]["base"],"binding_confirm_required")
@@ -44,7 +44,7 @@ class HistoryOptionsTests(unittest.IsolatedAsyncioTestCase):
         self.flow._history_preview=failed
         await self.flow.async_step_history()
         f=await self.flow.async_step_history_config({"history_sgcc_primary":"1234"})
-        self.assertIn("preview_failed",f["description_placeholders"]["report"])
+        self.assertIn("核验失败",f["description_placeholders"]["report"])
         self.assertNotIn("data",f)
 
     async def test_alpha9_native_history_source_summary_not_cache_parity(self):
@@ -57,7 +57,45 @@ class HistoryOptionsTests(unittest.IsolatedAsyncioTestCase):
         self.flow._history_base=dict(self.flow.config_entry.options)
         f=await self.flow.async_step_history_config({"history_sgcc_primary":"1234"})
         report=f["description_placeholders"]["report"]
-        self.assertIn("source_ready",report)
-        self.assertIn("daily: source=2, duplicates=0, invalid=0",report)
+        self.assertIn("数据源可用",report)
+        self.assertIn("每日用电：2 条；重复账期 0；无效记录 0",report)
         self.assertNotIn("old-only",report)
         self.assertNotIn("new-only",report)
+
+    async def test_beta_unchanged_source_verification_never_creates_options(self):
+        self.flow.config_entry.options={"history_sgcc_primary":"1234","history_crcgas":False,"other":"keep"}
+        f=await self.flow.async_step_history()
+        f=await self.flow.async_step_history_config({"history_sgcc_primary":"1234","history_crcgas":False})
+        self.assertEqual(f["step_id"],"history_result")
+        self.assertEqual(f["data_schema"],{})
+        self.assertNotIn("data",f)
+        self.assertEqual(await self.flow.async_step_history_result({}),{"reason":"history_unchanged"})
+        self.assertEqual(self.flow.config_entry.options,{"history_sgcc_primary":"1234","history_crcgas":False,"other":"keep"})
+
+    async def test_beta_candidate_discovery_does_not_assign_and_labels_accounts(self):
+        self.flow.config_entry.data.update(primary_label="Home A",secondary_label="Home B")
+        async def candidates():
+            return ("1234","5678")
+        self.flow._history_candidates=candidates
+        f=await self.flow.async_step_history()
+        self.assertEqual(f["description_placeholders"]["candidates"],"1234 · 5678")
+        self.assertEqual(f["description_placeholders"]["primary"],"Home A")
+        self.assertEqual(f["description_placeholders"]["secondary"],"Home B")
+        self.assertIn(("history_sgcc_primary",""),f["data_schema"])
+        self.assertIn(("history_sgcc_secondary",""),f["data_schema"])
+        self.assertEqual(self.flow.config_entry.options,{"other":"keep"})
+        f=await self.flow.async_step_history_config({"history_sgcc_primary":"9999"})
+        self.assertEqual(f["step_id"],"history_confirm")
+        self.assertIn("Home A",f["description_placeholders"]["report"])
+
+    async def test_beta_english_report_keeps_direct_and_parity_distinct(self):
+        from nexora_menu_test.history_labels import format_reports
+        from nexora_menu_test.providers.utilities.history_audit import inspect_direct,compare
+        from test_v100_history_audit import direct,D,M
+        r=inspect_direct("h.j",direct(D,M),"missing")
+        report=format_reports((r,),{"primary_label":"House A"},False)
+        self.assertIn("House A · Source ready",report)
+        self.assertIn("not proof of cache parity",report)
+        self.assertNotIn("old-only",report)
+        self.assertNotIn("h.j",report)
+        self.assertNotIn("source_ready",report)

@@ -199,16 +199,16 @@
       },
       "history_config": {
         "title": "History source configuration",
-        "description": "Read SGCC SQLite and CRC gas Recorder statistics on demand. Use a numeric SGCC account suffix; blank disables that source. Legacy suggestions require account review. No persistent history cache.",
+        "description": "Primary: {primary}\nSecond: {secondary}\n\nDiscovered SGCC suffixes: {candidates}\nReview the account correspondence yourself. Enter a suffix or leave blank to disable that account's history. Submit to verify before saving.",
         "data": {
-          "history_sgcc_primary": "Primary SGCC account table suffix",
-          "history_sgcc_secondary": "Secondary SGCC account table suffix",
+          "history_sgcc_primary": "Primary electricity account suffix",
+          "history_sgcc_secondary": "Second electricity account suffix",
           "history_crcgas": "Enable CRC gas history source"
         }
       },
       "history_confirm": {
         "title": "History source verification",
-        "description": "{report}\n\nWhen a usable old cache exists, records are compared; equal means exact nonempty parity. source_ready means nonempty direct-source records without duplicates or invalid values, not cache parity. Review other results. Confirmation saves source selectors only and does not delete files or data.",
+        "description": "{report}\n\nConfiguration changed. Confirmation saves source selectors only. No source data is deleted. Review failed or incomplete verification before saving.",
         "data": {
           "confirm": "Confirm source configuration"
         }
@@ -270,6 +270,11 @@
           "binding_import_start": "Import legacy bindings",
           "binding_retire_start": "Retire obsolete history cache roles"
         }
+      },
+      "history_result": {
+        "title": "History source verification",
+        "description": "{report}\n\nConfiguration unchanged. No save required.",
+        "data": {}
       }
     },
     "error": {
@@ -284,7 +289,8 @@
     "abort": {
       "binding_unavailable": "Binding storage or inventory unavailable",
       "binding_no_candidates": "No reviewable candidates; use manual binding.",
-      "migration_required": "This installation has not completed independent migration. Return to v1.0.0-alpha.9, verify bindings and history sources, enable independent Native mode and verify queries before upgrading to Beta.1."
+      "migration_required": "This installation has not completed independent migration. Return to v1.0.0-alpha.9, verify bindings and history sources, enable independent Native mode and verify queries before upgrading to Beta.1.",
+      "history_unchanged": "Verification finished. Configuration was not saved."
     }
   }
 }

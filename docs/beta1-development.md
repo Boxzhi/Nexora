@@ -164,3 +164,22 @@ and storage after seeding persisted revision 1, asserting both the
 old revision and the newly loaded snapshot. Retain the original menu
 visibility and zero-write assertions. No production logic or safety
 guard is changed. Independent CI required before batch 7.
+
+## Batch 7 — historical source configuration and verification display
+
+Discover SGCC suffix candidates from a read-only bounded schema query.
+Require exactly one daily and one monthly table with the same underlying
+numeric identifier. Offer shortest unambiguous suffixes of 4–8 digits,
+never entire identifiers, and retain manual suffix entry. No account
+assignment or automatic selection from schema discovery. Existing
+confirmed-binding defaults and stored options are preserved. Candidate
+list shows at most 32 entries. No query calculation or data-source changes
+beyond sharing the strict table name matcher. Friendly Chinese/English
+count-only reports distinguish source readiness from parity and complete
+coverage; actual audit statuses and retirement checks unchanged.
+Unchanged semantic source configuration ends with a read-only result
+and abort, not an options save, so no reload listener runs. Changed
+configuration retains explicit confirmation and stale-option protection.
+Stage 6 corrected CI #46831000314 passed 725 Python, 13 JS, 441 Native,
+149+149 scenes and Hassfest; HACS Topics/Brands remain. Batch 7 adds
+five tests; real HA UI and local DB discovery still need acceptance.

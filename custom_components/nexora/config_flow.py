@@ -161,6 +161,7 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
         except (ValueError,TypeError,RuntimeError,OSError):
             return self.async_abort(reason="binding_unavailable")
         self._history_base=dict(self.config_entry.options)
+        self._history_discovered=await self._history_candidates()
         return await self.async_step_history_config()
 
     async def async_step_basic(self,user_input=None):
@@ -474,8 +475,17 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
         from .providers.utilities.history_audit import async_preview
         return await async_preview(self.hass,self._binding_view,config,allow_direct=True)
 
+    async def _history_candidates(self):
+        from .providers.utilities.history_sources import discover_sgcc_selectors
+        import sqlite3
+        try:
+            return await self.hass.async_add_executor_job(discover_sgcc_selectors,self.hass.config.config_dir)
+        except (AttributeError,ValueError,TypeError,RuntimeError,OSError,sqlite3.Error):
+            return ()
+
     async def async_step_history_config(self,user_input=None):
         from .providers.utilities.history_audit import config_from_options,source_defaults
+        from .binding_labels import chinese
         defaults=source_defaults(self._binding_view,self._history_base)
         keys=("history_sgcc_primary","history_sgcc_secondary","history_crcgas")
         errors={}
@@ -491,19 +501,43 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
             else:
                 self._history_selected=selected
                 try:
+                    original=config_from_options(self._history_base)
+                except (ValueError,TypeError):
+                    original=None  # Permit explicit correction of invalid old options.
+                self._history_changed=config!=original
+                try:
                     self._history_reports=await self._history_preview(config)
                     self._history_preview_failed=False
                 except (ValueError,TypeError,RuntimeError,OSError,TimeoutError,KeyError):
                     self._history_reports=()
                     self._history_preview_failed=True
                 return await self.async_step_history_confirm()
+        # Candidate discovery is advisory and never chooses an account.
+        if not hasattr(self,"_history_discovered"):
+            self._history_discovered=await self._history_candidates()
+        zh=chinese(self.hass)
+        values={k:defaults.get(k,False if k==keys[2] else "") for k in keys}
+        if user_input is not None:
+            values.update({k:user_input[k] for k in keys[:2] if type(user_input.get(k)) is str})
+            if type(user_input.get(keys[2])) is bool:
+                values[keys[2]]=user_input[keys[2]]
+        candidates=" · ".join(self._history_discovered[:32]) or ("暂无可识别候选，可手动填写" if zh else "No identified candidates; manual entry available")
+        if len(self._history_discovered)>32:
+            candidates+=(" · 仅显示前32项" if zh else " · first 32 shown")
+        settings=effective_settings(self.config_entry)
         return self.async_show_form(step_id="history_config",data_schema=vol.Schema({
-            vol.Optional(keys[0],default=defaults.get(keys[0],"")):str,
-            vol.Optional(keys[1],default=defaults.get(keys[1],"")):str,
-            vol.Required(keys[2],default=defaults.get(keys[2],False)):bool,
-        }),errors=errors)
+            vol.Optional(keys[0],default=values[keys[0]]):str,
+            vol.Optional(keys[1],default=values[keys[1]]):str,
+            vol.Required(keys[2],default=values[keys[2]]):bool,
+        }),description_placeholders={"candidates":candidates,
+             "primary":settings.get("primary_label") or ("主账户" if zh else "Primary account"),
+             "secondary":settings.get("secondary_label") or ("第二账户" if zh else "Second account")},errors=errors)
 
     async def async_step_history_confirm(self,user_input=None):
+        from .history_labels import format_reports
+        from .binding_labels import chinese
+        if not self._history_changed:
+            return await self.async_step_history_result(user_input)
         errors={}
         if user_input is not None:
             if user_input.get("confirm") is not True:
@@ -511,30 +545,27 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
             elif dict(self.config_entry.options)!=self._history_base:
                 errors["base"]="binding_save_failed"
             else:
-                # Store only source selectors, never history data or reports.
-                # Preview status never authorizes switching the runtime or
-                # removing a user's original YAML configuration.
                 options={**self._history_base,**self._history_selected}
                 return self.async_create_entry(title="",data=native_options(options))
-        lines=[]
-        for r in self._history_reports:
-            lines.append(r.role+" · "+r.status+" · cache="+r.cache_state)
-            for p in r.parts:
-                if r.status in ("source_ready","source_invalid","source_duplicates","source_empty_or_partial"):
-                    lines.append(f"  {p.part}: source={p.source_rows}, "
-                        f"duplicates={p.source_duplicate_periods}, invalid={p.source_invalid_rows}")
-                else:
-                    lines.append(f"  {p.part}: old={p.cache_rows}, source={p.source_rows}, "
-                        f"old-only={p.cache_only_rows}, new-only={p.source_only_rows}, "
-                        f"changed periods={p.changed_periods}, duplicates={p.cache_duplicate_periods}/{p.source_duplicate_periods}, "
-                        f"invalid={p.cache_invalid_rows}/{p.source_invalid_rows}")
-        if self._history_preview_failed:
-            lines.append("preview_failed")
-        elif not lines:
-            lines.append("no_configured_source")
+        report=format_reports(self._history_reports,effective_settings(self.config_entry),
+                              chinese(self.hass),failed=self._history_preview_failed)
         return self.async_show_form(step_id="history_confirm",data_schema=vol.Schema({
             vol.Required("confirm",default=False):bool
-        }),description_placeholders={"report":"\n".join(lines)},errors=errors)
+        }),description_placeholders={"report":report},errors=errors)
+
+    async def async_step_history_result(self,user_input=None):
+        from .history_labels import format_reports
+        from .binding_labels import chinese
+        if self._history_changed:
+            return self.async_abort(reason="binding_unavailable")
+        if user_input is not None:
+            # Abort completes a read-only options flow without updating the
+            # config entry or invoking its reload listener.
+            return self.async_abort(reason="history_unchanged")
+        report=format_reports(self._history_reports,effective_settings(self.config_entry),
+                              chinese(self.hass),failed=self._history_preview_failed)
+        return self.async_show_form(step_id="history_result",data_schema=vol.Schema({}),
+            description_placeholders={"report":report})
 
     async def _retire_plan(self):
         from .discovery.provider_editor import plan_retire_history

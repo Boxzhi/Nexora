@@ -199,16 +199,16 @@
       },
       "history_config": {
         "title": "历史数据源配置",
-        "description": "按需读取 SGCC SQLite 和华润燃气 Recorder 统计数据。电费账户表匹配使用数字后缀；留空表示不配置。旧映射仅作为建议值，请确认账户对应关系。不新增历史缓存。",
+        "description": "主账户：{primary}\n第二账户：{secondary}\n\n发现的国网账户后缀：{candidates}\n请自行确认账户对应关系，填写后缀或留空停用该账户历史查询。提交后先核验，不会立即保存。",
         "data": {
-          "history_sgcc_primary": "主账户表名数字后缀",
-          "history_sgcc_secondary": "第二账户表名数字后缀",
+          "history_sgcc_primary": "主电费账户后缀",
+          "history_sgcc_secondary": "第二电费账户后缀",
           "history_crcgas": "启用华润燃气历史数据源"
         }
       },
       "history_confirm": {
         "title": "历史数据源核验结果",
-        "description": "{report}\n\n存在可用旧缓存时比较记录；equal 表示非空且完整相等。source_ready 表示直接数据源非空、无重复及无效记录，并非新旧数据一致性证明。其他结果需复核。确认仅保存数据源配置，不删除文件或数据。",
+        "description": "{report}\n\n配置已变化。确认后仅保存所选数据源，不删除原有数据。核验失败或不完整时请先检查配置。",
         "data": {
           "confirm": "确认保存数据源配置"
         }
@@ -270,6 +270,11 @@
           "binding_import_start": "导入旧映射",
           "binding_retire_start": "清理废弃历史缓存角色"
         }
+      },
+      "history_result": {
+        "title": "历史数据源核验结果",
+        "description": "{report}\n\n配置未变化，无需保存。",
+        "data": {}
       }
     },
     "error": {
@@ -284,7 +289,8 @@
     "abort": {
       "binding_unavailable": "绑定存储或设备扫描暂不可用",
       "binding_no_candidates": "本组暂无可确认的候选，请使用手动绑定。",
-      "migration_required": "此安装尚未完成独立模式迁移。请返回 v1.0.0-alpha.9，完成设备绑定及历史数据源核验，启用独立 Native 模式并验证查询后，再升级 Beta.1。"
+      "migration_required": "此安装尚未完成独立模式迁移。请返回 v1.0.0-alpha.9，完成设备绑定及历史数据源核验，启用独立 Native 模式并验证查询后，再升级 Beta.1。",
+      "history_unchanged": "核验结束，未保存配置。"
     }
   }
 }

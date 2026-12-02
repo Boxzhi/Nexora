@@ -100,6 +100,34 @@ class SGCCTests(unittest.TestCase):
             with self.assertRaises(s.SourceError):
                 s.read_sgcc(self.root,"5678")
 
+    def test_discovery_short_unique_suffixes_read_only(self):
+        before=db_digest(self.path)
+        self.assertEqual(s.discover_sgcc_selectors(self.root),("5678","9876"))
+        self.assertEqual(db_digest(self.path),before)
+        con=sqlite3.connect(self.path)
+        con.execute("CREATE TABLE daily99995678 (date TEXT,usage REAL)")
+        con.execute("CREATE TABLE data00001111 (name TEXT,value TEXT)")
+        con.commit()
+        con.close()
+        before=db_digest(self.path)
+        self.assertEqual(s.discover_sgcc_selectors(self.root),("45678","9876"))
+        self.assertEqual(db_digest(self.path),before)
+        for suffix in s.discover_sgcc_selectors(self.root):
+            self.assertTrue(s.read_sgcc(self.root,suffix)["daily"])
+        self.path.unlink()
+        with self.assertRaises(FileNotFoundError):
+            s.discover_sgcc_selectors(self.root)
+        self.assertFalse(self.path.exists())
+
+    def test_discovery_never_exposes_complete_or_long_identifier(self):
+        con=sqlite3.connect(self.path)
+        for n in ("1234","11111111123456789","22222222123456789"):
+            con.execute(f"CREATE TABLE daily{n} (date TEXT,usage REAL)")
+            con.execute(f"CREATE TABLE data{n} (name TEXT,value TEXT)")
+        con.commit()
+        con.close()
+        self.assertEqual(s.discover_sgcc_selectors(self.root),("5678","9876"))
+
 class GasTests(unittest.TestCase):
     def test_raw_state_month_utc_duplicates_and_limit(self):
         from sqlalchemy import create_engine,Column,Integer,Float,String
