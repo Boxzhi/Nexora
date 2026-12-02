@@ -16,7 +16,8 @@ SCHEMAS = {
     "LuxeLightQuery": ("lights", "0d163904c8a7f95c005dbf28e809871a2a64c3f7807bbfbb47315fb85f979e11"),
 }
 ENTITY = re.compile(r"[a-z][a-z0-9_]*\.[a-z0-9_]+\Z")
-UNKNOWN = object()
+from .capability import UNKNOWN
+from .providers.appliances.contract import APP_FIELDS
 MISSING = object()
 MAX_SOURCE = 128_000
 
@@ -143,15 +144,6 @@ def home_binding(d,slots):
     return UNKNOWN
 
 
-APP_FIELDS = {
-    "w": {"status":("power","cycle","phase","mode","program"),"power":("power",),"program":("program",),"phase":("phase",),"remaining":("hh","mm"),"fault":("message","phase")},
-    "b": {"status":("light","heat","vent","blow"),"temp":("temp","main"),"mode":("main",),"target":("target",),"steriletime":("steriletime",),"lightremain":("lightremain",),"heatremain":("heatremain",)},
-    "a": {"status":("main","final","moving","speed","fault"),"position":("final","moving"),"limits":("upper","lower")},
-    "f": {"status":("main",),"speed":("main",),"mode":("main",),"natural":("natural",)},
-    "p": {"status":("main",),"fault":("fault","bits"),"filters":("ppc","ro"),"replace":("ppc","ro"),"days":("ppcd","rod")},
-}
-
-
 def appliance_binding(d,slots):
     device,q=slots.get("luxe_appliance_device"),slots.get("luxe_appliance_query")
     if device=="ac":
@@ -187,7 +179,7 @@ class BindingExtractor:
             if k in sources:
                 if k=="LuxeUtilityQuery":
                     try:
-                        from .providers.utilities.bindings import extract as extract_utility
+                        from .providers.utilities.utility_templates import extract as extract_utility
                         value=extract_utility(sources[k])
                     except Exception:
                         value=None

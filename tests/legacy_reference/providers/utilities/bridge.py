@@ -5,7 +5,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 from ...executor import ExecutionResult
 from ...data_access.ha_reader import HAEntityReader
-from .bindings import bind_profile
+from .utility_templates import bind_profile
 from .contract import registry,request_for
 from .provider import evaluate
 

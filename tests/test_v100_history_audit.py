@@ -5,7 +5,7 @@ from test_v100_utility_parity import NOW,Reader,SOURCE,profile,slots_for
 from nexora_menu_test.providers.utilities import history_audit as a
 from nexora_menu_test.providers.utilities import history_comparison as reference_history
 from nexora_menu_test.providers.utilities.history_sources import HistoryReading,SourceConfig,HistorySources
-from nexora_menu_test.providers.utilities.bindings import extract
+from nexora_menu_test.providers.utilities.utility_templates import extract
 from nexora_menu_test.providers.utilities.provider import evaluate
 from nexora_menu_test.providers.utilities.contract import registry,request_for
 from nexora_menu_test.data_access.entity_reader import EntitySnapshot

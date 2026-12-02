@@ -13,7 +13,7 @@ class UtilityBridgeTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         lights.NativeBridgeTests.setUp(self)
         self.light_backend=self.agent.native_lights
-        bindings=import_module("nexora_adapter_test.providers.utilities.bindings")
+        bindings=import_module("nexora_adapter_test.providers.utilities.utility_templates")
         profile_obj=bindings.extract(SOURCE)
         fake=Reader()
         self.now=NOW.replace(day=27)

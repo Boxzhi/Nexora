@@ -210,3 +210,18 @@ only historical fixture construction to provider_role_templates, leaving
 current projection and discovery assertions on production modules. Rename
 the comparison module alias to reference_history. No production changes,
 no removed or weakened assertions. Require complete CI before 3E.2b.
+
+## Phase 3E.2b — isolate template parser dependencies
+
+Phase 3E.2a corrective CI #46862235336 passed. Move the general historical
+binding extractor into tests/legacy_reference, using the existing synthetic
+module loader (also enabled in the dedicated extractor tests). Move APP_FIELDS
+unchanged to the appliance contract and keep the shared UNKNOWN identity in
+capability.py for the old Resolver parity path. Keep current Utility Bindings
+dataclass at its original import path, with template extraction and old
+bind_profile moved to utility_templates in test references. Update historical
+tests and bridges to use explicit reference imports, preserving identical
+binding class identity. No production Jinja imports allowed by the new AST
+test. This does not alter HA's own Jinja dependency or runtime providers,
+capability catalog or persisted storage. Remaining legacy Resolver/executor
+and unused helpers are reviewed in 3E.3. Full CI pending.

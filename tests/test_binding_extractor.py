@@ -13,6 +13,8 @@ path=Path(__file__).resolve().parents[1]/"custom_components/nexora"
 pkg=ModuleType("nexora_bindings_test")
 pkg.__path__=[str(path)]
 sys.modules[pkg.__name__]=pkg
+from legacy_reference_loader import install
+install()
 from nexora_bindings_test import binding_extractor as b
 from nexora_bindings_test.capability import Resolver
 

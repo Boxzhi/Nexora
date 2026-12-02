@@ -93,3 +93,12 @@ ROLES=MappingProxyType({
 })
 METRICS=MappingProxyType({d:frozenset(q for dev,q in CAPABILITIES.values() if dev==d)
                           for d in (*ROLES,"ac")})
+
+# Metric-to-role requirements shared by current availability and parity tests.
+APP_FIELDS = {
+    "w": {"status":("power","cycle","phase","mode","program"),"power":("power",),"program":("program",),"phase":("phase",),"remaining":("hh","mm"),"fault":("message","phase")},
+    "b": {"status":("light","heat","vent","blow"),"temp":("temp","main"),"mode":("main",),"target":("target",),"steriletime":("steriletime",),"lightremain":("lightremain",),"heatremain":("heatremain",)},
+    "a": {"status":("main","final","moving","speed","fault"),"position":("final","moving"),"limits":("upper","lower")},
+    "f": {"status":("main",),"speed":("main",),"mode":("main",),"natural":("natural",)},
+    "p": {"status":("main",),"fault":("fault","bits"),"filters":("ppc","ro"),"replace":("ppc","ro"),"days":("ppcd","rod")},
+}

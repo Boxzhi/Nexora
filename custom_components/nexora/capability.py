@@ -1,7 +1,7 @@
 """Declarative capability requirements; no rendering of business templates."""
 import re
 from time import monotonic
-from .binding_extractor import UNKNOWN
+UNKNOWN = object()
 
 DIM = frozenset({"brightness","color_temp","hs","xy","rgb","rgbw","rgbww","white"})
 KNOWN = DIM | {"onoff"}

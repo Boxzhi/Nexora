@@ -7,6 +7,8 @@ import sys
 REFERENCE=Path(__file__).resolve().parent/"legacy_reference"
 MODULES={
     "legacy_agent":"legacy_agent.py",
+    "binding_extractor":"binding_extractor.py",
+    "providers.utilities.utility_templates":"providers/utilities/utility_templates.py",
     "discovery.coordinator":"discovery/coordinator.py",
     "discovery.watcher":"discovery/watcher.py",
     "discovery.manager":"discovery/manager.py",
@@ -24,7 +26,7 @@ MODULES={
 class ReferenceFinder(MetaPathFinder):
     def find_spec(self,fullname,path=None,target=None):
         root,_,name=fullname.partition(".")
-        if root not in ("nexora_menu_test","nexora_adapter_test") or name not in MODULES:
+        if root not in ("nexora_menu_test","nexora_adapter_test","nexora_bindings_test") or name not in MODULES:
             return None
         p=REFERENCE/MODULES[name]
         return spec_from_file_location(fullname,p,

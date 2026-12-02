@@ -7,7 +7,7 @@ import unittest
 BASE=Path(__file__).resolve().parents[1]/"custom_components"/"nexora"
 REFERENCE=Path(__file__).resolve().parent/"legacy_reference"
 ARCHIVED=frozenset("discovery."+name for name in (
-    "coordinator","watcher","manager","classifier","legacy_import","provider_role_templates")) | {"providers.utilities.history_comparison"}
+    "coordinator","watcher","manager","classifier","legacy_import","provider_role_templates")) | {"providers.utilities.history_comparison","binding_extractor","providers.utilities.utility_templates"}
 
 class ProductionBoundaryTests(unittest.TestCase):
     def test_archived_discovery_is_not_packaged(self):
@@ -43,3 +43,14 @@ class ProductionBoundaryTests(unittest.TestCase):
         self.assertFalse({"compare","audit_sources","_cache_key","_part"} & {n.name for n in audit.body if isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef))})
         entry=next(n for n in roles.body if isinstance(n,ast.FunctionDef) and n.name=="discover_provider_roles")
         self.assertNotIn("legacy_sources",[x.arg for x in entry.args.kwonlyargs])
+
+    def test_no_production_jinja_parser_imports(self):
+        for path in BASE.rglob("*.py"):
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+                names=([a.name for a in node.names] if isinstance(node,ast.Import) else
+                       [node.module or ""] if isinstance(node,ast.ImportFrom) else [])
+                self.assertFalse(any(n=="jinja2" or n.startswith("jinja2.") for n in names),
+                                 str(path.relative_to(BASE)))
+        model=ast.parse((BASE/"providers/utilities/bindings.py").read_text(encoding="utf-8"))
+        self.assertEqual({n.name for n in model.body if isinstance(n,ast.ClassDef)},{"Bindings"})
+        self.assertFalse(any(isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef)) for n in model.body))

@@ -10,7 +10,7 @@ from collections.abc import Mapping
 from pathlib import Path
 import json
 from ..core.bindings import BindingSnapshot,BindingDisposition,BindingOrigin
-from ..binding_extractor import APP_FIELDS
+from ..providers.appliances.contract import APP_FIELDS
 from ..capability import DIM
 from ..providers.lights.contract import build_profile as light_profile
 from ..providers.appliances.provider import build_bindings as appliance_profile

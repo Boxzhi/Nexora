@@ -9,7 +9,7 @@ from math import isfinite
 from jinja2 import Environment
 import test_menu
 from nexora_menu_test.providers.utilities.contract import registry,request_for
-from nexora_menu_test.providers.utilities.bindings import extract
+from nexora_menu_test.providers.utilities.utility_templates import extract
 from nexora_menu_test.providers.utilities.provider import evaluate
 from nexora_menu_test.core.bindings import EntityRef
 from nexora_menu_test.data_access.entity_reader import EntitySnapshot
