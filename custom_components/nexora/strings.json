@@ -3,9 +3,9 @@
     "step": {
       "user": {
         "title": "Nexora",
-        "description": "Set up basic settings, then open Options > Device bindings > Review discovered candidates. A new install requires no legacy YAML. Confirm actual devices before enabling queries. Historical sources are optional.",
+        "description": "Add Nexora after completing basic settings. Review candidates in Device bindings; configure history sources if needed.",
         "data": {
-          "fallback_agent": "Fallback conversation agent ID",
+          "fallback_agent": "Fallback conversation agent",
           "primary_label": "Primary electricity account label",
           "secondary_label": "Secondary electricity account label",
           "secondary": "Secondary account sentence alias (optional)"
@@ -213,18 +213,11 @@
           "confirm": "Confirm source configuration"
         }
       },
-      "native_settings": {
-        "title": "Nexora settings",
-        "description": "Unified Native queries are enabled. Choose the settings to edit. Normal queries do not require external YAML.",
-        "data": {
-          "action": "Settings"
-        }
-      },
       "basic": {
         "title": "Basic settings",
-        "description": "Edit the fallback agent and electricity account names. A blank secondary alias uses its display name. Device bindings and history sources are unchanged.",
+        "description": "Choose a fallback conversation agent and electricity account names. A blank secondary alias uses its display name.",
         "data": {
-          "fallback_agent": "Fallback conversation agent ID",
+          "fallback_agent": "Fallback conversation agent",
           "primary_label": "Primary electricity account name",
           "secondary_label": "Secondary electricity account name",
           "secondary": "Secondary account alias (optional)"
@@ -251,6 +244,14 @@
       "binding_review_empty": {
         "title": "No candidates eligible for batch confirmation",
         "description": "Ready: {count}; preserved: {preserved}; require individual review: {unresolved}.\\n\\n{details}\\n\\nNo bindings saved. Use individual confirmation or manual configuration."
+      },
+      "init": {
+        "title": "Nexora settings",
+        "menu_options": {
+          "basic": "Basic settings",
+          "bindings": "Device bindings",
+          "history": "History sources"
+        }
       }
     },
     "error": {

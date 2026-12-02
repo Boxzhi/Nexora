@@ -3,9 +3,9 @@
     "step": {
       "user": {
         "title": "Nexora",
-        "description": "填写基础配置后添加集成。首次安装无需旧 YAML；添加后进入配置 → 设备绑定 → 批量确认发现的候选，确认实际设备后才启用对应查询。历史数据源可选。",
+        "description": "完成基础配置后添加集成。首次使用请在设备绑定中核实候选，历史数据源按需配置。",
         "data": {
-          "fallback_agent": "备用对话代理 ID",
+          "fallback_agent": "备用对话代理",
           "primary_label": "主电费账户显示名称",
           "secondary_label": "第二电费账户显示名称",
           "secondary": "第二账户匹配别名（选填）"
@@ -213,18 +213,11 @@
           "confirm": "确认保存数据源配置"
         }
       },
-      "native_settings": {
-        "title": "Nexora 配置",
-        "description": "统一 Native 查询已启用。选择需要调整的配置；日常查询无需外部 YAML。",
-        "data": {
-          "action": "配置项目"
-        }
-      },
       "basic": {
         "title": "基础配置",
-        "description": "调整备用对话代理及电费账户名称。第二账户别名为空时使用显示名称；不修改现有设备绑定或历史数据源。",
+        "description": "选择备用对话代理及电费账户名称。第二账户别名留空时使用显示名称。",
         "data": {
-          "fallback_agent": "备用对话代理 ID",
+          "fallback_agent": "备用对话代理",
           "primary_label": "主电费账户显示名称",
           "secondary_label": "第二电费账户显示名称",
           "secondary": "第二账户匹配别名（选填）"
@@ -251,6 +244,14 @@
       "binding_review_empty": {
         "title": "暂无可批量确认的候选",
         "description": "可确认：{count}；保留：{preserved}；需要单独核实：{unresolved}。\\n\\n{details}\\n\\n未保存任何绑定。可返回设备绑定进行单独确认或手动配置。"
+      },
+      "init": {
+        "title": "Nexora 配置",
+        "menu_options": {
+          "basic": "基础配置",
+          "bindings": "设备绑定",
+          "history": "历史数据源"
+        }
       }
     },
     "error": {

@@ -116,3 +116,20 @@ validation.
 Batch 3 CI #46826970405 passed 715 Python and 13 JS tests, 441 Native
 executions, 149+149 scenes and Hassfest; HACS Topics and Brands remain.
 Batch 4 adds five regression tests and requires independent CI.
+
+## Batch 5 — native settings navigation and fallback picker
+
+Replace the radio-plus-submit settings form with HA's native async_show_menu.
+Use localized menu_options in strings/en/zh-Hans; three existing entry points
+are retained. The diagnostics page belongs to batch 8. Both the initial
+configuration and basic options expose a dropdown of loaded conversation
+entities and legacy agents, using the same two families as HA Core 2026.11.3
+conversation/agent/list. Keep stored IDs, disambiguate duplicate display names,
+exclude Nexora's own entry ID, preserve an unavailable unchanged selection
+without silently switching and reject a newly supplied invalid agent.
+Migration guards remain on each menu entry. No provider or storage changes.
+Stage 6 handles binding-specific group/status labels and stage 7 handles
+history report localization; full configuration localization is not yet done.
+Real HA UI testing remains outstanding. Batch 4 CI #46827703200 passed 720
+Python and 13 JS tests, 441 Native executions, 149+149 scenes and Hassfest.
+HACS Topics and Brands remain. Batch 5 adds two targeted tests.

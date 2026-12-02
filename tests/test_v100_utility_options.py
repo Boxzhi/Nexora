@@ -25,20 +25,27 @@ def load_flow(*,initial=False):
             return kwargs
         def async_show_form(self,**kwargs):
             return kwargs
+        def async_show_menu(self,**kwargs):
+            return kwargs
     ConfigFlow.async_create_entry=OptionsFlow.async_create_entry
     ConfigFlow.async_abort=OptionsFlow.async_abort
     ConfigFlow.async_show_form=OptionsFlow.async_show_form
     ce.ConfigFlow,ce.OptionsFlow=ConfigFlow,OptionsFlow
     ha.config_entries=ce
     components=ModuleType("homeassistant.components")
-    components.conversation=NS()
+    components.conversation=NS(DATA_COMPONENT="conversation",
+        get_agent_manager=lambda hass:NS(async_get_agent_info=lambda:()),
+        async_get_agent=lambda hass,aid:object() if aid=="conversation.home_assistant" else None)
     ha.components=components
     path=Path(__file__).resolve().parents[1]/"custom_components/nexora/config_flow.py"
     spec=importlib.util.spec_from_file_location("nexora_menu_test.config_flow",path)
     mod=importlib.util.module_from_spec(spec)
     with patch.dict(sys.modules,{"voluptuous":vol,"homeassistant":ha,"homeassistant.config_entries":ce,"homeassistant.components":components}):
         spec.loader.exec_module(mod)
-    return mod.ConfigFlow if initial else mod.NexoraOptionsFlow
+    cls=mod.ConfigFlow if initial else mod.NexoraOptionsFlow
+    # Default HA-free environment for the menu and loaded agent list.
+    cls.hass=NS(data={},states=NS(get=lambda eid:None),config=NS(language="zh-Hans"))
+    return cls
 
 class NativeOptions(unittest.IsolatedAsyncioTestCase):
     async def test_legacy_entries_cannot_change_mode_or_options_on_beta(self):
@@ -61,10 +68,10 @@ class NativeOptions(unittest.IsolatedAsyncioTestCase):
                              options={"native_lights":False,"other":"keep"})
         self.assertTrue(independent_enabled(flow.config_entry))
         form=await flow.async_step_init()
-        self.assertEqual(form["step_id"],"native_settings")
-        self.assertEqual(form["data_schema"],{("action","bindings"):{"basic":"Basic / 基础配置","bindings":"Bindings / 设备绑定","history":"History / 历史数据源"}})
-        bad=await flow.async_step_native_settings({"independent_native":False})
-        self.assertEqual(bad["step_id"],"native_settings")
+        self.assertEqual(form["step_id"],"init")
+        self.assertEqual(form["menu_options"],["basic","bindings","history"])
+        bad=await flow.async_step_init({"independent_native":False})
+        self.assertEqual(bad["step_id"],"init")
         self.assertNotIn("data",bad)
         self.assertEqual(native_options(flow.config_entry.options),{"other":"keep"})
         self.assertEqual(effective_settings(flow.config_entry)["primary_label"],"原账户")
@@ -75,7 +82,7 @@ class NativeOptions(unittest.IsolatedAsyncioTestCase):
         flow.config_entry=NS(data={},options={"independent_native":True,
             "native_lights":True,"history_sgcc_primary":"1234","other":"keep"})
         self.assertTrue(independent_enabled(flow.config_entry))
-        self.assertEqual((await flow.async_step_init())["step_id"],"native_settings")
+        self.assertEqual((await flow.async_step_init())["step_id"],"init")
         self.assertEqual(native_options(flow.config_entry.options),
             {"independent_native":True,"history_sgcc_primary":"1234","other":"keep"})
 
@@ -83,7 +90,7 @@ class NativeOptions(unittest.IsolatedAsyncioTestCase):
         flow=load_flow()()
         flow.config_entry=NS(entry_id="entry",data={"independent_native_default":True,"primary_label":"主账户"},
                              options={"native_lights":True,"history_crcgas":True,"other":"keep"})
-        form=await flow.async_step_native_settings({"action":"basic"})
+        form=await flow.async_step_basic()
         self.assertEqual(form["step_id"],"basic")
         self.assertIn(("primary_label","主账户"),form["data_schema"])
         from unittest.mock import AsyncMock
@@ -91,7 +98,7 @@ class NativeOptions(unittest.IsolatedAsyncioTestCase):
         view=NS(preview=NS(proposals=()),snapshot=BindingSnapshot(0,()))
         editor=NS(async_open=AsyncMock(return_value=view))
         flow._binding_editor=lambda:editor
-        form=await flow.async_step_native_settings({"action":"history"})
+        form=await flow.async_step_history()
         self.assertEqual(form["step_id"],"history_config")
         self.assertEqual(flow._history_base,flow.config_entry.options)
         self.assertIn(("history_crcgas",True),form["data_schema"])
@@ -101,11 +108,10 @@ class NativeOptions(unittest.IsolatedAsyncioTestCase):
         flow.config_entry=NS(entry_id="entry",data={"independent_native_default":True,
             "primary_label":"原账户","fallback_agent":"old"},
             options={"history_sgcc_primary":"1234","other":"keep","native_lights":True})
-        flow.hass=NS()
         api=flow.async_step_basic.__func__.__globals__["conversation"]
         api.async_get_agent=lambda hass,aid:object() if aid in ("new","entry") else None
         from nexora_menu_test.runtime_mode import effective_settings
-        await flow.async_step_native_settings({"action":"basic"})
+        await flow.async_step_basic()
         values={"fallback_agent":"new","primary_label":"新账户","secondary_label":"第二账户","secondary":""}
         bad=await flow.async_step_basic({**values,"fallback_agent":"entry"})
         self.assertEqual(bad["errors"]["fallback_agent"],"invalid_agent")
@@ -114,7 +120,7 @@ class NativeOptions(unittest.IsolatedAsyncioTestCase):
         flow.config_entry.options["other"]="changed"
         bad=await flow.async_step_basic(values)
         self.assertEqual(bad["errors"]["base"],"binding_save_failed")
-        await flow.async_step_native_settings({"action":"basic"})
+        await flow.async_step_basic()
         saved=await flow.async_step_basic(values)
         self.assertEqual(saved["data"],{**values,"history_sgcc_primary":"1234","other":"changed"})
         flow.config_entry.options=saved["data"]
@@ -124,13 +130,13 @@ class NativeOptions(unittest.IsolatedAsyncioTestCase):
     async def test_beta_new_install_initial_flow_no_binding_or_history_required(self):
         flow=load_flow(initial=True)()
         flow._async_current_entries=lambda:()
-        flow.hass=NS()
         api=flow.async_step_user.__func__.__globals__["conversation"]
         api.async_get_agent=lambda hass,aid:object() if aid=="conversation.home_assistant" else None
         form=await flow.async_step_user()
         self.assertEqual(form["step_id"],"user")
         form=await flow.async_step_user({"fallback_agent":"bad","primary_label":"Home"})
         self.assertEqual(form["errors"]["fallback_agent"],"invalid_agent")
+        self.assertNotIn("bad",form["data_schema"][("fallback_agent","conversation.home_assistant")])
         form=await flow.async_step_user({"primary_label":123})
         self.assertEqual(form["errors"]["base"],"invalid_label")
         result=await flow.async_step_user({"fallback_agent":"conversation.home_assistant","primary_label":" Home "})
@@ -139,3 +145,34 @@ class NativeOptions(unittest.IsolatedAsyncioTestCase):
             "independent_native_default":True})
         flow._async_current_entries=lambda:(object(),)
         self.assertEqual(await flow.async_step_user(),{"reason":"already_configured"})
+
+    async def test_beta_agent_picker_includes_both_agent_kinds_and_excludes_self(self):
+        flow=load_flow()()
+        flow.config_entry=NS(entry_id="entry",data={"independent_native_default":True,
+            "fallback_agent":"missing","primary_label":"京华府"},options={})
+        flow.hass=NS(data={"conversation":NS(entities=(
+            NS(entity_id="conversation.ai",name="AI"),
+            NS(entity_id="conversation.other",name="Other")))},
+            states=NS(get=lambda eid:NS(name="Shared AI")),config=NS(language="zh-Hans"))
+        api=flow.async_step_basic.__func__.__globals__["conversation"]
+        api.get_agent_manager=lambda hass:NS(async_get_agent_info=lambda:(
+            NS(id="entry",name="Nexora"),NS(id="legacy",name="Legacy AI")))
+        api.async_get_agent=lambda hass,aid:object() if aid!="missing" and aid!="bad" else None
+        form=await flow.async_step_basic()
+        choices=form["data_schema"][("fallback_agent","missing")]
+        self.assertEqual(set(choices),{"conversation.ai","conversation.other","legacy","missing","conversation.home_assistant"})
+        self.assertIn("当前不可用",choices["missing"])
+        self.assertIn("conversation.ai",choices["conversation.ai"])
+        self.assertIn("conversation.other",choices["conversation.other"])
+        values={"fallback_agent":"missing","primary_label":"新账户","secondary_label":"第二账户","secondary":""}
+        saved=await flow.async_step_basic(values)
+        self.assertEqual(saved["data"]["fallback_agent"],"missing")
+        bad=await flow.async_step_basic({**values,"fallback_agent":"bad"})
+        self.assertEqual(bad["errors"]["fallback_agent"],"invalid_agent")
+        self.assertNotIn("bad",bad["data_schema"][("fallback_agent","missing")])
+
+    async def test_beta_menu_entries_reject_unmigrated_direct_calls(self):
+        flow=load_flow()()
+        flow.config_entry=NS(data={},options={})
+        for step in (flow.async_step_basic,flow.async_step_bindings,flow.async_step_history):
+            self.assertEqual(await step(),{"reason":"migration_required"})

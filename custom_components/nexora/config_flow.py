@@ -4,6 +4,40 @@ from homeassistant import config_entries
 from homeassistant.components import conversation
 from .runtime_mode import independent_enabled,native_options,effective_settings,BASIC_KEYS
 
+DEFAULT_AGENT="conversation.home_assistant"
+
+def _agent(hass,aid):
+    if not isinstance(aid,str) or not aid:
+        return None
+    try:
+        return conversation.async_get_agent(hass,aid)
+    except (ValueError,KeyError,TypeError):
+        return None
+
+def _agent_choices(hass,selected,*,exclude=None):
+    """Same loaded entity and legacy agent families as HA's agent/list."""
+    names={}
+    component=hass.data.get(conversation.DATA_COMPONENT)
+    for entity in component.entities if component is not None else ():
+        state=hass.states.get(entity.entity_id)
+        names[entity.entity_id]=state.name if state is not None else (entity.name or entity.entity_id)
+    manager=conversation.get_agent_manager(hass)
+    for info in manager.async_get_agent_info():
+        names.setdefault(info.id,info.name)
+    names.setdefault(DEFAULT_AGENT,"Home Assistant")
+    names={aid:str(name or aid) for aid,name in names.items()
+           if aid!=exclude and _agent(hass,aid) is not None}
+    # A temporarily unavailable existing selection remains visible; it is
+    # never silently substituted. Only an unchanged stored ID may be kept.
+    if selected and selected!=exclude and selected not in names:
+        chinese=getattr(hass.config,"language","").startswith("zh")
+        names[selected]=selected+("（当前不可用）" if chinese else " (currently unavailable)")
+    counts={}
+    for name in names.values():
+        counts[name]=counts.get(name,0)+1
+    return {aid:(name if counts[name]==1 else f"{name} · {aid}")
+            for aid,name in sorted(names.items(),key=lambda row:(row[1].casefold(),row[0]))}
+
 class ConfigFlow(config_entries.ConfigFlow, domain="nexora"):
     VERSION = 1
 
@@ -23,10 +57,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain="nexora"):
                 errors["base"]="invalid_label"
             else:
                 data={key:v.strip() for key,v in values.items()}
-                try:
-                    agent=conversation.async_get_agent(self.hass,data["fallback_agent"])
-                except (ValueError,KeyError,TypeError):
-                    agent=None
+                agent=_agent(self.hass,data["fallback_agent"])
                 if agent is None:
                     errors["fallback_agent"]="invalid_agent"
                 elif not data["primary_label"] or any(len(data[key])>40 for key in BASIC_KEYS[1:]):
@@ -34,8 +65,11 @@ class ConfigFlow(config_entries.ConfigFlow, domain="nexora"):
                 else:
                     return self.async_create_entry(title="Nexora",data={**data,"independent_native_default":True})
             defaults.update({key:v for key,v in values.items() if type(v) is str})
+        choices=_agent_choices(self.hass,DEFAULT_AGENT)
+        if defaults["fallback_agent"] not in choices:
+            defaults["fallback_agent"]=DEFAULT_AGENT if DEFAULT_AGENT in choices else next(iter(choices),DEFAULT_AGENT)
         return self.async_show_form(step_id="user", data_schema=vol.Schema({
-            vol.Required("fallback_agent", default=defaults.get("fallback_agent", "conversation.home_assistant")): str,
+            vol.Required("fallback_agent", default=defaults["fallback_agent"]):vol.In(choices),
             vol.Required("primary_label", default=defaults.get("primary_label", "主账户")): str,
             vol.Optional("secondary_label", default=defaults.get("secondary_label", "第二账户")): str,
             vol.Optional("secondary", default=defaults.get("secondary", "")): str,
@@ -45,43 +79,48 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
     async def async_step_init(self,user_input=None):
         if not independent_enabled(self.config_entry):
             return self.async_abort(reason="migration_required")
-        return await self.async_step_native_settings(user_input)
+        return self.async_show_menu(step_id="init",menu_options=["basic","bindings","history"])
 
-    async def async_step_native_settings(self,user_input=None):
-        errors={}
-        if user_input is not None:
-            action=user_input.get("action")
-            if action=="basic":
-                self._basic_base=dict(self.config_entry.options)
-                return await self.async_step_basic()
-            if action in ("bindings","history"):
-                try:
-                    self._binding_view=await self._binding_editor().async_open()
-                except (ValueError,TypeError,RuntimeError,OSError):
-                    return self.async_abort(reason="binding_unavailable")
-                if action=="history":
-                    self._history_base=dict(self.config_entry.options)
-                    return await self.async_step_history_config()
-                return await self.async_step_binding_action()
-            errors["base"]="binding_invalid"
-        return self.async_show_form(step_id="native_settings",data_schema=vol.Schema({
-            vol.Required("action",default="bindings"):vol.In({"basic":"Basic / 基础配置","bindings":"Bindings / 设备绑定","history":"History / 历史数据源"})
-        }),errors=errors)
+    async def async_step_bindings(self,user_input=None):
+        if not independent_enabled(self.config_entry):
+            return self.async_abort(reason="migration_required")
+        try:
+            self._binding_view=await self._binding_editor().async_open()
+        except (ValueError,TypeError,RuntimeError,OSError):
+            return self.async_abort(reason="binding_unavailable")
+        return await self.async_step_binding_action()
+
+    async def async_step_history(self,user_input=None):
+        if not independent_enabled(self.config_entry):
+            return self.async_abort(reason="migration_required")
+        try:
+            self._binding_view=await self._binding_editor().async_open()
+        except (ValueError,TypeError,RuntimeError,OSError):
+            return self.async_abort(reason="binding_unavailable")
+        self._history_base=dict(self.config_entry.options)
+        return await self.async_step_history_config()
 
     async def async_step_basic(self,user_input=None):
         defaults={"fallback_agent":"conversation.home_assistant","primary_label":"主账户",
                   "secondary_label":"第二账户","secondary":""}
+        if not independent_enabled(self.config_entry):
+            return self.async_abort(reason="migration_required")
         settings=effective_settings(self.config_entry)
+        if user_input is None:
+            self._basic_base=dict(self.config_entry.options)
         errors={}
         if user_input is not None:
             try:
                 if any(type(user_input.get(k,"")) is not str for k in BASIC_KEYS):
                     raise ValueError("Invalid basic settings")
                 data={k:user_input.get(k,"").strip() for k in BASIC_KEYS}
-                agent=conversation.async_get_agent(self.hass,data["fallback_agent"])
             except (KeyError,ValueError,TypeError):
-                agent=None
-            if agent is None or data["fallback_agent"]==self.config_entry.entry_id:
+                data=None
+            if data is None:
+                errors["base"]="invalid_label"
+            elif (not data["fallback_agent"] or data["fallback_agent"]==self.config_entry.entry_id
+                  or (_agent(self.hass,data["fallback_agent"]) is None and
+                      data["fallback_agent"]!=settings.get("fallback_agent"))):
                 errors["fallback_agent"]="invalid_agent"
             elif not data["primary_label"] or any(len(data[k])>40 for k in BASIC_KEYS[1:]):
                 errors["base"]="invalid_label"
@@ -89,8 +128,20 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
                 errors["base"]="binding_save_failed"
             else:
                 return self.async_create_entry(title="",data=native_options({**self._basic_base,**data}))
+        values={k:settings.get(k,defaults[k]) for k in BASIC_KEYS}
+        if user_input is not None:
+            values.update({k:user_input[k] for k in BASIC_KEYS if type(user_input.get(k)) is str
+                           and (k!="fallback_agent" or user_input[k]!=self.config_entry.entry_id)})
+        stored=settings.get("fallback_agent",DEFAULT_AGENT)
+        choices=_agent_choices(self.hass,stored,exclude=self.config_entry.entry_id)
+        if values["fallback_agent"] not in choices:
+            # Preserve a valid stored selection after rejected input.
+            # Never offer arbitrary submitted IDs or the current agent.
+            values["fallback_agent"]=(stored if stored in choices else
+                                      DEFAULT_AGENT if DEFAULT_AGENT in choices else next(iter(choices),DEFAULT_AGENT))
         return self.async_show_form(step_id="basic",data_schema=vol.Schema({
-            (vol.Optional if k=="secondary" else vol.Required)(k,default=settings.get(k,defaults[k])):str for k in BASIC_KEYS
+            (vol.Optional if k=="secondary" else vol.Required)(k,default=values[k]):
+                vol.In(choices) if k=="fallback_agent" else str for k in BASIC_KEYS
         }),errors=errors)
 
     def _binding_editor(self):

@@ -23,7 +23,7 @@ class ProviderOptionsTests(unittest.IsolatedAsyncioTestCase):
         self.flow._entity_selector=lambda domains,multiple:("entity",domains,multiple)
 
     async def enter(self):
-        result=await self.flow.async_step_init({"action":"bindings"})
+        result=await self.flow.async_step_bindings()
         self.assertEqual(result["step_id"],"binding_action")
         self.assertEqual(self.backend.writes,0)
 
