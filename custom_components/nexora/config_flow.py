@@ -109,6 +109,10 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
             action=user_input.get("action")
             cid=user_input.get("group")
             if action=="import":
+                try:
+                    self._binding_view=await self._binding_editor().async_open(include_legacy=True)
+                except (ValueError,TypeError,RuntimeError,OSError):
+                    return self.async_abort(reason="binding_unavailable")
                 return await self.async_step_binding_import()
             if action=="retire_history" and independent_enabled(self.config_entry):
                 self._retire_base=dict(self.config_entry.options)

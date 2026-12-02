@@ -226,3 +226,25 @@ class EditorTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError):
             await self.editor.async_retire_history(view,roles,reviewed)
         self.assertEqual(self.backend.writes,1)
+
+    async def test_beta_migration_preview_is_explicit_and_does_not_write(self):
+        calls=[]
+        async def normal(inv):
+            calls.append("normal")
+            return p.discover_provider_roles(inv)
+        async def migration(inv):
+            calls.append("migration")
+            return replace(p.discover_provider_roles(inv),proposals=(
+                p.proposal(CID,{"light":(EntityRef("light.a","stable"),)},BindingOrigin.LEGACY),))
+        editor=ProviderEditor(BindingStorage(self.backend),lambda:self.inv,normal,migration_sources=migration)
+        view=await editor.async_open()
+        self.assertEqual(calls,["normal"])
+        self.assertFalse(any(b.origin==BindingOrigin.LEGACY for b in view.preview.proposals))
+        reviewed=await editor.async_open(include_legacy=True)
+        self.assertEqual(calls,["normal","migration"])
+        self.assertEqual(self.backend.writes,0)
+        result=await editor.async_import(reviewed)
+        self.assertEqual(result.imported,1)
+        self.assertEqual(calls,["normal","migration","migration"])
+        self.assertEqual(self.backend.writes,1)
+        self.assertEqual((await editor.async_open()).snapshot.revision,1)

@@ -169,3 +169,16 @@ class ProviderOptionsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.backend.writes,1)
         self.assertEqual(self.editor.storage.snapshot.bindings[0].entities_for("balance"),b.entities_for("balance"))
         self.assertFalse(self.editor.storage.snapshot.bindings[0].entities_for("history"))
+
+    async def test_beta_explicit_import_only_opens_migration_source_on_request(self):
+        calls=[]
+        async def migration(i):
+            calls.append("migration")
+            return discover_provider_roles(i)
+        self.editor._migration_sources=migration
+        await self.enter()
+        self.assertEqual(calls,[])
+        result=await self.flow.async_step_binding_action({"action":"import"})
+        self.assertEqual(result["step_id"],"binding_import_noop")
+        self.assertEqual(calls,["migration"])
+        self.assertEqual(self.backend.writes,0)

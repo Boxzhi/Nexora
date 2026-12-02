@@ -84,7 +84,8 @@ class NativeOptions(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(form["step_id"],"basic")
         self.assertIn(("primary_label","主账户"),form["data_schema"])
         from unittest.mock import AsyncMock
-        view=NS(preview=NS(proposals=()),snapshot=NS())
+        from nexora_menu_test.core.bindings import BindingSnapshot
+        view=NS(preview=NS(proposals=()),snapshot=BindingSnapshot(0,()))
         editor=NS(async_open=AsyncMock(return_value=view))
         flow._binding_editor=lambda:editor
         form=await flow.async_step_native_settings({"action":"history"})

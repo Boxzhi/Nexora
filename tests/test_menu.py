@@ -7,6 +7,9 @@ from types import ModuleType
 import sys
 import unittest
 
+from legacy_reference_loader import install
+install()
+
 BASE=Path(__file__).resolve().parents[1]/"custom_components"/"nexora"
 pkg=ModuleType("nexora_menu_test")
 pkg.__path__=[str(BASE)]

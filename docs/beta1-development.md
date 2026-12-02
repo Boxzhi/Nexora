@@ -30,3 +30,22 @@ bump or main-branch change at this checkpoint.
 Next: isolate remaining legacy source/test references, define migration
 tool boundary, then empty-install and discovery verification. Real HA
 setup-error and migration behavior still require live acceptance.
+
+## Batch 2 — separate historical reference implementations
+
+The old Agent, four opt-in execution Bridges and legacy Provider are
+moved byte-for-byte from the HA integration package into tests/legacy_reference.
+The test-only loader resolves those six modules only under the two synthetic
+test namespaces, keeping parity and safety regression coverage. Shared
+contracts, parsers, result types and migration helpers stay in the integration.
+Normal editor opens now scan only metadata. Explicit legacy import opens a
+separate reviewed preview of already registered speech-only handlers; the
+confirmation path repeats the scan. No automatic import or write.
+Intent Script load ordering is removed; import is an optional user action
+after HA has loaded the relevant handlers. Existing stored source selectors
+are preserved; suggested SGCC suffixes can also use confirmed bindings.
+This suggestion does not save or choose a new account automatically.
+Real HA migration UI and unloaded-handler behavior still need verification.
+The previous batch passed 706 Python and 13 JS tests, 441 Native executions
+and 149+149 scenes; Hassfest passed. HACS Topics and Brands remain outstanding.
+This batch requires its own CI before beginning empty-install work.

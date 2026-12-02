@@ -44,6 +44,8 @@ def load_adapter(*,with_intent_script=True):
         if "." in n:
             parent,key=n.rsplit(".",1)
             setattr(modules[parent],key,m)
+    from legacy_reference_loader import install,REFERENCE
+    install()
     base=Path(__file__).resolve().parents[1]/"custom_components/nexora"
     pkg=ModuleType("nexora_adapter_test")
     pkg.__path__=[str(base)]
@@ -59,7 +61,7 @@ def load_adapter(*,with_intent_script=True):
     with patch.dict(sys.modules,{**modules,"nexora_adapter_test.agent":adapter}):
         spec.loader.exec_module(adapter)
         if with_intent_script:
-            legacy_spec=importlib.util.spec_from_file_location("nexora_adapter_test.legacy_agent",base/"legacy_agent.py")
+            legacy_spec=importlib.util.spec_from_file_location("nexora_adapter_test.legacy_agent",REFERENCE/"legacy_agent.py")
             legacy=importlib.util.module_from_spec(legacy_spec)
             legacy_spec.loader.exec_module(legacy)
             # Keep the test adapter's convenience interface, not a runtime

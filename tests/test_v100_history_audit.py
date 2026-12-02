@@ -95,6 +95,17 @@ class AuditTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(a.source_defaults(view,{})["history_sgcc_primary"],"1234")
         self.assertEqual(a.source_defaults(view,{"history_sgcc_primary":""})["history_sgcc_primary"],"")
 
+    def test_beta_defaults_from_saved_reviewed_binding_without_legacy_scan(self):
+        from dataclasses import replace
+        from nexora_menu_test.core.bindings import BindingDisposition
+        b=proposal("utility.e.j",{"balance":(EntityRef("sensor.electricity_charge_balance_1234"),)},BindingOrigin.MANUAL)
+        view=NS(preview=NS(proposals=()),snapshot=BindingSnapshot(1,(b,)))
+        self.assertEqual(a.source_defaults(view,{})["history_sgcc_primary"],"1234")
+        self.assertEqual(a.source_defaults(view,{"history_sgcc_primary":""})["history_sgcc_primary"],"")
+        excluded=replace(b,roles=(),disposition=BindingDisposition.EXCLUDED)
+        view.snapshot=BindingSnapshot(2,(excluded,))
+        self.assertNotIn("history_sgcc_primary",a.source_defaults(view,{}))
+
     async def test_all_history_replies_direct_vs_legacy(self):
         b=extract(SOURCE)
         contracts=registry()

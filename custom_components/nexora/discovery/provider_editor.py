@@ -270,15 +270,16 @@ def plan_retire_history(snapshot,ready_roles):
     return tuple(selected),tuple(removed)
 
 class ProviderEditor:
-    def __init__(self,storage,scan,sources):
+    def __init__(self,storage,scan,sources,*,migration_sources=None):
         self.storage=storage
         self._scan=scan
         self._sources=sources
+        self._migration_sources=migration_sources
         self._lock=asyncio.Lock()
         self._loaded=False
         self._profiles=None
 
-    async def async_open(self):
+    async def async_open(self,*,include_legacy=False):
         async with self._lock:
             if not self._loaded:
                 await self.storage.async_load()
@@ -289,7 +290,8 @@ class ProviderEditor:
                 # Reopening after ambiguous I/O is an explicit reload.
                 saved=await self.storage.async_load()
             inventory=self._scan()
-            preview=await self._sources(inventory)
+            source=(self._migration_sources if include_legacy else None) or self._sources
+            preview=await source(inventory)
             return EditorView(saved,inventory,preview)
 
     async def async_profiles(self,*,history_config=None):
@@ -367,7 +369,8 @@ class ProviderEditor:
             original=_legacy_candidates(view.preview)
             reviewed=_plan_import(current,view.inventory,original)
             inventory=self._scan()
-            fresh=await self._sources(inventory)
+            source=self._migration_sources or self._sources
+            fresh=await source(inventory)
             now=_legacy_candidates(fresh)
             if original!=now or view.preview.issues!=fresh.issues:
                 raise ImportPreviewChanged("Legacy preview changed")
@@ -385,10 +388,14 @@ def get_editor(hass,entry_id):
     """One editor/store per config entry, shared by concurrent option flows."""
     from .scanner import async_scan
     from .storage import create_storage
-    from homeassistant.helpers import intent
     editors=hass.data.setdefault("nexora_provider_editors",{})
     if entry_id not in editors:
         async def sources(inventory):
+            return await hass.async_add_executor_job(lambda:discover_provider_roles(inventory))
+
+        async def migration_sources(inventory):
+            from homeassistant.helpers import intent
+            # Only an explicit migration preview reads the registered handlers.
             # No intent execution. Capture speech-only registered sources,
             # then perform static parsing off the HA event loop.
             raw={}
@@ -406,5 +413,5 @@ def get_editor(hass,entry_id):
                 if isinstance(value,str):
                     raw[h.intent_type]=value
             return await hass.async_add_executor_job(lambda:discover_provider_roles(inventory,legacy_sources=raw))
-        editors[entry_id]=ProviderEditor(create_storage(hass,entry_id),lambda:async_scan(hass),sources)
+        editors[entry_id]=ProviderEditor(create_storage(hass,entry_id),lambda:async_scan(hass),sources,migration_sources=migration_sources)
     return editors[entry_id]

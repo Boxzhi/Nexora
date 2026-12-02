@@ -184,15 +184,21 @@ def config_from_options(options):
     return SourceConfig(pairs,options.get("history_crcgas",False))
 
 def source_defaults(view,options):
-    """Suggest only verified legacy electricity mappings, not names alone."""
-    from ...core.bindings import BindingOrigin
+    """Suggest from reviewed electricity bindings or verified legacy mappings, never names alone."""
+    from ...core.bindings import BindingOrigin,BindingDisposition
+    from ...discovery.provider_roles import GROUPS
     import re
     out=dict(options)
     for role,key in (("j","history_sgcc_primary"),("l","history_sgcc_secondary")):
         if key in out:
             continue
-        candidates=[b for b in view.preview.proposals if b.origin==BindingOrigin.LEGACY
-                    and b.target.id=="native:utility.e."+role]
+        saved=view.snapshot.get(GROUPS["utility.e."+role].target)
+        if saved is not None:
+            candidates=[saved] if saved.disposition==BindingDisposition.ACTIVE and saved.origin in (
+                BindingOrigin.MANUAL,BindingOrigin.CONFIRMED) else []
+        else:
+            candidates=[b for b in view.preview.proposals if b.origin==BindingOrigin.LEGACY
+                        and b.target.id=="native:utility.e."+role]
         if len(candidates)!=1:
             continue
         rows=[e.entity_id for r in candidates[0].roles if r.role=="balance" for e in r.entities]
