@@ -1,0 +1,32 @@
+# Beta.1 development — migration boundary (batch 1)
+
+Baseline: v1.0.0-alpha.9, 2608a37d610284d8b18ae5e1471e0e0c60f9fa4f.
+
+Production entry setup now has a single Native execution path. The
+Alpha.9 cutover marker is checked before catalog loading, editor access,
+storage writes or conversation-agent registration. An unmigrated or
+malformed marker is an explicit setup error, not an implicit cutover.
+Return to Alpha.9 and complete migration before upgrading. The options
+flow likewise aborts instead of permitting an unreviewed cutover.
+Already-migrated entries and new independent entries retain their
+settings, source selectors, binding schema, and existing cleanup policy.
+Only packaged catalogs are loaded at runtime; external YAML/catalog
+runtime loading has been removed. No files or history data are deleted.
+
+Legacy execution modules and bridge tests remain in the tree at this
+checkpoint for historical parity coverage. The optional intent_script
+ordering is retained while the migration-only import still reads
+registered legacy handlers. Physical deletion and final migration import
+boundary require a separate reference and parity audit. No claim that
+the legacy source tree is completely gone.
+
+The initial regression additions cover rejected missing, explicit-false
+and malformed markers, no access to the binding editor on rejected
+setup, and accepted Alpha.9 cutover markers. The existing options and
+history tests use the independent flow. All prior Native coverage must
+pass on this exact commit before proceeding. No HACS release, version
+bump or main-branch change at this checkpoint.
+
+Next: isolate remaining legacy source/test references, define migration
+tool boundary, then empty-install and discovery verification. Real HA
+setup-error and migration behavior still require live acceptance.

@@ -18,16 +18,16 @@ class ProviderOptionsTests(unittest.IsolatedAsyncioTestCase):
             return discover_provider_roles(i)
         self.editor=ProviderEditor(BindingStorage(self.backend),lambda:self.inventory,sources)
         self.flow=load_flow()()
-        self.flow.config_entry=NS(options={"native_lights":True,"native_home":False,"other":"retain"})
+        self.flow.config_entry=NS(data={"independent_native_default":True},options={"other":"retain"})
         self.flow._binding_editor=lambda:self.editor
         self.flow._entity_selector=lambda domains,multiple:("entity",domains,multiple)
 
     async def enter(self):
-        result=await self.flow.async_step_init({"manage_bindings":True,"native_lights":False})
+        result=await self.flow.async_step_init({"action":"bindings"})
         self.assertEqual(result["step_id"],"binding_action")
         self.assertEqual(self.backend.writes,0)
 
-    async def test_edit_requires_explicit_confirmation_and_preserves_switches(self):
+    async def test_edit_requires_explicit_confirmation_and_preserves_options(self):
         await self.enter()
         form=await self.flow.async_step_binding_action({"action":"edit","group":CID})
         self.assertEqual(form["step_id"],"binding_edit")

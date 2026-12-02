@@ -3,7 +3,6 @@ import importlib.util
 import test_menu
 import sys
 import unittest
-from itertools import product
 from pathlib import Path
 from types import ModuleType,SimpleNamespace as NS
 from unittest.mock import patch
@@ -39,21 +38,18 @@ def load_flow():
     return mod.NexoraOptionsFlow
 
 class NativeOptions(unittest.IsolatedAsyncioTestCase):
-    async def test_old_options_upgrade_and_default_off(self):
-        flow=load_flow()()
-        flow.config_entry=NS(options={"native_lights":True,"native_appliances":True,"other":"retained"})
-        form=await flow.async_step_init()
-        self.assertEqual(dict((k,v) for k,v in form["data_schema"]),{"native_lights":True,"native_appliances":True,"native_utilities":False,"native_home":False,"manage_bindings":False,"independent_native":False})
-        for a,b,c,d in product((False,True),repeat=4):
-            data={"native_lights":a,"native_appliances":b,"native_utilities":c,"native_home":d}
-            result=await flow.async_step_init(data)
-            self.assertEqual(result["data"],{**data,"other":"retained"})
-
-    async def test_alpha4_options_preserved(self):
-        flow=load_flow()()
-        flow.config_entry=NS(options={"native_lights":True,"native_appliances":True,"native_utilities":True})
-        form=await flow.async_step_init()
-        self.assertEqual(dict((k,v) for k,v in form["data_schema"]),{"native_lights":True,"native_appliances":True,"native_utilities":True,"native_home":False,"manage_bindings":False,"independent_native":False})
+    async def test_legacy_entries_cannot_change_mode_or_options_on_beta(self):
+        from nexora_menu_test.runtime_mode import independent_enabled
+        for data,options in (({},{}),({},{"native_lights":True,"other":"keep"}),
+            ({"independent_native_default":True},{"independent_native":False}),
+            ({},{"independent_native":"true"})):
+            flow=load_flow()()
+            flow.config_entry=NS(data=data,options=options)
+            before=dict(options)
+            self.assertFalse(independent_enabled(flow.config_entry))
+            for submitted in (None,{"manage_bindings":True},{"independent_native":True}):
+                self.assertEqual(await flow.async_step_init(submitted),{"reason":"migration_required"})
+            self.assertEqual(flow.config_entry.options,before)
 
     async def test_new_install_defaults_to_native_and_no_rollback_switch(self):
         from nexora_menu_test.runtime_mode import independent_enabled,native_options,effective_settings
@@ -70,12 +66,15 @@ class NativeOptions(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(native_options(flow.config_entry.options),{"other":"keep"})
         self.assertEqual(effective_settings(flow.config_entry)["primary_label"],"原账户")
 
-    async def test_explicit_legacy_cutover_removes_only_obsolete_switches(self):
+    async def test_alpha9_explicit_cutover_marker_remains_valid(self):
+        from nexora_menu_test.runtime_mode import independent_enabled,native_options
         flow=load_flow()()
-        flow.config_entry=NS(options={"history_sgcc_primary":"1234","other":"keep"})
-        saved=await flow.async_step_init({"native_lights":True,"native_appliances":False,
-            "native_utilities":True,"native_home":True,"independent_native":True})
-        self.assertEqual(saved["data"],{"history_sgcc_primary":"1234","other":"keep","independent_native":True})
+        flow.config_entry=NS(data={},options={"independent_native":True,
+            "native_lights":True,"history_sgcc_primary":"1234","other":"keep"})
+        self.assertTrue(independent_enabled(flow.config_entry))
+        self.assertEqual((await flow.async_step_init())["step_id"],"native_settings")
+        self.assertEqual(native_options(flow.config_entry.options),
+            {"independent_native":True,"history_sgcc_primary":"1234","other":"keep"})
 
     async def test_native_basic_and_history_have_separate_entries(self):
         flow=load_flow()()

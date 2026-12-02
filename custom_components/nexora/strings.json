@@ -22,18 +22,6 @@
   },
   "options": {
     "step": {
-      "init": {
-        "title": "Nexora query backend",
-        "description": "Migration compatibility mode. Import and verify bindings and history sources before enabling unified Native queries. After enabling, the legacy rollback switch is no longer offered; unmigrated entries may continue using their existing backend. Ordinary conversations use the fallback agent; unmatched live household queries and controls are not forwarded.",
-        "data": {
-          "native_lights": "Enable native light queries (Alpha)",
-          "native_appliances": "Enable native appliance queries (Alpha)",
-          "native_utilities": "Enable native utility queries (Alpha)",
-          "native_home": "Enable native home status queries (Alpha)",
-          "manage_bindings": "Manage device bindings (preview)",
-          "independent_native": "Enable unified Native queries (migration verified)"
-        }
-      },
       "binding_action": {
         "title": "Device binding management",
         "description": "Choose an action and a semantic group. Legacy import and retiring obsolete history cache roles do not require a group. Saved bindings are used by unified Native queries.",
@@ -265,7 +253,8 @@
     },
     "abort": {
       "binding_unavailable": "Binding storage or inventory unavailable",
-      "binding_no_candidates": "No reviewable candidates; use manual binding."
+      "binding_no_candidates": "No reviewable candidates; use manual binding.",
+      "migration_required": "This installation has not completed independent migration. Return to v1.0.0-alpha.9, verify bindings and history sources, enable independent Native mode and verify queries before upgrading to Beta.1."
     }
   }
 }

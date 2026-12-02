@@ -22,18 +22,6 @@
   },
   "options": {
     "step": {
-      "init": {
-        "title": "Nexora 查询后端",
-        "description": "迁移兼容模式。已有安装应先导入、核实设备绑定及历史数据源，再启用统一 Native 查询。启用后不再提供旧模式回退开关；未迁移安装仍可继续使用原有查询方式。普通 AI 对话沿用备用代理；未匹配的家庭实时查询和控制请求不转发。",
-        "data": {
-          "native_lights": "启用内置灯光查询（Alpha）",
-          "native_appliances": "启用内置家电查询（Alpha）",
-          "native_utilities": "启用内置水电气查询（Alpha）",
-          "native_home": "启用内置全屋状态查询（Alpha）",
-          "manage_bindings": "管理设备绑定（预览）",
-          "independent_native": "启用统一 Native 查询（确认已完成迁移）"
-        }
-      },
       "binding_action": {
         "title": "设备绑定管理",
         "description": "选择操作及业务角色组。导入旧映射和清理废弃历史缓存角色无需选择角色组；保存的绑定在统一 Native 模式中生效。",
@@ -265,7 +253,8 @@
     },
     "abort": {
       "binding_unavailable": "绑定存储或设备扫描暂不可用",
-      "binding_no_candidates": "本组暂无可确认的候选，请使用手动绑定。"
+      "binding_no_candidates": "本组暂无可确认的候选，请使用手动绑定。",
+      "migration_required": "此安装尚未完成独立模式迁移。请返回 v1.0.0-alpha.9，完成设备绑定及历史数据源核验，启用独立 Native 模式并验证查询后，再升级 Beta.1。"
     }
   }
 }

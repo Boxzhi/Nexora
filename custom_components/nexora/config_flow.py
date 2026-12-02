@@ -39,33 +39,9 @@ class ConfigFlow(config_entries.ConfigFlow, domain="nexora"):
 
 class NexoraOptionsFlow(config_entries.OptionsFlow):
     async def async_step_init(self,user_input=None):
-        if independent_enabled(self.config_entry):
-            return await self.async_step_native_settings(user_input)
-        if user_input is not None:
-            if user_input.get("manage_bindings") is True:
-                # Binding management is a separate transaction; do not change
-                # the four runtime switches when entering the editor.
-                try:
-                    self._binding_view=await self._binding_editor().async_open()
-                except (ValueError,TypeError,RuntimeError,OSError):
-                    return self.async_abort(reason="binding_unavailable")
-                return await self.async_step_binding_action()
-            # Preserve unrelated current options.
-            options={**self.config_entry.options,
-                "native_lights":user_input["native_lights"] is True,
-                "native_appliances":user_input["native_appliances"] is True,
-                "native_utilities":user_input["native_utilities"] is True,
-                "native_home":user_input["native_home"] is True,
-                **({"independent_native":user_input["independent_native"] is True} if "independent_native" in user_input else {})}
-            return self.async_create_entry(title="",data=native_options(options) if options.get("independent_native") is True else options)
-        return self.async_show_form(step_id="init",data_schema=vol.Schema({
-            vol.Required("native_lights",default=self.config_entry.options.get("native_lights",False)):bool,
-            vol.Required("native_appliances",default=self.config_entry.options.get("native_appliances",False)):bool,
-            vol.Required("native_utilities",default=self.config_entry.options.get("native_utilities",False)):bool,
-            vol.Required("native_home",default=self.config_entry.options.get("native_home",False)):bool,
-            vol.Optional("manage_bindings",default=False):bool,
-            vol.Optional("independent_native",default=self.config_entry.options.get("independent_native",False)):bool
-        }))
+        if not independent_enabled(self.config_entry):
+            return self.async_abort(reason="migration_required")
+        return await self.async_step_native_settings(user_input)
 
     async def async_step_native_settings(self,user_input=None):
         errors={}
@@ -119,7 +95,7 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
 
     def _binding_done(self):
         options=dict(self.config_entry.options)
-        return self.async_create_entry(title="",data=native_options(options) if independent_enabled(self.config_entry) else options)
+        return self.async_create_entry(title="",data=native_options(options))
 
     def _entity_selector(self,domains,multiple):
         from homeassistant.helpers import selector
@@ -132,9 +108,6 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
         if user_input is not None:
             action=user_input.get("action")
             cid=user_input.get("group")
-            if action=="history" and not independent_enabled(self.config_entry):
-                self._history_base=dict(self.config_entry.options)
-                return await self.async_step_history_config()
             if action=="import":
                 return await self.async_step_binding_import()
             if action=="retire_history" and independent_enabled(self.config_entry):
@@ -158,10 +131,7 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
         actions={"edit":"Edit / 手动绑定","candidate":"Confirm candidate / 确认候选",
                  "exclude":"Exclude / 排除","restore":"Clear decision / 清除绑定决定",
                  "import":"Import legacy / 导入旧映射"}
-        if independent_enabled(self.config_entry):
-            actions["retire_history"]="Retire old cache roles / 清理废弃历史缓存角色"
-        else:
-            actions["history"]="History sources / 历史数据源"
+        actions["retire_history"]="Retire old cache roles / 清理废弃历史缓存角色"
         return self.async_show_form(step_id="binding_action",data_schema=vol.Schema({
             vol.Required("action",default="edit"):vol.In(actions),
             vol.Optional("group"):vol.In(choices),
@@ -350,7 +320,7 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
 
     async def _history_preview(self,config):
         from .providers.utilities.history_audit import async_preview
-        return await async_preview(self.hass,self._binding_view,config,allow_direct=independent_enabled(self.config_entry))
+        return await async_preview(self.hass,self._binding_view,config,allow_direct=True)
 
     async def async_step_history_config(self,user_input=None):
         from .providers.utilities.history_audit import config_from_options,source_defaults
@@ -393,7 +363,7 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
                 # Preview status never authorizes switching the runtime or
                 # removing a user's original YAML configuration.
                 options={**self._history_base,**self._history_selected}
-                return self.async_create_entry(title="",data=native_options(options) if independent_enabled(self.config_entry) else options)
+                return self.async_create_entry(title="",data=native_options(options))
         lines=[]
         for r in self._history_reports:
             lines.append(r.role+" · "+r.status+" · cache="+r.cache_state)

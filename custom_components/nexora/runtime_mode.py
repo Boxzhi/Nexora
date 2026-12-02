@@ -1,7 +1,7 @@
-"""Explicit migration boundary: new installs default to independent mode."""
+"""Read the Alpha.9 cutover marker; Beta has no compatibility runtime."""
 def independent_enabled(entry):
-    # Existing installations retain their selected compatibility route
-    # until source/binding import and explicit cutover. New entries need no YAML.
+    # Explicit False overrides the new-install default. Missing or malformed
+    # markers require migration on Alpha.9, never automatic cutover on Beta.
     return entry.options.get("independent_native",getattr(entry,"data",{}).get("independent_native_default",False)) is True
 
 LEGACY_SWITCHES=frozenset(("native_lights","native_appliances","native_utilities","native_home"))

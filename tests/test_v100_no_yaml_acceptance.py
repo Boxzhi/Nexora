@@ -214,6 +214,7 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
         components.conversation=conv
         exceptions=ModuleType("homeassistant.exceptions")
         exceptions.ConfigEntryNotReady=type("ConfigEntryNotReady",(Exception,),{})
+        exceptions.ConfigEntryError=type("ConfigEntryError",(Exception,),{})
         actual_editor=__import__("nexora_menu_test.discovery.provider_editor",fromlist=["get_editor"])
         installed={}
         conv.async_set_agent=lambda hass,entry,agent:installed.update({entry.entry_id:agent})
@@ -235,6 +236,14 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
             "homeassistant.exceptions":exceptions,"nexora_menu_test.agent":a,
             "nexora_menu_test.independent_agent":module,name:integration}):
             spec.loader.exec_module(integration)
+            for data,options in (({},{}),({"independent_native_default":True},{"independent_native":False}),
+                                  ({},{"independent_native":1})):
+                old=NS(entry_id="old",data=data,options=options)
+                with patch.object(actual_editor,"get_editor",side_effect=AssertionError("legacy storage accessed")):
+                    with self.assertRaisesRegex(exceptions.ConfigEntryError,"v1.0.0-alpha.9"):
+                        await integration.async_setup_entry(hass,old)
+                self.assertFalse(installed)
+                self.assertEqual(updates,[])
             with patch.object(actual_editor,"get_editor",return_value=self.editor),patch.object(IndependentRuntime,"from_hass",return_value=self.runtime):
                 self.assertTrue(await integration.async_setup_entry(hass,entry))
                 agent=installed["entry"]
