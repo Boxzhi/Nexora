@@ -88,7 +88,70 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
             self._binding_view=await self._binding_editor().async_open()
         except (ValueError,TypeError,RuntimeError,OSError):
             return self.async_abort(reason="binding_unavailable")
+        from .discovery.provider_editor import plan_retire_history
+        _,old=plan_retire_history(self._binding_view.snapshot,{"h.j","h.l","h.g"})
+        self._binding_has_retired=bool(old)
+        return self.async_show_menu(step_id="bindings",menu_options=[
+            "binding_utility","binding_lights","binding_appliance","binding_home",
+            "binding_review_start","binding_maintenance"])
+
+    async def _binding_category_step(self,category):
+        if not independent_enabled(self.config_entry):
+            return self.async_abort(reason="migration_required")
+        if not hasattr(self,"_binding_view"):
+            return self.async_abort(reason="binding_unavailable")
+        self._binding_category=category
         return await self.async_step_binding_action()
+
+    async def async_step_binding_utility(self,user_input=None):
+        return await self._binding_category_step("utility")
+
+    async def async_step_binding_lights(self,user_input=None):
+        return await self._binding_category_step("lights")
+
+    async def async_step_binding_appliance(self,user_input=None):
+        return await self._binding_category_step("appliance")
+
+    async def async_step_binding_home(self,user_input=None):
+        return await self._binding_category_step("home")
+
+    async def async_step_binding_review_start(self,user_input=None):
+        if not independent_enabled(self.config_entry):
+            return self.async_abort(reason="migration_required")
+        try:
+            self._binding_view=await self._binding_editor().async_open()
+        except (ValueError,TypeError,RuntimeError,OSError):
+            return self.async_abort(reason="binding_unavailable")
+        return await self.async_step_binding_review()
+
+    async def async_step_binding_maintenance(self,user_input=None):
+        if not independent_enabled(self.config_entry):
+            return self.async_abort(reason="migration_required")
+        if not hasattr(self,"_binding_has_retired"):
+            return self.async_abort(reason="binding_unavailable")
+        actions=["binding_import_start"]
+        if self._binding_has_retired:
+            actions.append("binding_retire_start")
+        return self.async_show_menu(step_id="binding_maintenance",menu_options=actions)
+
+    async def async_step_binding_import_start(self,user_input=None):
+        if not independent_enabled(self.config_entry):
+            return self.async_abort(reason="migration_required")
+        try:
+            self._binding_view=await self._binding_editor().async_open(include_legacy=True)
+        except (ValueError,TypeError,RuntimeError,OSError):
+            return self.async_abort(reason="binding_unavailable")
+        return await self.async_step_binding_import()
+
+    async def async_step_binding_retire_start(self,user_input=None):
+        if not independent_enabled(self.config_entry):
+            return self.async_abort(reason="migration_required")
+        try:
+            self._binding_view=await self._binding_editor().async_open()
+        except (ValueError,TypeError,RuntimeError,OSError):
+            return self.async_abort(reason="binding_unavailable")
+        self._retire_base=dict(self.config_entry.options)
+        return await self.async_step_retire_history()
 
     async def async_step_history(self,user_input=None):
         if not independent_enabled(self.config_entry):
@@ -157,28 +220,18 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
         return selector.EntitySelector(selector.EntitySelectorConfig(domain=domains,multiple=multiple))
 
     async def async_step_binding_action(self,user_input=None):
-        from .discovery.provider_roles import GROUPS
-        from .core.bindings import BindingDisposition
+        from .binding_labels import ACTIONS,chinese,localized,group_choices
+        if not independent_enabled(self.config_entry):
+            return self.async_abort(reason="migration_required")
+        if not hasattr(self,"_binding_category"):
+            return self.async_abort(reason="binding_unavailable")
+        zh=chinese(self.hass)
+        choices=group_choices(self._binding_view,self._binding_category,zh)
         errors={}
         if user_input is not None:
             action=user_input.get("action")
             cid=user_input.get("group")
-            if action=="review":
-                try:
-                    self._binding_view=await self._binding_editor().async_open()
-                except (ValueError,TypeError,RuntimeError,OSError):
-                    return self.async_abort(reason="binding_unavailable")
-                return await self.async_step_binding_review()
-            if action=="import":
-                try:
-                    self._binding_view=await self._binding_editor().async_open(include_legacy=True)
-                except (ValueError,TypeError,RuntimeError,OSError):
-                    return self.async_abort(reason="binding_unavailable")
-                return await self.async_step_binding_import()
-            if action=="retire_history" and independent_enabled(self.config_entry):
-                self._retire_base=dict(self.config_entry.options)
-                return await self.async_step_retire_history()
-            if action in ("edit","candidate","exclude","restore") and cid in GROUPS:
+            if action in ACTIONS and cid in choices:
                 self._binding_group=cid
                 self._binding_action=action
                 if action=="edit":
@@ -187,20 +240,9 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
                     return await self.async_step_binding_candidate()
                 return await self.async_step_binding_decision()
             errors["base"]="binding_invalid"
-        choices={}
-        for cid,spec in GROUPS.items():
-            b=self._binding_view.snapshot.get(spec.target)
-            status=("excluded" if b.disposition==BindingDisposition.EXCLUDED else "saved") if b else "unconfigured"
-            # Use stable group keys; never use a display label as identity.
-            choices[cid]=f"{cid} · {spec.name} [{status}]"
-        actions={"review":"Review discovered candidates / 批量确认发现的候选",
-                 "edit":"Edit / 手动绑定","candidate":"Confirm candidate / 确认候选",
-                 "exclude":"Exclude / 排除","restore":"Clear decision / 清除绑定决定",
-                 "import":"Import legacy / 导入旧映射"}
-        actions["retire_history"]="Retire old cache roles / 清理废弃历史缓存角色"
         return self.async_show_form(step_id="binding_action",data_schema=vol.Schema({
-            vol.Required("action",default="edit"):vol.In(actions),
-            vol.Optional("group"):vol.In(choices),
+            vol.Required("group"):vol.In(choices),
+            vol.Required("action",default="edit"):vol.In({k:localized(v,zh) for k,v in ACTIONS.items()}),
         }),errors=errors)
 
     async def async_step_binding_review(self,user_input=None):
@@ -208,9 +250,10 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
         selected,report=plan_discovery(self._binding_view)
         known={b.target for b in self._binding_view.snapshot.bindings}
         new=tuple(b for b in selected if b.target not in known)
-        mapping="\n".join(b.target.id.removeprefix("native:")+" · "+b.name+": "+
-                          "; ".join(r.role+"="+"/".join(e.entity_id for e in r.entities) for r in b.roles)
-                          for b in new)
+        from .binding_labels import group_name,mapping_lines,chinese
+        zh=chinese(self.hass)
+        mapping="\n".join(group_name(b.target.id.removeprefix("native:"),zh)+": "+
+                          "; ".join(mapping_lines(b,self._binding_view.inventory,zh)) for b in new)
         placeholders={"count":str(report.imported),"preserved":str(report.preserved),
                       "unresolved":str(report.unresolved),"mapping":mapping or "—",
                       "details":import_details(report)}
@@ -252,8 +295,10 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
                 self._binding_candidate=candidates[int(key)]
                 return await self.async_step_binding_confirm()
             errors["base"]="binding_invalid"
-        choices={str(i):b.origin.value+" · "+b.name+" · "+", ".join(
-                    r.role+":"+"/".join(e.entity_id for e in r.entities) for r in b.roles)[:240]
+        from .binding_labels import ORIGINS,localized,mapping_lines,chinese,group_name
+        zh=chinese(self.hass)
+        choices={str(i):str(i+1)+". "+localized(ORIGINS[b.origin.value],zh)+" · "+
+                 group_name(cid,zh)+" · "+"; ".join(mapping_lines(b,self._binding_view.inventory,zh))
                  for i,b in enumerate(candidates)}
         return self.async_show_form(step_id="binding_candidate",data_schema=vol.Schema({
             vol.Required("candidate"):vol.In(choices),
@@ -271,12 +316,14 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
                     return self._binding_done()
                 except (ValueError,TypeError,RuntimeError,OSError):
                     errors["base"]="binding_save_failed"
-        mapping="\n".join(r.role+": "+", ".join(e.entity_id for e in r.entities) for r in b.roles)
+        from .binding_labels import mapping_lines,chinese,group_name
+        zh=chinese(self.hass)
+        mapping="\n".join(mapping_lines(b,self._binding_view.inventory,zh))
         if b.options:
             mapping+="\n"+"\n".join(k+": "+str(v) for k,v in b.options)
         return self.async_show_form(step_id="binding_confirm",
             data_schema=vol.Schema({vol.Required("confirm",default=False):bool}),
-            description_placeholders={"group":self._binding_group,"mapping":mapping},errors=errors)
+            description_placeholders={"group":group_name(self._binding_group,zh),"mapping":mapping},errors=errors)
 
     async def async_step_binding_edit(self,user_input=None):
         from .discovery.provider_editor import manual_proposal
@@ -338,8 +385,9 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
                     return self._binding_done()
                 except (KeyError,ValueError,TypeError,RuntimeError,OSError,AttributeError):
                     errors["base"]="binding_save_failed"
+        from .binding_labels import group_name,chinese
         return self.async_show_form(step_id="binding_edit",data_schema=vol.Schema(fields),
-            description_placeholders={"group":cid,"missing":str(missing)},errors=errors)
+            description_placeholders={"group":group_name(cid,chinese(self.hass)),"missing":str(missing)},errors=errors)
 
     async def async_step_binding_decision(self,user_input=None):
         errors={}
@@ -358,9 +406,12 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
                     return self._binding_done()
                 except (ValueError,TypeError,RuntimeError,OSError):
                     errors["base"]="binding_save_failed"
+        from .binding_labels import group_name,chinese,localized,ACTIONS
+        zh=chinese(self.hass)
         return self.async_show_form(step_id="binding_decision",
             data_schema=vol.Schema({vol.Required("confirm",default=False):bool}),
-            description_placeholders={"group":self._binding_group,"action":self._binding_action},errors=errors)
+            description_placeholders={"group":group_name(self._binding_group,zh),
+                                      "action":localized(ACTIONS[self._binding_action],zh)},errors=errors)
 
     async def async_step_binding_import(self,user_input=None):
         from .core.bindings import BindingOrigin

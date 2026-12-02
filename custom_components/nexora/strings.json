@@ -24,10 +24,10 @@
     "step": {
       "binding_action": {
         "title": "Device binding management",
-        "description": "For a fresh install, review discovered candidates in a batch or manage individual groups. Batch review, legacy import and cache retirement require no group selection.",
+        "description": "Choose a role group and action. Bound means a saved decision, not necessarily a currently online device.",
         "data": {
           "action": "Action",
-          "group": "Role group"
+          "group": "Device or role group"
         }
       },
       "binding_candidate": {
@@ -251,6 +251,24 @@
           "basic": "Basic settings",
           "bindings": "Device bindings",
           "history": "History sources"
+        }
+      },
+      "bindings": {
+        "title": "Device bindings",
+        "menu_options": {
+          "binding_utility": "Utilities",
+          "binding_lights": "Lights",
+          "binding_appliance": "Appliances",
+          "binding_home": "Home status",
+          "binding_review_start": "Review discovered candidates",
+          "binding_maintenance": "Maintenance"
+        }
+      },
+      "binding_maintenance": {
+        "title": "Maintenance",
+        "menu_options": {
+          "binding_import_start": "Import legacy bindings",
+          "binding_retire_start": "Retire obsolete history cache roles"
         }
       }
     },

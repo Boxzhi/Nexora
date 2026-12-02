@@ -24,7 +24,8 @@ class ProviderOptionsTests(unittest.IsolatedAsyncioTestCase):
 
     async def enter(self):
         result=await self.flow.async_step_bindings()
-        self.assertEqual(result["step_id"],"binding_action")
+        self.assertEqual(result["step_id"],"bindings")
+        self.assertEqual((await self.flow.async_step_binding_lights())["step_id"],"binding_action")
         self.assertEqual(self.backend.writes,0)
 
     async def test_edit_requires_explicit_confirmation_and_preserves_options(self):
@@ -65,7 +66,7 @@ class ProviderOptionsTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_import_preview_and_empty_result(self):
         await self.enter()
-        form=await self.flow.async_step_binding_action({"action":"import"})
+        form=await self.flow.async_step_binding_import_start()
         self.assertEqual(form["step_id"],"binding_import_noop")
         self.assertEqual(form["description_placeholders"]["count"],"0")
         self.assertEqual(form["description_placeholders"]["imported"],"0")
@@ -96,7 +97,7 @@ class ProviderOptionsTests(unittest.IsolatedAsyncioTestCase):
             return replace(result,proposals=result.proposals+(legacy,))
         self.editor._sources=sources
         await self.enter()
-        form=await self.flow.async_step_binding_action({"action":"import"})
+        form=await self.flow.async_step_binding_import_start()
         p=form["description_placeholders"]
         self.assertEqual((p["count"],p["issues"],p["imported"],p["preserved"],p["unresolved"]),("1","0","0","0","1"))
         self.assertIn("missing_entity contact sensor.missing",p["details"])
@@ -116,7 +117,7 @@ class ProviderOptionsTests(unittest.IsolatedAsyncioTestCase):
             return replace(result,proposals=result.proposals+(legacy,))
         self.editor._sources=sources
         await self.enter()
-        form=await self.flow.async_step_binding_action({"action":"import"})
+        form=await self.flow.async_step_binding_import_start()
         self.assertEqual(form["step_id"],"binding_import_clean")
         self.assertEqual(form["description_placeholders"]["imported"],"1")
         self.assertNotIn("details",form["description_placeholders"])
@@ -130,7 +131,7 @@ class ProviderOptionsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.backend.writes,1)
         self.assertEqual((await self.flow.async_step_binding_result_clean({}))["data"],self.flow.config_entry.options)
         self.flow._binding_view=await self.editor.async_open()
-        form=await self.flow.async_step_binding_action({"action":"import"})
+        form=await self.flow.async_step_binding_import_start()
         self.assertEqual(form["step_id"],"binding_import_noop")
         self.assertEqual(form["description_placeholders"]["preserved"],"1")
         self.assertEqual(form["data_schema"],{})
@@ -153,7 +154,7 @@ class ProviderOptionsTests(unittest.IsolatedAsyncioTestCase):
         async def preview(config):
             return (AuditReport("h.j","source_ready" if ready else "source_error","unavailable"),)
         self.flow._history_preview=preview
-        form=await self.flow.async_step_binding_action({"action":"retire_history"})
+        form=await self.flow.async_step_binding_retire_start()
         self.assertEqual(form["step_id"],"retire_history")
         self.assertIn("sensor.luxe_utility_electricity_jinghuafu",form["description_placeholders"]["roles"])
         self.assertEqual(self.backend.writes,0)
@@ -178,14 +179,14 @@ class ProviderOptionsTests(unittest.IsolatedAsyncioTestCase):
         self.editor._migration_sources=migration
         await self.enter()
         self.assertEqual(calls,[])
-        result=await self.flow.async_step_binding_action({"action":"import"})
+        result=await self.flow.async_step_binding_import_start()
         self.assertEqual(result["step_id"],"binding_import_noop")
         self.assertEqual(calls,["migration"])
         self.assertEqual(self.backend.writes,0)
 
     async def test_beta_batch_review_requires_confirmation_and_is_idempotent(self):
         await self.enter()
-        preview=await self.flow.async_step_binding_action({"action":"review"})
+        preview=await self.flow.async_step_binding_review_start()
         self.assertEqual(preview["step_id"],"binding_review")
         self.assertIn("light.test",preview["description_placeholders"]["mapping"])
         self.assertEqual(self.backend.writes,0)
@@ -194,8 +195,64 @@ class ProviderOptionsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.backend.writes,0)
         await self.flow.async_step_binding_review({"confirm":True})
         self.assertEqual(self.backend.writes,1)
-        empty=await self.flow.async_step_binding_action({"action":"review"})
+        empty=await self.flow.async_step_binding_review_start()
         self.assertEqual(empty["step_id"],"binding_review_empty")
         self.assertEqual(empty["description_placeholders"]["count"],"0")
         await self.flow.async_step_binding_review_empty({})
         self.assertEqual(self.backend.writes,1)
+
+    async def test_beta_categories_partition_groups_and_localize_statuses(self):
+        from nexora_menu_test.binding_labels import group_choices
+        await self.enter()
+        seen=set()
+        for category in ("utility","lights","appliance","home"):
+            result=await getattr(self.flow,"async_step_binding_"+category)()
+            choices=result["data_schema"][("group",None)]
+            self.assertTrue(choices)
+            self.assertFalse(seen.intersection(choices))
+            seen.update(choices)
+            self.assertTrue(all(k not in v for k,v in choices.items()))
+        self.assertEqual(seen,set(GROUPS))
+        choices=group_choices(self.flow._binding_view,"lights",True)
+        self.assertIn("待确认",choices[CID])
+        self.assertIn("未配置",choices["lights.living_spot"])
+        self.flow.hass=NS(config=NS(language="en"))
+        result=await self.flow.async_step_binding_lights()
+        self.assertIn("Candidate",result["data_schema"][("group",None)][CID])
+        self.assertEqual(result["data_schema"][("action","edit")]["edit"],"Manual binding")
+        bad=await self.flow.async_step_binding_action({"action":"edit","group":"utility.g"})
+        self.assertEqual(bad["errors"]["base"],"binding_invalid")
+        self.assertEqual(self.backend.writes,0)
+
+    async def test_beta_maintenance_only_offers_retirement_when_old_binding_exists(self):
+        await self.enter()
+        form=await self.flow.async_step_binding_maintenance()
+        self.assertEqual(form["menu_options"],["binding_import_start"])
+        from dataclasses import replace
+        from nexora_menu_test.core.bindings import BindingOrigin,BindingDisposition,BindingSnapshot,EntityRef
+        from nexora_menu_test.discovery.provider_roles import proposal
+        from nexora_menu_test.discovery.storage import encode
+        b=replace(proposal("utility.e.j",{"balance":(EntityRef("sensor.balance"),),
+            "history":(EntityRef("sensor.luxe_utility_electricity_jinghuafu"),)},BindingOrigin.CONFIRMED),
+            disposition=BindingDisposition.ACTIVE)
+        self.backend.data=encode(BindingSnapshot(1,(b,)))
+        await self.flow.async_step_bindings()
+        form=await self.flow.async_step_binding_maintenance()
+        self.assertEqual(form["menu_options"],["binding_import_start","binding_retire_start"])
+        self.assertEqual(self.backend.writes,0)
+
+    async def test_beta_group_status_bound_excluded_and_ambiguous(self):
+        from nexora_menu_test.binding_labels import group_choices
+        await self.enter()
+        await self.flow.async_step_binding_action({"action":"edit","group":CID})
+        await self.flow.async_step_binding_edit({"name":"自定义灯","role_light":"light.test","confirm":True})
+        view=await self.editor.async_open()
+        self.assertIn("已绑定",group_choices(view,"lights",True)[CID])
+        self.assertIn("自定义灯",group_choices(view,"lights",True)[CID])
+        await self.editor.async_exclude(view,CID)
+        view=await self.editor.async_open()
+        self.assertIn("已排除",group_choices(view,"lights",True)[CID])
+        self.inventory=inventory(ent("light.a",name="客厅射灯",area_id="living"),
+                                 ent("light.b",name="客厅射灯",area_id="living"))
+        view=await self.editor.async_open()
+        self.assertIn("存在歧义",group_choices(view,"lights",True)["lights.living_spot"])

@@ -133,3 +133,21 @@ history report localization; full configuration localization is not yet done.
 Real HA UI testing remains outstanding. Batch 4 CI #46827703200 passed 720
 Python and 13 JS tests, 441 Native executions, 149+149 scenes and Hassfest.
 HACS Topics and Brands remain. Batch 5 adds two targeted tests.
+
+## Batch 6 — grouped device binding UI
+
+Native binding menu partitions all existing semantic groups into utilities,
+lights, appliances and home status. Each category uses a restricted group
+selector and localized action labels. Distinguish saved, excluded, candidate,
+ambiguous and unconfigured decisions; a saved decision is not an online-state
+claim. Keep original IDs as option values, not display names. English labels
+cover every existing group, including Home subgroups. User-defined names
+remain visible. Reviewed mapping displays include friendly names plus actual
+entity IDs for disambiguation. Raw import failure reason codes remain in
+technical detail. Batch review is independent of category. Legacy import is
+in maintenance, and cache retirement is shown only if the known old role
+is present in an eligible stored group; actual source checks still run
+before retirement. No handler scan just to render maintenance.
+No change to binding storage or providers. Three new targeted tests.
+Batch 5 CI #46828694977 passed 722 Python, 13 JS, 441 Native and 149+149
+scenes, Hassfest; HACS Topics/Brands remain. Batch 6 needs independent CI.

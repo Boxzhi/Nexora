@@ -24,10 +24,10 @@
     "step": {
       "binding_action": {
         "title": "设备绑定管理",
-        "description": "首次安装可批量确认发现的候选，也可单独管理角色组。批量确认、导入旧映射及清理历史缓存无需选择角色组。",
+        "description": "选择角色组及操作。已绑定表示已有保存决定，不代表设备当前在线。",
         "data": {
           "action": "操作",
-          "group": "角色组"
+          "group": "设备或角色组"
         }
       },
       "binding_candidate": {
@@ -251,6 +251,24 @@
           "basic": "基础配置",
           "bindings": "设备绑定",
           "history": "历史数据源"
+        }
+      },
+      "bindings": {
+        "title": "设备绑定",
+        "menu_options": {
+          "binding_utility": "水电气",
+          "binding_lights": "灯光",
+          "binding_appliance": "家电",
+          "binding_home": "全屋状态",
+          "binding_review_start": "批量确认发现的候选",
+          "binding_maintenance": "维护工具"
+        }
+      },
+      "binding_maintenance": {
+        "title": "维护工具",
+        "menu_options": {
+          "binding_import_start": "导入旧映射",
+          "binding_retire_start": "清理废弃历史缓存角色"
         }
       }
     },
