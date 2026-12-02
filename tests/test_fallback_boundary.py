@@ -120,3 +120,9 @@ class BoundaryTests(unittest.TestCase):
             self.assertEqual(self.guard.classify(q).kind,"missing_context",q)
         for q in ("2026年11月天气","那2026年11月的新闻呢","2026年电费政策"):
             self.assertEqual(self.guard.classify(q).kind,"delegate",q)
+
+    def test_beta2_prefixed_refinement_requires_context(self):
+        for q in ("那用电量呢","那2026年11月电费呢","那么，2026-11用电量呢","那上月呢"):
+            self.assertEqual(self.guard.classify(q).kind,"missing_context",q)
+        for q in ("2026年11月电费政策","那2026年11月的新闻呢","那电费怎么交呢"):
+            self.assertEqual(self.guard.classify(q).kind,"delegate",q)

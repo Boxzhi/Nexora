@@ -4,7 +4,7 @@ The existing generation lease is shared by the agent. Only completed,
 current turns may write focus; any independent turn consumes old focus.
 """
 from dataclasses import dataclass, replace
-from .natural_language import Subject, Frame, TimeSpec, surface, unwrap, take_time, explicit_period_followup
+from .natural_language import Subject, Frame, TimeSpec, surface, unwrap, take_time, explicit_period_followup, utility_refinement
 from .query_planner import PlanningResult, Plan
 from .business_model import QueryKey
 
@@ -186,6 +186,20 @@ class QueryContext:
             if old.subject.family!="utility" or old.subject.target=="all" or old.metric not in {"usage","cost"} or old.goal:
                 return PlanningResult(message="当前查询没有可继承的历史账单指标，请明确查询对象及账期。")
             return self.planner.frame(replace(old,time=period,correction=()),today)
+        refinement=utility_refinement(value)
+        if refinement is not None and old.subject.family=="utility" and old.subject.target!="all":
+            period,metric,kind=refinement
+            # Leave existing nonhistorical clarifications (e.g. a balance
+            # followed by 本月呢) to the registered follow-up engine.
+            if old.metric in {"usage","cost"} and not old.goal and old.time!=TimeSpec():
+                if kind and kind!=old.subject.target:
+                    return PlanningResult(message="请明确当前查询账户的指标，不能跨水电气账户继承。")
+                new=replace(old,time=period or old.time,metric=metric or old.metric,correction=())
+                # A new explicit period is anchored to this request; a
+                # metric-only switch must keep the original calendar anchor.
+                return self.planner.frame(new,today) if period is not None else self._safe(new,focus,today)
+            if value.startswith(("那","那么")) and (period is not None or metric):
+                return PlanningResult(message="请明确查询对象及账期，当前没有可继承的历史账单指标。")
         # Use new context only for explicit elliptical turns; complete
         # independent questions and numeric/menu commands retain precedence.
         if value.endswith("呢"):

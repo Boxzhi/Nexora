@@ -16,3 +16,18 @@ is a missing-context boundary, never an AI request. Full questions/news
 remain independent. Tests include actual independent agent account switching,
 invalid periods and isolated conversations. CI pending. Do not release until
 remaining phases and fixed-SHA validation are complete.
+
+## Phase 2 — account, metric and period inheritance
+
+Phase 1 CI #46842606309 passed 736 Python, 13 JS, 441 Native,
+149+149 scenes, HACS and Hassfest. Preserve exact request-local account
+alias switching. Add finite contextual metric refinements with explicit
+那/那么 and 呢 markers, optionally a new date, and relative-period
+follow-ups after a registered historical query. Keep the current account
+unless the existing explicit account switch is invoked; no simultaneous
+account-name-plus-date ellipsis is added by this phase. Validate the same
+registered planner and reject cross-utility metrics, unsupported daily
+costs, invalid/future dates, and stale relative anchors. Explicit newly
+requested dates are anchored to the current turn. Contextless prefixed
+refinements remain local. Full independent questions and general AI
+conversation retain existing paths. CI pending.

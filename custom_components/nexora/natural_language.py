@@ -94,6 +94,42 @@ def explicit_period_followup(text):
         return None
     return time
 
+# A finite grammar for explicit contextual refinements. No global token
+# deletion, implicit account switch, or reconstruction of free-form queries.
+UTILITY_FOLLOWUP_METRICS={
+    "用量":("usage",""),"费用":("cost",""),"账单":("cost",""),
+    "用电量":("usage","e"),"电费":("cost","e"),
+    "用水量":("usage","w"),"水费":("cost","w"),
+    "用气量":("usage","g"),"燃气费":("cost","g"),
+}
+
+def utility_refinement(text):
+    """Return (new period, metric, utility kind) for a bounded ellipsis.
+
+    A metric-only or date-plus-metric turn requires an explicit 那/那么
+    prefix to avoid taking ownership of an independent utility question.
+    A date-only relative period may use the existing 呢 convention.
+    """
+    value=surface(text)
+    if not value.endswith("呢"):
+        return None
+    value=value[:-1].strip()
+    prefixed=False
+    for prefix in ("那么","那"):
+        if value.startswith(prefix):
+            value=value[len(prefix):].lstrip(" ，,")
+            prefixed=True
+            break
+    time,rest=take_time(value)
+    if time!=TimeSpec() and not rest and time.period in PERIODS.values():
+        return time,"",""
+    if not prefixed:
+        return None
+    metric=UTILITY_FOLLOWUP_METRICS.get(rest)
+    if metric is None:
+        return None
+    return (time if time!=TimeSpec() else None),*metric
+
 def unwrap(value):
     for _ in range(3):
         word=next((x for x in WRAPPERS if value.startswith(x)),None)

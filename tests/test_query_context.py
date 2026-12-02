@@ -109,3 +109,39 @@ class PlannerContextTests(unittest.TestCase):
         balance=ctx.Focus(self.c.from_registered("utility.electric.l.basic.balance",{},TODAY),TODAY,300,False)
         self.assertIsNone(self.c.resolve("那2026年11月呢",balance,TODAY).plan)
         self.assertTrue(self.c.resolve("那2026年11月呢",balance,TODAY).message)
+
+    def test_beta2_historical_refinement_preserves_account_metric_and_period(self):
+        f=ctx.Focus(self.c.from_registered("utility.electric.l.history.h_month_cost.h_month_cost_explicit",
+                    {"year":2026,"month":10},TODAY),TODAY,300,False)
+        cases=(
+            ("那用电量呢","utility.electric.l.history.h_month_usage.h_month_usage_explicit",{"year":2026,"month":10}),
+            ("那2026年11月用电量呢","utility.electric.l.history.h_month_usage.h_month_usage_explicit",{"year":2026,"month":11}),
+            ("那么，2026-11电费呢","utility.electric.l.history.h_month_cost.h_month_cost_explicit",{"year":2026,"month":11}),
+            ("上月呢","utility.electric.l.history.h_month_cost.h_month_cost_previous",{}),
+            ("那去年呢","utility.electric.l.history.h_year_cost.h_year_cost_last_year",{}),
+            ("那2026年11月30日电费呢",None,None),
+            ("那2026年11月水费呢",None,None),
+            ("那2027年1月电费呢",None,None),
+        )
+        for q,cid,params in cases:
+            r=self.c.resolve(q,f,TODAY)
+            if cid is None:
+                self.assertIsNone(r.plan,q)
+                self.assertTrue(r.message,q)
+            else:
+                self.assertIsNotNone(r.plan,(q,r.message))
+                step,=r.plan.primary
+                self.assertEqual(step.capability,cid,q)
+                self.assertEqual(dict(step.params),params,q)
+
+    def test_beta2_relative_metric_refinement_does_not_reanchor(self):
+        f=ctx.Focus(self.c.from_registered("utility.electric.l.history.h_month_cost.h_month_cost_last_year",
+                    {"month":3},TODAY),TODAY,300,False)
+        result=self.c.resolve("那用量呢",f,TODAY)
+        self.assertIsNotNone(result.plan,result.message)
+        step,=result.plan.primary
+        self.assertEqual(step.capability,"utility.electric.l.history.h_month_usage.h_month_usage_last_year")
+        self.assertEqual(dict(step.params),{"month":3})
+        result=self.c.resolve("那用量呢",f,date(2027,1,1))
+        self.assertIsNone(result.plan)
+        self.assertIn("账期",result.message)
