@@ -151,3 +151,16 @@ before retirement. No handler scan just to render maintenance.
 No change to binding storage or providers. Three new targeted tests.
 Batch 5 CI #46828694977 passed 722 Python, 13 JS, 441 Native and 149+149
 scenes, Hassfest; HACS Topics/Brands remain. Batch 6 needs independent CI.
+
+### Batch 6 correction
+
+CI #46830051036 passed 724 of 725 Python tests, 441 Native
+executions and 149+149 scenes; Hassfest passed. JS tests were not
+reached because the Python job failed. The maintenance visibility
+fixture wrote an out-of-band backend snapshot after the shared editor
+had loaded revision 0. The editor intentionally holds its authoritative
+in-memory snapshot. Correct the fixture to simulate a fresh editor
+and storage after seeding persisted revision 1, asserting both the
+old revision and the newly loaded snapshot. Retain the original menu
+visibility and zero-write assertions. No production logic or safety
+guard is changed. Independent CI required before batch 7.

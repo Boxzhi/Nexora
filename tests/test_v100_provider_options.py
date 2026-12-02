@@ -236,7 +236,15 @@ class ProviderOptionsTests(unittest.IsolatedAsyncioTestCase):
             "history":(EntityRef("sensor.luxe_utility_electricity_jinghuafu"),)},BindingOrigin.CONFIRMED),
             disposition=BindingDisposition.ACTIVE)
         self.backend.data=encode(BindingSnapshot(1,(b,)))
+        # An already-loaded editor deliberately keeps its authoritative
+        # in-memory snapshot. Simulate restarting after seeding the disk
+        # instead of expecting an out-of-band mutation to become visible.
         await self.flow.async_step_bindings()
+        self.assertEqual(self.flow._binding_view.snapshot.revision,0)
+        self.editor=ProviderEditor(BindingStorage(self.backend),
+                                   lambda:self.inventory,self.editor._sources)
+        await self.flow.async_step_bindings()
+        self.assertEqual(self.flow._binding_view.snapshot,BindingSnapshot(1,(b,)))
         form=await self.flow.async_step_binding_maintenance()
         self.assertEqual(form["menu_options"],["binding_import_start","binding_retire_start"])
         self.assertEqual(self.backend.writes,0)
