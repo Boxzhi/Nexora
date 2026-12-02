@@ -1,1 +1,1 @@
-"""Read-only discovery and binding management; opt-in until runtime migration."""
+"""Read-only current provider discovery and confirmed binding management."""

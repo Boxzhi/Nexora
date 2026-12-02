@@ -1,4 +1,4 @@
-"""Load archived Alpha.9 execution modules only in synthetic test packages."""
+"""Load archived execution and discovery modules only in synthetic test packages."""
 from importlib.abc import MetaPathFinder
 from importlib.util import spec_from_file_location
 from pathlib import Path
@@ -7,6 +7,11 @@ import sys
 REFERENCE=Path(__file__).resolve().parent/"legacy_reference"
 MODULES={
     "legacy_agent":"legacy_agent.py",
+    "discovery.coordinator":"discovery/coordinator.py",
+    "discovery.watcher":"discovery/watcher.py",
+    "discovery.manager":"discovery/manager.py",
+    "discovery.classifier":"discovery/classifier.py",
+    "discovery.legacy_import":"discovery/legacy_import.py",
     "providers.lights.bridge":"providers/lights/bridge.py",
     "providers.appliances.bridge":"providers/appliances/bridge.py",
     "providers.utilities.bridge":"providers/utilities/bridge.py",

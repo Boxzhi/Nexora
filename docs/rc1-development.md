@@ -167,3 +167,19 @@ reviewed separately in phase 6. Add mock tests for pending profile, late AI,
 caller cancellation, and closed-agent rejection. Existing request and binding
 revision checks remain. No change to caller admission, native computations,
 fallback policy or providers. Full CI pending.
+
+## Phase 3E.1 — isolate historical discovery implementation
+
+Phase 3D CI #46860292545 passed. The old opt-in discovery coordinator,
+registry watcher, generic binding manager, classifier and template importer
+are not the current ProviderEditor/per-request projection path. Move these
+five files byte-for-byte into tests/legacy_reference/discovery and register
+them in the existing synthetic-package reference loader. Keep their tests,
+including lifecycle, reconciliation, and parser regression coverage. Keep
+shared scanner, storage, resolver, adapter rules, capability definitions,
+and current provider roles/profiles. New AST and package-boundary tests
+reject direct production imports of the archived modules. The audit is
+not a proof against arbitrary dynamic imports; mixed historical/live modules
+(binding extractor, provider-role parser, history comparison, execution
+helpers) require separate dependency review in 3E.2. No runtime behavior,
+provider calculations or stored data intentionally changed. CI pending.
