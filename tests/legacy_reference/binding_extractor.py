@@ -16,7 +16,7 @@ SCHEMAS = {
     "LuxeLightQuery": ("lights", "0d163904c8a7f95c005dbf28e809871a2a64c3f7807bbfbb47315fb85f979e11"),
 }
 ENTITY = re.compile(r"[a-z][a-z0-9_]*\.[a-z0-9_]+\Z")
-from .capability import UNKNOWN
+from .legacy_resolver import UNKNOWN
 from .providers.appliances.contract import APP_FIELDS
 MISSING = object()
 MAX_SOURCE = 128_000

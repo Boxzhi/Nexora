@@ -5,9 +5,9 @@ Do not import this module from the independent agent or normal native setup.
 import asyncio
 import logging
 from .agent import ConversationRouter
-from .capability import Resolver
+from .legacy_resolver import Resolver
 from .binding_extractor import BindingExtractor
-from .executor import _slots_match, execute_readonly
+from .intent_executor import _slots_match, execute_readonly
 from .router import Route, RouteDecision
 from .diagnostic_ids import BUILTIN_IDS
 from homeassistant.components import conversation

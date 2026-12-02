@@ -4,11 +4,12 @@ import sys
 from types import SimpleNamespace, ModuleType
 import unittest
 
+from legacy_reference_loader import REFERENCE
 path=Path(__file__).resolve().parents[1]/"custom_components/nexora/capability.py"
 pkg=ModuleType("nexora_resolver_test")
 pkg.__path__=[str(path.parent)]
 sys.modules[pkg.__name__]=pkg
-spec=importlib.util.spec_from_file_location("nexora_resolver_test.capability",path)
+spec=importlib.util.spec_from_file_location("nexora_resolver_test.legacy_resolver",REFERENCE/"legacy_resolver.py")
 m=importlib.util.module_from_spec(spec)
 sys.modules[spec.name]=m
 spec.loader.exec_module(m)

@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from ...business_model import BusinessRegistry
 from ...query_planner import Step
 from ...menu import PARAMETERS, parse_parameter
-from ...executor import execute_readonly
+from ...intent_executor import execute_readonly
 from ...core.targets import TargetRef, TargetKind
 from ...core.periods import PeriodSpec, PeriodKind
 from ...core.models import QueryRequest

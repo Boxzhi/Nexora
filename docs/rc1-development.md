@@ -235,3 +235,21 @@ model. Redirect only this historical fixture import to utility_templates.
 Expected full Python count is 756; no production changes, no altered test
 assertions, and no removed coverage. JS was not reached. Full CI is required
 before phase 3E.3.
+
+## Phase 3E.3 — isolate historical executor and capability resolver
+
+Phase 3E.2b corrective CI #46863288245 passed. Production executor retains
+only ExecutionResult; archive strict historical HA intent dispatch and slot
+matching in intent_executor. Production capability retains declarative
+requirement validation and light dimension constants; archive the template
+resolver, old binding validation and UNKNOWN identity in legacy_resolver.
+Historical test adapters and bridge imports are redirected explicitly; the
+result model remains shared. Extend AST boundary assertions to prevent these
+historical APIs returning to the production modules. No production Native
+dispatch, recognition behavior, configuration save semantics or provider
+calculations intentionally changed. Shared routing hooks still serve both
+the current implementation and historical parity tests, so do not remove
+them merely due to old names. Keep historical option values inert and
+preserve existing explicit-save filtering, as agreed in phase 3A.
+Full CI pending; stage 3F will review complete diff and runtime dependency
+boundary, rather than claim all possible dead code was removed.

@@ -8,6 +8,8 @@ REFERENCE=Path(__file__).resolve().parent/"legacy_reference"
 MODULES={
     "legacy_agent":"legacy_agent.py",
     "binding_extractor":"binding_extractor.py",
+    "intent_executor":"intent_executor.py",
+    "legacy_resolver":"legacy_resolver.py",
     "providers.utilities.utility_templates":"providers/utilities/utility_templates.py",
     "discovery.coordinator":"discovery/coordinator.py",
     "discovery.watcher":"discovery/watcher.py",

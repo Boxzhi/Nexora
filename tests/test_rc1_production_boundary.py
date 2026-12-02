@@ -7,7 +7,7 @@ import unittest
 BASE=Path(__file__).resolve().parents[1]/"custom_components"/"nexora"
 REFERENCE=Path(__file__).resolve().parent/"legacy_reference"
 ARCHIVED=frozenset("discovery."+name for name in (
-    "coordinator","watcher","manager","classifier","legacy_import","provider_role_templates")) | {"providers.utilities.history_comparison","binding_extractor","providers.utilities.utility_templates"}
+    "coordinator","watcher","manager","classifier","legacy_import","provider_role_templates")) | {"providers.utilities.history_comparison","binding_extractor","providers.utilities.utility_templates","intent_executor","legacy_resolver"}
 
 class ProductionBoundaryTests(unittest.TestCase):
     def test_archived_discovery_is_not_packaged(self):
@@ -54,3 +54,11 @@ class ProductionBoundaryTests(unittest.TestCase):
         model=ast.parse((BASE/"providers/utilities/bindings.py").read_text(encoding="utf-8"))
         self.assertEqual({n.name for n in model.body if isinstance(n,ast.ClassDef)},{"Bindings"})
         self.assertFalse(any(isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef)) for n in model.body))
+
+    def test_current_execution_and_capability_modules_have_no_legacy_handlers(self):
+        executor=ast.parse((BASE/"executor.py").read_text(encoding="utf-8"))
+        capability=ast.parse((BASE/"capability.py").read_text(encoding="utf-8"))
+        self.assertEqual({n.name for n in executor.body if isinstance(n,ast.ClassDef)},{"ExecutionResult"})
+        self.assertFalse(any(isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef)) for n in executor.body))
+        self.assertFalse(any(isinstance(n,ast.ClassDef) for n in capability.body))
+        self.assertEqual({n.name for n in capability.body if isinstance(n,ast.FunctionDef)},{"validate_requirements"})

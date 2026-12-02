@@ -67,7 +67,7 @@ def load_adapter(*,with_intent_script=True):
             # Keep the test adapter's convenience interface, not a runtime
             # import from the shared router to the compatibility backend.
             adapter.NexoraAgent=legacy.NexoraAgent
-            from nexora_adapter_test.executor import _slot_equal,_slots_match
+            from nexora_adapter_test.intent_executor import _slot_equal,_slots_match
             adapter._slot_equal=_slot_equal
             adapter._slots_match=_slots_match
     return adapter,conv,it
