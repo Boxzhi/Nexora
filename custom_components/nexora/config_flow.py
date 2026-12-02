@@ -15,21 +15,25 @@ class ConfigFlow(config_entries.ConfigFlow, domain="nexora"):
         errors = {}
         if self._async_current_entries():
             return self.async_abort(reason="already_configured")
+        defaults={"fallback_agent":"conversation.home_assistant","primary_label":"主账户",
+                  "secondary_label":"第二账户","secondary":""}
         if user_input is not None:
-            data = {key: value.strip() for key, value in user_input.items()}
-            try:
-                agent = conversation.async_get_agent(self.hass, data["fallback_agent"])
-            except (ValueError, KeyError):
-                agent = None
-            if agent is None:
-                errors["fallback_agent"] = "invalid_agent"
-            elif any(len(data.get(key, "")) > 40 for key in ("primary_label", "secondary_label", "secondary")):
-                errors["base"] = "invalid_label"
-            elif not data.get("primary_label"):
-                errors["primary_label"] = "invalid_label"
+            values={key:user_input.get(key,defaults[key]) for key in BASIC_KEYS}
+            if any(type(v) is not str for v in values.values()):
+                errors["base"]="invalid_label"
             else:
-                return self.async_create_entry(title="Nexora", data={**data,"independent_native_default":True})
-        defaults = user_input or {}
+                data={key:v.strip() for key,v in values.items()}
+                try:
+                    agent=conversation.async_get_agent(self.hass,data["fallback_agent"])
+                except (ValueError,KeyError,TypeError):
+                    agent=None
+                if agent is None:
+                    errors["fallback_agent"]="invalid_agent"
+                elif not data["primary_label"] or any(len(data[key])>40 for key in BASIC_KEYS[1:]):
+                    errors["base"]="invalid_label"
+                else:
+                    return self.async_create_entry(title="Nexora",data={**data,"independent_native_default":True})
+            defaults.update({key:v for key,v in values.items() if type(v) is str})
         return self.async_show_form(step_id="user", data_schema=vol.Schema({
             vol.Required("fallback_agent", default=defaults.get("fallback_agent", "conversation.home_assistant")): str,
             vol.Required("primary_label", default=defaults.get("primary_label", "主账户")): str,
@@ -108,6 +112,12 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
         if user_input is not None:
             action=user_input.get("action")
             cid=user_input.get("group")
+            if action=="review":
+                try:
+                    self._binding_view=await self._binding_editor().async_open()
+                except (ValueError,TypeError,RuntimeError,OSError):
+                    return self.async_abort(reason="binding_unavailable")
+                return await self.async_step_binding_review()
             if action=="import":
                 try:
                     self._binding_view=await self._binding_editor().async_open(include_legacy=True)
@@ -132,7 +142,8 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
             status=("excluded" if b.disposition==BindingDisposition.EXCLUDED else "saved") if b else "unconfigured"
             # Use stable group keys; never use a display label as identity.
             choices[cid]=f"{cid} · {spec.name} [{status}]"
-        actions={"edit":"Edit / 手动绑定","candidate":"Confirm candidate / 确认候选",
+        actions={"review":"Review discovered candidates / 批量确认发现的候选",
+                 "edit":"Edit / 手动绑定","candidate":"Confirm candidate / 确认候选",
                  "exclude":"Exclude / 排除","restore":"Clear decision / 清除绑定决定",
                  "import":"Import legacy / 导入旧映射"}
         actions["retire_history"]="Retire old cache roles / 清理废弃历史缓存角色"
@@ -140,6 +151,41 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
             vol.Required("action",default="edit"):vol.In(actions),
             vol.Optional("group"):vol.In(choices),
         }),errors=errors)
+
+    async def async_step_binding_review(self,user_input=None):
+        from .discovery.provider_editor import plan_discovery,import_details,ImportPreviewChanged
+        selected,report=plan_discovery(self._binding_view)
+        known={b.target for b in self._binding_view.snapshot.bindings}
+        new=tuple(b for b in selected if b.target not in known)
+        mapping="\n".join(b.target.id.removeprefix("native:")+" · "+b.name+": "+
+                          "; ".join(r.role+"="+"/".join(e.entity_id for e in r.entities) for r in b.roles)
+                          for b in new)
+        placeholders={"count":str(report.imported),"preserved":str(report.preserved),
+                      "unresolved":str(report.unresolved),"mapping":mapping or "—",
+                      "details":import_details(report)}
+        if not new:
+            return self.async_show_form(step_id="binding_review_empty",
+                data_schema=vol.Schema({}),description_placeholders=placeholders)
+        errors={}
+        if user_input is not None:
+            if user_input.get("confirm") is not True:
+                errors["base"]="binding_confirm_required"
+            else:
+                try:
+                    await self._binding_editor().async_confirm_discovery(self._binding_view)
+                    return self._binding_done()
+                except ImportPreviewChanged:
+                    errors["base"]="binding_preview_changed"
+                except (ValueError,TypeError,RuntimeError,OSError):
+                    errors["base"]="binding_save_failed"
+        return self.async_show_form(step_id="binding_review",
+            data_schema=vol.Schema({vol.Required("confirm",default=False):bool}),
+            description_placeholders=placeholders,errors=errors)
+
+    async def async_step_binding_review_empty(self,user_input=None):
+        if user_input is not None:
+            return self._binding_done()
+        return await self.async_step_binding_review()
 
     async def async_step_binding_candidate(self,user_input=None):
         from .discovery.provider_roles import GROUPS

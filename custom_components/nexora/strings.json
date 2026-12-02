@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Nexora",
-        "description": "Enter a fallback conversation agent ID and electricity account names. A blank secondary alias uses its display name. Configure bindings and history sources after setup.",
+        "description": "Set up basic settings, then open Options > Device bindings > Review discovered candidates. A new install requires no legacy YAML. Confirm actual devices before enabling queries. Historical sources are optional.",
         "data": {
           "fallback_agent": "Fallback conversation agent ID",
           "primary_label": "Primary electricity account label",
@@ -24,7 +24,7 @@
     "step": {
       "binding_action": {
         "title": "Device binding management",
-        "description": "Choose an action and a semantic group. Legacy import and retiring obsolete history cache roles do not require a group. Saved bindings are used by unified Native queries.",
+        "description": "For a fresh install, review discovered candidates in a batch or manage individual groups. Batch review, legacy import and cache retirement require no group selection.",
         "data": {
           "action": "Action",
           "group": "Role group"
@@ -240,6 +240,17 @@
       "retire_history_noop": {
         "title": "No eligible history cache roles",
         "description": "No obsolete cache roles qualify for retirement. Direct source checks must pass, the old cache must be unavailable, and the account must retain other roles. Existing bindings are unchanged."
+      },
+      "binding_review": {
+        "title": "Review discovered devices",
+        "description": "Ready: {count}; preserved decisions: {preserved}; require individual review: {unresolved}.\\n\\n{mapping}\\n\\nNot selected:\\n{details}\\n\\nConfirm only after checking every device and purpose. Existing bindings and exclusions are not overwritten.",
+        "data": {
+          "confirm": "Confirm all listed candidates"
+        }
+      },
+      "binding_review_empty": {
+        "title": "No candidates eligible for batch confirmation",
+        "description": "Ready: {count}; preserved: {preserved}; require individual review: {unresolved}.\\n\\n{details}\\n\\nNo bindings saved. Use individual confirmation or manual configuration."
       }
     },
     "error": {

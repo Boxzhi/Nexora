@@ -248,3 +248,46 @@ class EditorTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(calls,["normal","migration","migration"])
         self.assertEqual(self.backend.writes,1)
         self.assertEqual((await editor.async_open()).snapshot.revision,1)
+
+    async def test_beta_discovery_batch_empty_install_confirm_and_restart(self):
+        from nexora_menu_test.discovery.provider_editor import plan_discovery
+        view=await self.editor.async_open()
+        self.assertEqual(view.snapshot.revision,0)
+        selected,report=plan_discovery(view)
+        self.assertGreater(report.imported,0)
+        self.assertEqual(self.backend.writes,0)
+        result=await self.editor.async_confirm_discovery(view)
+        self.assertEqual(result,report)
+        self.assertEqual(self.backend.writes,1)
+        restarted=ProviderEditor(BindingStorage(self.backend),lambda:self.inv,self.sources)
+        new=await restarted.async_open()
+        self.assertEqual(new.snapshot.bindings,selected)
+        self.assertEqual(new.snapshot.revision,1)
+        self.assertEqual(plan_discovery(new)[1].imported,0)
+        await restarted.async_confirm_discovery(new)
+        self.assertEqual(self.backend.writes,1)
+
+    async def test_beta_discovery_batch_preserves_decisions_and_rejects_ambiguity(self):
+        from nexora_menu_test.discovery.provider_editor import plan_discovery
+        await self.editor.async_exclude(await self.editor.async_open(),CID)
+        self.inv=inventory(ent("light.a",id="stable",name="客厅吸顶灯",area_id="living"),
+                           ent("light.b",id="other",name="客厅射灯",area_id="living"),
+                           ent("light.c",id="third",name="客厅射灯",area_id="living"))
+        view=await self.editor.async_open()
+        selected,report=plan_discovery(view)
+        self.assertGreater(report.preserved,0)
+        self.assertGreater(report.unresolved,0)
+        await self.editor.async_confirm_discovery(view)
+        snapshot=self.editor.storage.snapshot
+        self.assertEqual(snapshot.get(p.GROUPS[CID].target).disposition,BindingDisposition.EXCLUDED)
+        self.assertIsNone(snapshot.get(p.GROUPS["lights.living_spot"].target))
+        self.assertIsNone(snapshot.get(p.GROUPS["home.light.living_spot"].target))
+        self.assertEqual(snapshot.bindings,selected)
+
+    async def test_beta_discovery_batch_rejects_changed_preview(self):
+        view=await self.editor.async_open()
+        self.inv=inventory(ent("light.a",id="stable",name="客厅吸顶灯",area_id="living"),
+                           ent("light.b",id="other",name="客厅吸顶灯",area_id="living"))
+        with self.assertRaises(ImportPreviewChanged):
+            await self.editor.async_confirm_discovery(view)
+        self.assertEqual(self.backend.writes,0)

@@ -70,3 +70,21 @@ redesigning the migration tool, not merely deleting a manifest field.
 Native execution modules remain outside the installation package.
 No new business logic changes. Await a complete independent CI run
 before continuing to the empty-install stage.
+
+## Batch 3 — first-install reviewed discovery
+
+A fresh entry remains Native with an empty binding store until an explicit
+confirmation. Add the integration first, then Options > Device bindings >
+Review discovered candidates. The batch preview only includes nonempty
+metadata/adapter proposals; existing decisions, duplicate targets,
+invalid identities and collisions are not overwritten or silently selected.
+The confirmed batch is re-evaluated against a fresh inventory and source
+preview and committed once with the existing revision and atomic storage
+guard. Empty or repeated reviews perform no binding writes. Individual
+manual configuration remains available; history configuration is optional.
+This is an HA-native options-flow onboarding route, not a pre-entry wizard.
+A real HA new installation has not yet been exercised.
+
+The corrected batch 2 CI #46825982055 passed 709 Python and 13 JS tests,
+441 Native executions, 149+149 scenes and Hassfest. HACS only Topics and
+Brands remain. Batch 3 must independently pass CI.

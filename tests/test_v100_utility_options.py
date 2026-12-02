@@ -7,7 +7,7 @@ from pathlib import Path
 from types import ModuleType,SimpleNamespace as NS
 from unittest.mock import patch
 
-def load_flow():
+def load_flow(*,initial=False):
     vol=ModuleType("voluptuous")
     vol.Required=lambda key,default=None:(key,default)
     vol.Optional=vol.Required
@@ -25,6 +25,9 @@ def load_flow():
             return kwargs
         def async_show_form(self,**kwargs):
             return kwargs
+    ConfigFlow.async_create_entry=OptionsFlow.async_create_entry
+    ConfigFlow.async_abort=OptionsFlow.async_abort
+    ConfigFlow.async_show_form=OptionsFlow.async_show_form
     ce.ConfigFlow,ce.OptionsFlow=ConfigFlow,OptionsFlow
     ha.config_entries=ce
     components=ModuleType("homeassistant.components")
@@ -35,7 +38,7 @@ def load_flow():
     mod=importlib.util.module_from_spec(spec)
     with patch.dict(sys.modules,{"voluptuous":vol,"homeassistant":ha,"homeassistant.config_entries":ce,"homeassistant.components":components}):
         spec.loader.exec_module(mod)
-    return mod.NexoraOptionsFlow
+    return mod.ConfigFlow if initial else mod.NexoraOptionsFlow
 
 class NativeOptions(unittest.IsolatedAsyncioTestCase):
     async def test_legacy_entries_cannot_change_mode_or_options_on_beta(self):
@@ -117,3 +120,22 @@ class NativeOptions(unittest.IsolatedAsyncioTestCase):
         flow.config_entry.options=saved["data"]
         self.assertEqual(effective_settings(flow.config_entry)["fallback_agent"],"new")
         self.assertEqual(effective_settings(flow.config_entry)["primary_label"],"新账户")
+
+    async def test_beta_new_install_initial_flow_no_binding_or_history_required(self):
+        flow=load_flow(initial=True)()
+        flow._async_current_entries=lambda:()
+        flow.hass=NS()
+        api=flow.async_step_user.__func__.__globals__["conversation"]
+        api.async_get_agent=lambda hass,aid:object() if aid=="conversation.home_assistant" else None
+        form=await flow.async_step_user()
+        self.assertEqual(form["step_id"],"user")
+        form=await flow.async_step_user({"fallback_agent":"bad","primary_label":"Home"})
+        self.assertEqual(form["errors"]["fallback_agent"],"invalid_agent")
+        form=await flow.async_step_user({"primary_label":123})
+        self.assertEqual(form["errors"]["base"],"invalid_label")
+        result=await flow.async_step_user({"fallback_agent":"conversation.home_assistant","primary_label":" Home "})
+        self.assertEqual(result["data"],{"fallback_agent":"conversation.home_assistant",
+            "primary_label":"Home","secondary_label":"第二账户","secondary":"",
+            "independent_native_default":True})
+        flow._async_current_entries=lambda:(object(),)
+        self.assertEqual(await flow.async_step_user(),{"reason":"already_configured"})

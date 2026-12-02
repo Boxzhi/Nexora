@@ -231,6 +231,17 @@ def preview_import(view):
     """Evaluate all legacy candidates against the reviewed inventory."""
     return _plan_import(view.snapshot,view.inventory,_legacy_candidates(view.preview))[1]
 
+def discovery_candidates(preview):
+    """Only reviewed metadata/adapter proposals, never legacy or manual input."""
+    return tuple(b for b in preview.proposals if b.roles and b.origin in
+                 (BindingOrigin.METADATA,BindingOrigin.ADAPTER)
+                 and b.disposition==BindingDisposition.CANDIDATE)
+
+def plan_discovery(view):
+    # Reuse strict identity, group uniqueness, existing decisions and
+    # pairwise collision checks. No empty family exclusion is inferred.
+    return _plan_import(view.snapshot,view.inventory,discovery_candidates(view.preview))
+
 def import_details(report):
     """Local options-flow display: stable group, reason, role and entity ID.
 
@@ -354,6 +365,24 @@ class ProviderEditor:
             current=self._current(view)
             target=GROUPS[cid].target
             return await self._commit(current,[b for b in current.bindings if b.target!=target],self._scan())
+
+    async def async_confirm_discovery(self,view):
+        """Atomic, explicit confirmation of a fresh, unchanged reviewed batch."""
+        async with self._lock:
+            current=self._current(view)
+            original=discovery_candidates(view.preview)
+            reviewed=plan_discovery(view)
+            inventory=self._scan()
+            fresh=await self._sources(inventory)
+            if original!=discovery_candidates(fresh) or view.preview.issues!=fresh.issues:
+                raise ImportPreviewChanged("Discovery preview changed")
+            inventory=self._scan()
+            planned=plan_discovery(EditorView(current,inventory,fresh))
+            if planned!=reviewed:
+                raise ImportPreviewChanged("Discovery validation changed")
+            selected,report=planned
+            await self._commit(current,selected,inventory)
+            return report
 
     async def async_retire_history(self,view,ready_roles,reviewed):
         async with self._lock:

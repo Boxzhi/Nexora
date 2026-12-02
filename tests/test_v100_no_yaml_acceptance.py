@@ -307,3 +307,34 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(calls)
         conv.async_converse.assert_not_awaited()
         it.async_handle.assert_not_awaited()
+
+    async def test_beta_empty_store_runtime_does_not_bind_candidates_or_read_sources(self):
+        from test_v100_binding_storage import Backend
+        from test_v100_provider_roles import inventory
+        from test_v100_discovery_scanner import ent
+        from nexora_menu_test.discovery.provider_editor import ProviderEditor
+        from nexora_menu_test.discovery.storage import BindingStorage
+        backend=Backend()
+        inv=inventory(ent("light.candidate",name="客厅吸顶灯",area_id="living"))
+        async def discover(i):
+            return roles.discover_provider_roles(i)
+        editor=ProviderEditor(BindingStorage(backend),lambda:inv,discover)
+        config=config_from_options({})
+        async def denied(*args):
+            self.fail("Unconfigured historical source read")
+        runtime=IndependentRuntime(editor,SET,{},HistorySources(config,denied,denied,clock=lambda:NOW),
+                                   catalog(),uc.registry(),hc.registry())
+        session=await runtime.session(NOW)
+        self.assertEqual(editor.storage.snapshot,BindingSnapshot(0))
+        self.assertEqual(backend.writes,0)
+        self.assertTrue(all(a.status=="hidden" for cid,a in session.assessments.items() if cid.startswith("lights.")))
+        self.assertFalse(session.profile.groups)
+        self.assertFalse(session.profile.utilities.refs)
+        view=await editor.async_open()
+        self.assertTrue(view.preview.proposals)
+        self.assertEqual(backend.writes,0)
+        await editor.async_confirm_discovery(view)
+        updated=await runtime.session(NOW)
+        self.assertEqual(backend.writes,1)
+        self.assertIn("lights.living_ceiling",updated.profile.groups)
+        self.assertTrue(any(a.status!="hidden" for cid,a in updated.assessments.items() if cid.startswith("lights.")))

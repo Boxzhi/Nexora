@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Nexora",
-        "description": "填写备用对话代理 ID 及电费账户名称。第二账户别名留空时使用显示名称。设备绑定和历史数据源在添加集成后配置。",
+        "description": "填写基础配置后添加集成。首次安装无需旧 YAML；添加后进入配置 → 设备绑定 → 批量确认发现的候选，确认实际设备后才启用对应查询。历史数据源可选。",
         "data": {
           "fallback_agent": "备用对话代理 ID",
           "primary_label": "主电费账户显示名称",
@@ -24,7 +24,7 @@
     "step": {
       "binding_action": {
         "title": "设备绑定管理",
-        "description": "选择操作及业务角色组。导入旧映射和清理废弃历史缓存角色无需选择角色组；保存的绑定在统一 Native 模式中生效。",
+        "description": "首次安装可批量确认发现的候选，也可单独管理角色组。批量确认、导入旧映射及清理历史缓存无需选择角色组。",
         "data": {
           "action": "操作",
           "group": "角色组"
@@ -240,6 +240,17 @@
       "retire_history_noop": {
         "title": "无需清理历史缓存角色",
         "description": "未发现符合清理条件的旧缓存角色。只有直接数据源检查通过、旧缓存不可用、且账户保留其他角色时才允许清理。现有绑定不变。"
+      },
+      "binding_review": {
+        "title": "核实发现的设备",
+        "description": "可确认角色组：{count}；保留已有决定：{preserved}；需要单独核实：{unresolved}。\\n\\n{mapping}\\n\\n未自动选择的候选：\\n{details}\\n\\n确认后才保存以上角色组，不覆盖已有绑定或排除决定。请逐项核实设备及用途。",
+        "data": {
+          "confirm": "确认保存以上全部候选"
+        }
+      },
+      "binding_review_empty": {
+        "title": "暂无可批量确认的候选",
+        "description": "可确认：{count}；保留：{preserved}；需要单独核实：{unresolved}。\\n\\n{details}\\n\\n未保存任何绑定。可返回设备绑定进行单独确认或手动配置。"
       }
     },
     "error": {
