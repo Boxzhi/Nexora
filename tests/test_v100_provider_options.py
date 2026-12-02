@@ -70,7 +70,7 @@ class ProviderOptionsTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(hasattr(self.flow,"async_step_binding_import_start"))
         self.assertFalse(hasattr(self.flow,"async_step_binding_import"))
         self.assertFalse(hasattr(self.editor,"async_import"))
-        self.assertEqual(await self.flow.async_step_binding_maintenance(),{"reason":"binding_unavailable"})
+        self.assertFalse(hasattr(self.flow,"async_step_binding_maintenance"))
         self.assertEqual(self.backend.writes,0)
 
     async def test_same_name_candidates_have_distinguishable_labels(self):
@@ -113,7 +113,7 @@ class ProviderOptionsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.editor.storage.snapshot.active(GROUPS[CID].target),before)
         self.assertEqual(self.backend.writes,2)
 
-    async def test_alpha9_retire_history_is_confirmed_and_rechecks_source(self):
+    async def test_rc_history_settings_verify_without_touching_saved_bindings(self):
         from dataclasses import replace
         from nexora_menu_test.core.bindings import BindingOrigin,BindingDisposition,BindingSnapshot,EntityRef
         from nexora_menu_test.discovery.provider_roles import proposal
@@ -123,29 +123,19 @@ class ProviderOptionsTests(unittest.IsolatedAsyncioTestCase):
             "history":(EntityRef("sensor.luxe_utility_electricity_jinghuafu"),)},BindingOrigin.CONFIRMED),
             disposition=BindingDisposition.ACTIVE)
         self.backend.data=encode(BindingSnapshot(1,(b,)))
-        self.flow.config_entry=NS(data={"independent_native_default":True},
+        before=self.backend.data
+        self.flow.config_entry=NS(data={"primary_label":"Home"},
             options={"history_sgcc_primary":"1234","other":"keep"})
-        self.flow._binding_view=await self.editor.async_open()
-        ready=True
         async def preview(config):
-            return (AuditReport("h.j","source_ready" if ready else "source_error","unavailable"),)
+            return (AuditReport("h.j","source_ready","not_used"),)
         self.flow._history_preview=preview
-        form=await self.flow.async_step_binding_retire_start()
-        self.assertEqual(form["step_id"],"retire_history")
-        self.assertIn("sensor.luxe_utility_electricity_jinghuafu",form["description_placeholders"]["roles"])
+        await self.flow.async_step_history()
+        result=await self.flow.async_step_history_config({"history_sgcc_primary":"1234"})
+        self.assertEqual(result["step_id"],"history_result")
+        self.assertEqual(await self.flow.async_step_history_result({}),{"reason":"history_unchanged"})
+        self.assertEqual(self.editor.storage.snapshot,BindingSnapshot(1,(b,)))
+        self.assertEqual(self.backend.data,before)
         self.assertEqual(self.backend.writes,0)
-        denied=await self.flow.async_step_retire_history({"confirm":False})
-        self.assertEqual(denied["errors"]["base"],"binding_confirm_required")
-        ready=False
-        denied=await self.flow.async_step_retire_history({"confirm":True})
-        self.assertEqual(denied["errors"]["base"],"binding_save_failed")
-        self.assertEqual(self.backend.writes,0)
-        ready=True
-        result=await self.flow.async_step_retire_history({"confirm":True})
-        self.assertEqual(result["data"],self.flow.config_entry.options)
-        self.assertEqual(self.backend.writes,1)
-        self.assertEqual(self.editor.storage.snapshot.bindings[0].entities_for("balance"),b.entities_for("balance"))
-        self.assertFalse(self.editor.storage.snapshot.bindings[0].entities_for("history"))
 
     async def test_rc_normal_discovery_uses_only_current_inventory(self):
         calls=[]
@@ -199,9 +189,7 @@ class ProviderOptionsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(bad["errors"]["base"],"binding_invalid")
         self.assertEqual(self.backend.writes,0)
 
-    async def test_beta_maintenance_only_offers_retirement_when_old_binding_exists(self):
-        await self.enter()
-        self.assertEqual(await self.flow.async_step_binding_maintenance(),{"reason":"binding_unavailable"})
+    async def test_rc_binding_menu_has_no_maintenance_even_with_old_role(self):
         from dataclasses import replace
         from nexora_menu_test.core.bindings import BindingOrigin,BindingDisposition,BindingSnapshot,EntityRef
         from nexora_menu_test.discovery.provider_roles import proposal
@@ -210,17 +198,12 @@ class ProviderOptionsTests(unittest.IsolatedAsyncioTestCase):
             "history":(EntityRef("sensor.luxe_utility_electricity_jinghuafu"),)},BindingOrigin.CONFIRMED),
             disposition=BindingDisposition.ACTIVE)
         self.backend.data=encode(BindingSnapshot(1,(b,)))
-        # An already-loaded editor deliberately keeps its authoritative
-        # in-memory snapshot. Simulate restarting after seeding the disk
-        # instead of expecting an out-of-band mutation to become visible.
-        await self.flow.async_step_bindings()
-        self.assertEqual(self.flow._binding_view.snapshot.revision,0)
-        self.editor=ProviderEditor(BindingStorage(self.backend),
-                                   lambda:self.inventory,self.editor._sources)
-        await self.flow.async_step_bindings()
-        self.assertEqual(self.flow._binding_view.snapshot,BindingSnapshot(1,(b,)))
-        form=await self.flow.async_step_binding_maintenance()
-        self.assertEqual(form["menu_options"],["binding_retire_start"])
+        result=await self.flow.async_step_bindings()
+        self.assertEqual(result["menu_options"],["binding_utility","binding_lights",
+            "binding_appliance","binding_home","binding_review_start"])
+        self.assertFalse(hasattr(self.flow,"async_step_binding_retire_start"))
+        self.assertFalse(hasattr(self.flow,"async_step_retire_history"))
+        self.assertEqual(self.editor.storage.snapshot,BindingSnapshot(1,(b,)))
         self.assertEqual(self.backend.writes,0)
 
     async def test_beta_group_status_bound_excluded_and_ambiguous(self):

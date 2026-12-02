@@ -97,14 +97,8 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
             self._binding_view=await self._binding_editor().async_open()
         except (ValueError,TypeError,RuntimeError,OSError):
             return self.async_abort(reason="binding_unavailable")
-        from .discovery.provider_editor import plan_retire_history
-        _,old=plan_retire_history(self._binding_view.snapshot,{"h.j","h.l","h.g"})
-        self._binding_has_retired=bool(old)
-        actions=["binding_utility","binding_lights","binding_appliance","binding_home",
-                 "binding_review_start"]
-        if self._binding_has_retired:
-            actions.append("binding_maintenance")
-        return self.async_show_menu(step_id="bindings",menu_options=actions)
+        return self.async_show_menu(step_id="bindings",menu_options=[
+            "binding_utility","binding_lights","binding_appliance","binding_home","binding_review_start"])
 
     async def _binding_category_step(self,category):
         if not hasattr(self,"_binding_view"):
@@ -130,21 +124,6 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
         except (ValueError,TypeError,RuntimeError,OSError):
             return self.async_abort(reason="binding_unavailable")
         return await self.async_step_binding_review()
-
-    async def async_step_binding_maintenance(self,user_input=None):
-        if not hasattr(self,"_binding_has_retired"):
-            return self.async_abort(reason="binding_unavailable")
-        if not self._binding_has_retired:
-            return self.async_abort(reason="binding_unavailable")
-        return self.async_show_menu(step_id="binding_maintenance",menu_options=["binding_retire_start"])
-
-    async def async_step_binding_retire_start(self,user_input=None):
-        try:
-            self._binding_view=await self._binding_editor().async_open()
-        except (ValueError,TypeError,RuntimeError,OSError):
-            return self.async_abort(reason="binding_unavailable")
-        self._retire_base=dict(self.config_entry.options)
-        return await self.async_step_retire_history()
 
     async def async_step_history(self,user_input=None):
         try:
@@ -403,7 +382,7 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
 
     async def _history_preview(self,config):
         from .providers.utilities.history_audit import async_preview
-        return await async_preview(self.hass,self._binding_view,config,allow_direct=True)
+        return await async_preview(self.hass,config)
 
     async def _history_candidates(self):
         from .providers.utilities.history_sources import discover_sgcc_selectors
@@ -496,44 +475,3 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
                               chinese(self.hass),failed=self._history_preview_failed)
         return self.async_show_form(step_id="history_result",data_schema=vol.Schema({}),
             description_placeholders={"report":report})
-
-    async def _retire_plan(self):
-        from .discovery.provider_editor import plan_retire_history
-        from .providers.utilities.history_audit import config_from_options
-        config=config_from_options(self._retire_base)
-        reports=await self._history_preview(config)
-        ready={r.role for r in reports if r.status=="source_ready" and config.configured(r.role)}
-        _,plan=plan_retire_history(self._binding_view.snapshot,ready)
-        return ready,plan
-
-    async def async_step_retire_history(self,user_input=None):
-        errors={}
-        if user_input is None:
-            try:
-                _,self._retire_reviewed=await self._retire_plan()
-            except (ValueError,TypeError,RuntimeError,OSError,TimeoutError,KeyError):
-                return self.async_abort(reason="binding_unavailable")
-            if not self._retire_reviewed:
-                return self.async_show_form(step_id="retire_history_noop",data_schema=vol.Schema({}))
-        elif user_input.get("confirm") is not True:
-            errors["base"]="binding_confirm_required"
-        else:
-            try:
-                if dict(self.config_entry.options)!=self._retire_base:
-                    raise ValueError("Source configuration changed")
-                ready,plan=await self._retire_plan()
-                if plan!=self._retire_reviewed or dict(self.config_entry.options)!=self._retire_base:
-                    raise ValueError("Retirement preview changed")
-                await self._binding_editor().async_retire_history(self._binding_view,ready,plan)
-                return self._binding_done()
-            except (ValueError,TypeError,RuntimeError,OSError,TimeoutError,KeyError):
-                errors["base"]="binding_save_failed"
-        return self.async_show_form(step_id="retire_history",
-            data_schema=vol.Schema({vol.Required("confirm",default=False):bool}),
-            description_placeholders={"roles":"\n".join(f"{cid}: {entity}" for cid,_,entity in self._retire_reviewed)},
-            errors=errors)
-
-    async def async_step_retire_history_noop(self,user_input=None):
-        if user_input is not None:
-            return self._binding_done()
-        return await self.async_step_retire_history()

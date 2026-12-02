@@ -194,8 +194,7 @@ class EditorTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.editor.async_confirm_discovery(view),report)
         self.assertEqual(self.backend.writes,1)
 
-    async def test_alpha9_retire_only_known_cache_and_preserve_other_bindings(self):
-        from nexora_menu_test.discovery.provider_editor import plan_retire_history
+    async def test_rc_reopening_existing_snapshot_never_retires_history_roles(self):
         from nexora_menu_test.core.bindings import BindingSnapshot
         from nexora_menu_test.discovery.storage import encode
         def active(cid,roles):
@@ -204,27 +203,15 @@ class EditorTests(unittest.IsolatedAsyncioTestCase):
         balance=EntityRef("sensor.balance","balance")
         a=active("utility.e.j",{"balance":(balance,),"history":(cache,)})
         b=active("utility.e.l",{"balance":(EntityRef("sensor.balance2"),),"history":(EntityRef("sensor.custom_cache"),)})
-        c=active("utility.g",{"history":(EntityRef("sensor.luxe_utility_gas_history"),)})
         excluded=replace(p.proposal("home.family.爷爷",{},BindingOrigin.MANUAL),disposition=BindingDisposition.EXCLUDED)
-        snapshot=BindingSnapshot(4,(a,b,c,excluded))
+        snapshot=BindingSnapshot(4,(a,b,excluded))
         self.backend.data=encode(snapshot)
         view=await self.editor.async_open()
-        roles={"h.j","h.l","h.g"}
-        selected,reviewed=plan_retire_history(view.snapshot,roles)
-        self.assertEqual(len(reviewed),1)
-        self.assertEqual(selected[0],replace(a,roles=tuple(r for r in a.roles if r.role!="history")))
-        self.assertEqual(selected[1:],(b,c,excluded))
+        self.assertEqual(view.snapshot,snapshot)
+        self.assertFalse(hasattr(self.editor,"async_retire_history"))
+        restarted=ProviderEditor(BindingStorage(self.backend),lambda:self.inv,self.sources)
+        self.assertEqual((await restarted.async_open()).snapshot,snapshot)
         self.assertEqual(self.backend.writes,0)
-        with self.assertRaises(ValueError):
-            await self.editor.async_retire_history(view,set(),reviewed)
-        self.assertEqual(self.backend.writes,0)
-        result=await self.editor.async_retire_history(view,roles,reviewed)
-        self.assertEqual(result,BindingSnapshot(5,selected))
-        self.assertEqual(self.backend.writes,1)
-        self.assertEqual(plan_retire_history(result,roles)[1],())
-        with self.assertRaises(ValueError):
-            await self.editor.async_retire_history(view,roles,reviewed)
-        self.assertEqual(self.backend.writes,1)
 
     async def test_rc_legacy_proposals_cannot_be_confirmed_or_saved(self):
         self.synthetic=(p.proposal(CID,{"light":(EntityRef("light.a","stable"),)},BindingOrigin.LEGACY),)

@@ -131,3 +131,20 @@ test used binary_sensor for the home.lid contact role, whose existing domain
 contract is sensor; proposal construction failed before identity validation.
 Correct both test fixtures/assertions without changing production code,
 role constraints or failure reporting. Re-run complete CI before phase 3C.
+
+## Phase 3C — remove retired-cache maintenance and direct source verification
+
+Phase 3B corrective CI #46859118868 passed. Remove the remaining maintenance
+menu, retirement forms and editor mutation API, including fixed obsolete
+cache entity names. Existing snapshots (including any historical role values)
+are read unchanged; no storage schema change or automatic data deletion.
+Independent runtime already excludes historical cache refs from its actual
+history projection. Keep that behavior, all source selectors and provider
+calculations. The history verification UI now reads configured direct sources
+only, with record counts, duplicate periods, invalid values and incomplete
+coverage warning. It no longer reads or compares legacy cache entities.
+Suggest SGCC selectors only from confirmed/manual active bindings, preserving
+explicit blank and user choices. Keep historical pure parity helpers and tests
+for phase 3E review. Tests replace retirement-specific assertions with
+no-mutation/no-maintenance regressions, current source-only preview and
+localized health reports. Full CI pending.

@@ -12,7 +12,6 @@ from datetime import datetime
 from .history import date_key
 from .readings import parse_stamp
 from .history_sources import SourceConfig,HistorySources
-from ...data_access.ha_reader import HAEntityReader
 
 PARTS={"h.j":("daily","monthly"),"h.l":("daily","monthly"),"h.g":("usage","charge")}
 FIELDS={"daily":("usage",),"monthly":("usage","charge"),"usage":("value",),"charge":("value",)}
@@ -184,7 +183,7 @@ def config_from_options(options):
     return SourceConfig(pairs,options.get("history_crcgas",False))
 
 def source_defaults(view,options):
-    """Suggest from reviewed electricity bindings or verified legacy mappings, never names alone."""
+    """Suggest only from saved, reviewed electricity bindings, never names alone."""
     from ...core.bindings import BindingOrigin,BindingDisposition
     from ...discovery.provider_roles import GROUPS
     import re
@@ -193,39 +192,29 @@ def source_defaults(view,options):
         if key in out:
             continue
         saved=view.snapshot.get(GROUPS["utility.e."+role].target)
-        if saved is not None:
-            candidates=[saved] if saved.disposition==BindingDisposition.ACTIVE and saved.origin in (
-                BindingOrigin.MANUAL,BindingOrigin.CONFIRMED) else []
-        else:
-            candidates=[b for b in view.preview.proposals if b.origin==BindingOrigin.LEGACY
-                        and b.target.id=="native:utility.e."+role]
-        if len(candidates)!=1:
+        if saved is None or saved.disposition!=BindingDisposition.ACTIVE or saved.origin not in (
+                BindingOrigin.MANUAL,BindingOrigin.CONFIRMED):
             continue
-        rows=[e.entity_id for r in candidates[0].roles if r.role=="balance" for e in r.entities]
+        rows=[e.entity_id for r in saved.roles if r.role=="balance" for e in r.entities]
         match=re.fullmatch(r"sensor\.electricity_charge_balance_([0-9]{4,16})",rows[0]) if len(rows)==1 else None
         if match:
             out[key]=match.group(1)
     return out
 
-def legacy_cache_refs(view):
-    from ...core.bindings import BindingOrigin,BindingDisposition
-    from ...discovery.provider_roles import GROUPS
-    result={}
-    for role,cid in (("h.j","utility.e.j"),("h.l","utility.e.l"),("h.g","utility.g")):
-        saved=view.snapshot.get(GROUPS[cid].target)
-        if saved is not None:
-            candidates=[saved] if saved.disposition==BindingDisposition.ACTIVE else []
-        else:
-            candidates=[b for b in view.preview.proposals if b.origin==BindingOrigin.LEGACY and b.target==GROUPS[cid].target]
-        if len(candidates)!=1:
-            continue
-        refs=[e for r in candidates[0].roles if r.role=="history" for e in r.entities]
-        if len(refs)==1:
-            result[role]=refs[0]
-    return result
+async def inspect_sources(config,sources):
+    """Read only configured current sources, once per verification session."""
+    if sources.config!=config:
+        raise ValueError("History configuration mismatch")
+    session=sources.session()
+    out=[]
+    for role in PARTS:
+        if config.configured(role):
+            direct=await session.async_read(role)
+            out.append(inspect_direct(role,direct,"not_used"))
+    return tuple(out)
 
-async def async_preview(hass,view,config,*,allow_direct=False):
+async def async_preview(hass,config):
     import asyncio
     sources=HistorySources.from_hass(hass,config)
     async with asyncio.timeout(15):
-        return await audit_sources(config,sources,HAEntityReader.from_hass(hass),legacy_cache_refs(view),allow_direct=allow_direct)
+        return await inspect_sources(config,sources)

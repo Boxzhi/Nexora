@@ -89,10 +89,10 @@ class AuditTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(p.utilities.refs)
         self.assertEqual(a.config_from_options({"history_sgcc_primary":"1234","history_crcgas":True}),p.history_config)
 
-    def test_verified_legacy_default_and_explicit_blank_preserved(self):
+    def test_rc_legacy_proposal_never_suggests_source_and_explicit_blank_preserved(self):
         b=proposal("utility.e.j",{"balance":(EntityRef("sensor.electricity_charge_balance_1234"),)},BindingOrigin.LEGACY)
         view=NS(preview=NS(proposals=(b,)),snapshot=BindingSnapshot(0,()))
-        self.assertEqual(a.source_defaults(view,{})["history_sgcc_primary"],"1234")
+        self.assertNotIn("history_sgcc_primary",a.source_defaults(view,{}))
         self.assertEqual(a.source_defaults(view,{"history_sgcc_primary":""})["history_sgcc_primary"],"")
 
     def test_beta_defaults_from_saved_reviewed_binding_without_legacy_scan(self):
@@ -169,3 +169,24 @@ class AuditTests(unittest.IsolatedAsyncioTestCase):
                 return old([],[],"unavailable") if self.count==1 else old(D,M)
         r=await a.audit_sources(config,sources,Reader(),{"h.j":EntityRef("sensor.cache")},allow_direct=True)
         self.assertEqual(r[0].status,"cache_changed_during_read")
+
+    async def test_rc_preview_reads_only_configured_current_sources(self):
+        from unittest.mock import patch
+        calls=[]
+        async def sgcc(suffix):
+            calls.append(suffix)
+            return {"daily":D,"monthly":M}
+        async def gas():
+            self.fail("unconfigured gas read")
+        config=SourceConfig((("j","1234"),))
+        sources=HistorySources(config,sgcc,gas,clock=lambda:NOW)
+        with patch.object(HistorySources,"from_hass",return_value=sources):
+            reports=await a.async_preview(NS(),config)
+        self.assertEqual(calls,["1234"])
+        self.assertEqual(len(reports),1)
+        self.assertEqual(reports[0].status,"source_ready")
+        self.assertEqual([p.source_rows for p in reports[0].parts],[2,1])
+        self.assertFalse(reports[0].exact)
+        self.assertEqual(reports[0].cache_state,"not_used")
+        with self.assertRaises(ValueError):
+            await a.inspect_sources(SourceConfig((),True),sources)

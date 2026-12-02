@@ -243,32 +243,6 @@ def import_details(report):
         lines.append(detail.group+": "+"; ".join(issues))
     return "\n".join(lines) or "—"
 
-# The old bundled cache names are fixed, but arbitrary user-created
-# history bindings are not retired automatically.
-RETIRED_HISTORY={
-    "utility.e.j":("h.j","sensor.luxe_utility_electricity_jinghuafu"),
-    "utility.e.l":("h.l","sensor.luxe_utility_electricity_lingshan"),
-    "utility.g":("h.g","sensor.luxe_utility_gas_history"),
-}
-
-def plan_retire_history(snapshot,ready_roles):
-    """Remove exactly the known retired cache roles, not their groups."""
-    selected=[]
-    removed=[]
-    for b in snapshot.bindings:
-        cid=b.target.id.removeprefix("native:")
-        entry=RETIRED_HISTORY.get(cid)
-        if entry and b.disposition==BindingDisposition.ACTIVE and entry[0] in ready_roles:
-            if cid_for(b)!=cid:
-                raise ValueError("Invalid retired history group")
-            refs=b.entities_for("history")
-            remaining=tuple(r for r in b.roles if r.role!="history")
-            if remaining and len(refs)==1 and refs[0].entity_id==entry[1] and refs[0].attribute is None:
-                removed.append((cid,entry[0],entry[1]))
-                b=replace(b,roles=remaining)
-        selected.append(b)
-    return tuple(selected),tuple(removed)
-
 class ProviderEditor:
     def __init__(self,storage,scan,sources):
         self.storage=storage
@@ -373,14 +347,6 @@ class ProviderEditor:
             selected,report=planned
             await self._commit(current,selected,inventory)
             return report
-
-    async def async_retire_history(self,view,ready_roles,reviewed):
-        async with self._lock:
-            current=self._current(view)
-            selected,removed=plan_retire_history(current,ready_roles)
-            if removed!=reviewed:
-                raise ValueError("Retired history plan changed")
-            return await self._commit(current,selected,self._scan())
 
 def get_editor(hass,entry_id):
     """One editor/store per config entry, shared by concurrent option flows."""

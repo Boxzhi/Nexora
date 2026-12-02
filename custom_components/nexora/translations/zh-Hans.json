@@ -189,17 +189,6 @@
           "secondary": "第二账户匹配别名（选填）"
         }
       },
-      "retire_history": {
-        "title": "清理废弃历史缓存角色",
-        "description": "{roles}\n\n直接数据源已通过非空记录、重复及无效值检查，旧缓存不可用。本操作只清理上述绑定角色，保留账户的其他角色及排除决定，不删除实体注册信息、YAML 或数据库。仅在确认已不需要旧缓存映射时执行。",
-        "data": {
-          "confirm": "确认清理上述历史缓存角色"
-        }
-      },
-      "retire_history_noop": {
-        "title": "无需清理历史缓存角色",
-        "description": "未发现符合清理条件的旧缓存角色。只有直接数据源检查通过、旧缓存不可用、且账户保留其他角色时才允许清理。现有绑定不变。"
-      },
       "binding_review": {
         "title": "核实发现的设备",
         "description": "可确认角色组：{count}；保留已有决定：{preserved}；需要单独核实：{unresolved}。\\n\\n{mapping}\\n\\n未自动选择的候选：\\n{details}\\n\\n确认后才保存以上角色组，不覆盖已有绑定或排除决定。请逐项核实设备及用途。",
@@ -227,14 +216,7 @@
           "binding_lights": "灯光",
           "binding_appliance": "家电",
           "binding_home": "全屋状态",
-          "binding_review_start": "批量确认发现的候选",
-          "binding_maintenance": "维护工具"
-        }
-      },
-      "binding_maintenance": {
-        "title": "维护工具",
-        "menu_options": {
-          "binding_retire_start": "清理废弃历史缓存角色"
+          "binding_review_start": "批量确认发现的候选"
         }
       },
       "history_result": {

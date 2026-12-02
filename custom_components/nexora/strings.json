@@ -189,17 +189,6 @@
           "secondary": "Secondary account alias (optional)"
         }
       },
-      "retire_history": {
-        "title": "Retire obsolete history cache roles",
-        "description": "{roles}\n\nDirect sources have nonempty records without duplicate periods or invalid values, and the old cache is unavailable. This removes only the listed binding roles, preserves other roles and exclusions, and does not delete entities, YAML or databases. Confirm only when the old cache mapping is no longer needed.",
-        "data": {
-          "confirm": "Confirm retirement of the listed roles"
-        }
-      },
-      "retire_history_noop": {
-        "title": "No eligible history cache roles",
-        "description": "No obsolete cache roles qualify for retirement. Direct source checks must pass, the old cache must be unavailable, and the account must retain other roles. Existing bindings are unchanged."
-      },
       "binding_review": {
         "title": "Review discovered devices",
         "description": "Ready: {count}; preserved decisions: {preserved}; require individual review: {unresolved}.\\n\\n{mapping}\\n\\nNot selected:\\n{details}\\n\\nConfirm only after checking every device and purpose. Existing bindings and exclusions are not overwritten.",
@@ -227,14 +216,7 @@
           "binding_lights": "Lights",
           "binding_appliance": "Appliances",
           "binding_home": "Home status",
-          "binding_review_start": "Review discovered candidates",
-          "binding_maintenance": "Maintenance"
-        }
-      },
-      "binding_maintenance": {
-        "title": "Maintenance",
-        "menu_options": {
-          "binding_retire_start": "Retire obsolete history cache roles"
+          "binding_review_start": "Review discovered candidates"
         }
       },
       "history_result": {

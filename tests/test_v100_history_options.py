@@ -13,7 +13,7 @@ class HistoryOptionsTests(unittest.IsolatedAsyncioTestCase):
         self.flow._binding_editor=lambda:NS(async_open=AsyncMock(return_value=self.flow._binding_view))
         async def preview(config):
             self.config=config
-            return (AuditReport("h.j","cache_unavailable","missing"),)
+            return (AuditReport("h.j","source_error","not_used"),)
         self.flow._history_preview=preview
 
     async def test_configuration_preview_and_confirmation(self):
@@ -21,7 +21,8 @@ class HistoryOptionsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(f["step_id"],"history_config")
         f=await self.flow.async_step_history_config({"history_sgcc_primary":"1234","history_sgcc_secondary":"","history_crcgas":False})
         self.assertEqual(f["step_id"],"history_confirm")
-        self.assertIn("旧缓存不可用，无法比较",f["description_placeholders"]["report"])
+        self.assertIn("数据源读取失败",f["description_placeholders"]["report"])
+        self.assertNotIn("旧缓存",f["description_placeholders"]["report"])
         self.assertNotIn("1234",f["description_placeholders"]["report"])
         bad=await self.flow.async_step_history_confirm({"confirm":False})
         self.assertEqual(bad["errors"]["base"],"binding_confirm_required")
@@ -95,7 +96,8 @@ class HistoryOptionsTests(unittest.IsolatedAsyncioTestCase):
         r=inspect_direct("h.j",direct(D,M),"missing")
         report=format_reports((r,),{"primary_label":"House A"},False)
         self.assertIn("House A · Source ready",report)
-        self.assertIn("not proof of cache parity",report)
+        self.assertIn("not proof of complete historical coverage",report)
+        self.assertNotIn("cache",report)
         self.assertNotIn("old-only",report)
         self.assertNotIn("h.j",report)
         self.assertNotIn("source_ready",report)
