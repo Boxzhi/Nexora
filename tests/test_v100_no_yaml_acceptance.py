@@ -34,7 +34,8 @@ HIDDEN={"home.family.person_grandfather","home.access.door.windows_all"}
 
 def load_independent():
     a,conv,it=load_adapter(with_intent_script=False)
-    assert a.ScriptIntentHandler is None
+    assert not hasattr(a,"ScriptIntentHandler")
+    assert not hasattr(a,"NexoraAgent")
     name="nexora_adapter_test.independent_agent"
     spec=importlib.util.spec_from_file_location(name,BASE/"independent_agent.py")
     module=importlib.util.module_from_spec(spec)
@@ -240,7 +241,8 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(len(agent.menu.capabilities),443)
                 self.assertEqual(updates,[{"history_crcgas":True,"other":"keep"}])
                 self.assertIsInstance(agent,a.ConversationRouter)
-                self.assertNotIsInstance(agent,a.NexoraAgent)
+                self.assertNotIn("nexora_menu_test.legacy_agent",sys.modules)
+                self.assertNotIn("template_schema_verified",agent.capability_snapshot())
                 for name in ("resolver","_resolve_lock","native_lights","native_appliances","native_utilities","native_home"):
                     self.assertFalse(hasattr(agent,name),name)
                 self.assertTrue(await integration.async_unload_entry(hass,entry))

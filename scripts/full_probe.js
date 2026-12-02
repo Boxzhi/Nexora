@@ -1,10 +1,10 @@
-// Nexora v1.0.0-alpha.8 — independent read-only scene traversal.
+// Nexora v1.0.0-alpha.9 — independent read-only scene traversal.
 (async()=>{
  const hass=document.querySelector('home-assistant')?.hass;
  if(!hass)throw Error('找不到 HA 前端');
- if(window.__nexoraAlpha8Running)throw Error('验收已经运行');
- window.__nexoraAlpha8Running=true;window.__nexoraAlpha8Stop=false;
- const report=window.__nexoraAlpha8Report={version_expected:'1.0.0-alpha.8',version_verified:false,requests:0,rows:[],natural:[],aliases:[],alias_skipped:[],errors:[],skipped_custom_roots:[],complete:false,execution_passed:false,visibility_review_required:true,manual_value_review_required:true};
+ if(window.__nexoraAlpha9Running)throw Error('验收已经运行');
+ window.__nexoraAlpha9Running=true;window.__nexoraAlpha9Stop=false;
+ const report=window.__nexoraAlpha9Report={version_expected:'1.0.0-alpha.9',version_verified:false,requests:0,rows:[],natural:[],aliases:[],alias_skipped:[],errors:[],skipped_custom_roots:[],complete:false,execution_passed:false,visibility_review_required:true,manual_value_review_required:true};
  const modules=['水电气','灯光','家电','全屋状态'],baseline=[65,37,24,24];
  const footer='回复数字选择，help 返回主菜单，exit 退出菜单。';
  const menu=s=>s.trimEnd().endsWith(footer);
@@ -57,7 +57,7 @@
  const sameCaps=(a,b)=>verifyRoute(a)==='verified'&&verifyRoute(b)==='verified'&&JSON.stringify(ids(a))===JSON.stringify(ids(b));
  let agent,cid;
  async function call(text,cleanup=false){
-  if(!cleanup&&window.__nexoraAlpha8Stop)throw Error('用户停止');
+  if(!cleanup&&window.__nexoraAlpha9Stop)throw Error('用户停止');
   if(!cleanup&&++report.requests>3000)throw Error('超过请求上限');
   const start=performance.now(),r=await hass.callWS({type:'conversation/process',text,conversation_id:cid,agent_id:agent.id,language:'zh-CN'});
   if(r.conversation_id!==cid)throw Error('会话 ID 不一致');
@@ -70,7 +70,7 @@
  try{
   const list=await hass.callWS({type:'conversation/agent/list'}),agents=(list.agents||[]).filter(a=>a.name==='Nexora');
   if(agents.length!==1)throw Error('未找到唯一 Nexora Agent');
-  agent=agents[0];cid='nexora-alpha8:'+crypto.randomUUID();
+  agent=agents[0];cid='nexora-alpha9:'+crypto.randomUUID();
   const root=requireMenu(await call('help'),'主菜单');
   if(root.includes('发送 detail 查看完整菜单'))throw Error('仍为旧版双菜单，请核实安装版本');
   report.menu_preflight_passed=true;
@@ -156,7 +156,7 @@
   // Installed version, actual values, and hidden/skipped capabilities remain
   // separate manual checks even if route execution succeeds.
   report.visibility_review_required=Object.values(report.modules).some(m=>m.visible!==m.baseline)||report.skipped_custom_roots.length>0;
-  window.__nexoraAlpha8Running=false;
-  console.log('========== Nexora v1.0.0-alpha.8 全量场景只读验收 ==========');console.log(JSON.stringify(report,null,2));
+  window.__nexoraAlpha9Running=false;
+  console.log('========== Nexora v1.0.0-alpha.9 全量场景只读验收 ==========');console.log(JSON.stringify(report,null,2));
  }
 })();

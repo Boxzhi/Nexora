@@ -56,8 +56,18 @@ def load_adapter(*,with_intent_script=True):
         modules["homeassistant.components.intent_script"]=None
         modules["homeassistant.components.intent_script.helpers"]=None
         delattr(modules["homeassistant.components"],"intent_script")
-    with patch.dict(sys.modules,modules):
+    with patch.dict(sys.modules,{**modules,"nexora_adapter_test.agent":adapter}):
         spec.loader.exec_module(adapter)
+        if with_intent_script:
+            legacy_spec=importlib.util.spec_from_file_location("nexora_adapter_test.legacy_agent",base/"legacy_agent.py")
+            legacy=importlib.util.module_from_spec(legacy_spec)
+            legacy_spec.loader.exec_module(legacy)
+            # Keep the test adapter's convenience interface, not a runtime
+            # import from the shared router to the compatibility backend.
+            adapter.NexoraAgent=legacy.NexoraAgent
+            from nexora_adapter_test.executor import _slot_equal,_slots_match
+            adapter._slot_equal=_slot_equal
+            adapter._slots_match=_slots_match
     return adapter,conv,it
 
 class Tests(IsolatedAsyncioTestCase):

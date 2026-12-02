@@ -1,4 +1,4 @@
-# Alpha.9 architecture convergence — initial batch
+# Alpha.9 architecture convergence
 
 Baseline: Alpha.8 release, 7ac0a0daa6a716d2f27b086d44840e7af13646b8.
 
@@ -52,3 +52,21 @@ The legacy import entry and optional intent-script ordering remain for
 unmigrated installations. Removing all compatibility execution and migration
 artifacts is still a separate decision; this batch does not pretend they
 are gone. No release has been prepared by this batch.
+
+## Third batch: isolate the compatibility adapter and prepare release
+
+The legacy execution adapter is now in legacy_agent.py. Native setup and
+the shared conversation router no longer import that adapter or its
+Intent Script handler class. The old execution path remains reachable only
+for unmigrated entries. Optional Intent Script ordering is deliberately
+retained for that path and for reviewing old mappings. Removing it before
+a migration-only release boundary would regress existing installations.
+The obsolete template-schema diagnostic field is removed from independent
+diagnostics; compatibility diagnostics retain it. Registered capability
+IDs, the execution-evidence schema and the binding storage schema stay
+unchanged.
+
+The second batch cfc4c2a passed 707 Python and 13 JS tests, 441 executed
+capabilities, 149 numeric and 149 natural-language scenes, and Hassfest.
+HACS failed only its existing Topics and Brands checks. The final candidate
+must run its own validation; this is not a live acceptance claim.

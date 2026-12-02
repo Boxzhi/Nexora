@@ -230,4 +230,4 @@ class IndependentAgent(ConversationRouter):
                 "native_mapping_refresh_needed":self.runtime.mapping_refresh_needed(),
                 "native_mapping_refresh_policy":"per_request",
                 "native_mapping_snapshot":"last_completed_assessment",
-                "template_schema_verified":[],"details":details}
+                "details":details}
