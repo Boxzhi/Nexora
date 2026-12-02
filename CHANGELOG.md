@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.0.0-beta.1 — unreleased candidate
+## v1.0.0-beta.1 — pre-release
 
 - 单一 Native 运行架构；未迁移 Alpha 安装须先在 Alpha.9 完成独立迁移。
 - 全新安装、候选批量确认、通用发现、原生配置菜单、分类绑定及历史源核验优化。

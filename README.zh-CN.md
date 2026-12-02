@@ -4,7 +4,7 @@
 
 [English](README.md) · [目录协议](docs/catalog.md) · [版本发布](https://github.com/Boxzhi/Nexora/releases)
 
-**Beta.1 开发候选版，尚未发布。** 目标及最低 HA Core：2026.11.3。日常安装请选择已发布的兼容预发行版本，不直接安装开发分支。
+**v1.0.0-beta.1 — 实验性预发行版本，非稳定版。** 目标及最低 HA Core：2026.11.3。日常安装请选择已发布的兼容预发行版本，不直接安装开发分支。
 
 ## 核心功能
 
@@ -46,11 +46,11 @@
 
 ## 验收范围及限制
 
-第八阶段修复提交 `f6d5a1b`（[CI #46835055331](https://github.com/Boxzhi/Nexora/actions/runs/46835055331)）：734项 Python、13项 JavaScript、441项 Native 执行（2项隐藏）、149项数字及149项自然语言场景（1项隐藏），Hassfest 通过。该基线的 HACS Topics、Brands 两项失败。最终发布提交须独立通过验收；真实 HA 安装、绑定、历史源、消息渠道和性能仍须实机核实。
+第九阶段提交 `4aad574`（[CI #46835852103](https://github.com/Boxzhi/Nexora/actions/runs/46835852103)，第二次运行）：734项 Python、13项 JavaScript、441项 Native 执行（2项隐藏）、149项数字及149项自然语言场景（1项隐藏），Hassfest 与 HACS 10/10 全部通过。最终发布 SHA 须独立验收，以 Release 中的 CI 证据为准；真实 HA 安装、绑定、历史源、消息渠道和性能仍须实机核实。Beta.1 使用 `scripts/full_probe.js`，其他旧专项脚本保留历史版本。
 
 所有进入 Nexora 的请求使用相同只读查询规则，不区分调用者身份；请在 HA 和消息渠道管理访问权限。备用代理保留自身权限，路由保护不是权限沙箱。源数据不可用或仅部分覆盖时如实反馈；水费历史受供应商返回范围限制。
 
-[候选发布说明](docs/beta1-release-notes.md) · [更新日志](CHANGELOG.md) · [开发记录](docs/beta1-development.md)。
+[发布说明](docs/beta1-release-notes.md) · [更新日志](CHANGELOG.md) · [开发记录](docs/beta1-development.md)。
 
 技术文档：[绑定管理](docs/native-role-binding-v100.md) · [自动发现](docs/discovery-v100.md) · [历史数据源](docs/native-history-sources-v100.md) · [统一路由](docs/native-unified-routing-v100.md) · [无 YAML 验收](docs/native-no-yaml-acceptance-v100.md)。
 

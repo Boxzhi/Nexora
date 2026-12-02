@@ -4,7 +4,7 @@ Extensible local intent and conversation engine for Home Assistant.
 
 [中文说明](README.zh-CN.md) · [Catalog protocol](docs/catalog.md) · [Releases](https://github.com/Boxzhi/Nexora/releases)
 
-**Beta.1 development candidate (not released).** Target/minimum HA Core: 2026.11.3. Install a published pre-release, not this development branch, for normal use.
+**v1.0.0-beta.1 — experimental pre-release, not stable.** Target/minimum HA Core: 2026.11.3. Install a published pre-release, not this development branch, for normal use.
 
 ## What Nexora does
 
@@ -44,11 +44,11 @@ Optional legacy import remains a reviewed maintenance action using registered ha
 
 ## Validation and limitations
 
-Stage 8 corrected commit `f6d5a1b` ([CI #46835055331](https://github.com/Boxzhi/Nexora/actions/runs/46835055331)) passed 734 Python and 13 JavaScript tests, 441 Native executions (two hidden), 149 numeric and 149 natural-language scenes (one hidden), and Hassfest. HACS Topics and Brands failed on that baseline. The final Beta.1 commit must be validated independently. Live HA installation, bindings, sources, actual message channels and performance remain to be verified.
+Stage 9 baseline `4aad574` ([CI #46835852103](https://github.com/Boxzhi/Nexora/actions/runs/46835852103), attempt 2) passed 734 Python and 13 JavaScript tests, 441 Native executions (two hidden), 149 numeric and 149 natural-language scenes (one hidden), Hassfest and all 10 HACS checks. The final release SHA requires independent validation; consult the release's CI evidence. Live HA installation, bindings, sources, actual message channels and performance remain to be verified. Use `scripts/full_probe.js` for Beta.1; older specialized probes remain historical.
 
 All callers reaching Nexora can read configured household data; access control belongs to HA and the calling transport. Nexora itself does not distinguish caller identities. The fallback agent retains its own configured permissions; routing guards are not a security sandbox. Source failures and partial coverage are reported rather than invented. Water bill history is limited to supplier coverage.
 
-[Candidate release notes](docs/beta1-release-notes.md) · [Changelog](CHANGELOG.md) · [Development record](docs/beta1-development.md).
+[Release notes](docs/beta1-release-notes.md) · [Changelog](CHANGELOG.md) · [Development record](docs/beta1-development.md).
 
 Technical documents: [Bindings](docs/native-role-binding-v100.md) · [Discovery](docs/discovery-v100.md) · [History sources](docs/native-history-sources-v100.md) · [Unified routing](docs/native-unified-routing-v100.md) · [No-YAML acceptance](docs/native-no-yaml-acceptance-v100.md).
 

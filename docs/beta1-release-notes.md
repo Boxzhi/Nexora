@@ -1,6 +1,6 @@
-# Nexora v1.0.0-beta.1 · 候选发布说明
+# Nexora v1.0.0-beta.1 · 发布说明
 
-预发行候选，非稳定版；最低 HA Core 2026.11.3。最终发布状态和版本以 GitHub Release 为准。
+实验性预发行，非稳定版；最低 HA Core 2026.11.3。最终发布状态和版本以 GitHub Release 为准。
 
 ## 主要变化
 
@@ -18,6 +18,6 @@
 
 ## 验收
 
-第八阶段修复提交 f6d5a1b，CI #46835055331：734 Python、13 JS、441 Native、149+149 场景、Hassfest 通过；HACS 基线仍有 Topics 与 Brands 失败。最终固定发布 SHA 的完整 CI 及真实 HA 验收需单独记录；不把离线结果当作实机结果。
+第九阶段提交 4aad574，[CI #46835852103](https://github.com/Boxzhi/Nexora/actions/runs/46835852103) 第二次运行：734 Python、13 JS、441 Native、149+149 场景、Hassfest、HACS 10/10 全部通过。最终固定发布 SHA 的完整 CI 以 Release 所附证据为准；真实 HA 验收需单独记录，不把离线结果当作实机结果。
 
 [发布门槛与实机验收](beta1-release-acceptance.md) · [开发记录](beta1-development.md)

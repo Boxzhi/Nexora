@@ -228,3 +228,16 @@ they cannot be set by a source commit. Keep all CI checks enabled.
 The manifest and probe remain at the Alpha.9 version pending batch 10's
 coordinated version bump and final fixed-SHA validation. No release or
 main update in this batch. Real HA acceptance remains outstanding.
+
+## Batch 10 — final version and release verification
+
+Batch 9 commit 4aad574 passed CI #46835852103 (attempt 2):
+734 Python tests, 13 JS tests, 441 Native executions, 149+149 scenes,
+Hassfest, and all 10 HACS checks. Topics were configured on the repository;
+local PNGs passed Brands. Set manifest and full probe to 1.0.0-beta.1,
+rename browser report/stop/running identifiers to Beta1, and assert that
+the simulated traversal report agrees with manifest while version_verified
+remains false until manual verification. Retain older specialized probes
+as historical scripts. Update release documentation without claiming final
+CI or live acceptance. No provider or routing code changes. Final release
+requires successful CI on this exact new SHA and a matching pre-release tag.
