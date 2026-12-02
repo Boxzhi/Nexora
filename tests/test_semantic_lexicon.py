@@ -140,4 +140,18 @@ class ComposedMatcherTests(VocabularyTests):
             "年度燃气费":"utility.gas.history.h_year_cost.h_year_cost_year",
             "燃气年度缴费金额":"utility.gas.pay.year_pay",
         }.items():
-            self.assertEqual(self.index.match(q).capability,cid,q)
+            with self.subTest(query=q):
+                match=self.index.match(q)
+                self.assertIsNotNone(match,q)
+                self.assertEqual(match.capability,cid,q)
+
+    def test_beta2_noun_inventory_rejects_duplicate_keys_and_phrases(self):
+        self.assertEqual(len(lex.UTILITY_NOUNS),18)
+        self.assertEqual(sum(map(len,lex.UTILITY_NOUNS.values())),50)
+        key=("w","h_year_cost","year")
+        with self.assertRaises(ValueError):
+            lex._build_utility_nouns(((key,("年度水费",)),(key,("年度账单累计水费",))))
+        with self.assertRaises(ValueError):
+            lex._build_utility_nouns(((key,("年度水费","年度水费")),))
+        with self.assertRaises(ValueError):
+            lex._build_utility_nouns(((key,("年度水费",)),(("g","h_year_cost","year"),("年度水费",))))

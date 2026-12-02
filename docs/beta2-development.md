@@ -48,3 +48,15 @@ fees. New account-prefixed water/gas aliases must reject unsupported secondary
 accounts rather than reinterpret them as primary. Add full alias matrix,
 collision checks and negative cases. This is a finite reviewed vocabulary,
 not unrestricted natural-language coverage. CI pending.
+
+### Phase 3 corrective review
+
+CI #46845069879: 742 Python tests, one failure and one error;
+HACS and Hassfest passed. Three repeated dictionary signatures silently
+overwrote twelve reviewed nouns. Merge the affected water/gas rows,
+validate uniqueness of signature keys and noun strings at construction,
+and assert the exact expected inventory (18 distinct signatures, 50
+base nouns, 150 expanded phrases, 450 default/alias matrix cases).
+Add duplicate rejection tests and report per-query semantic assertion
+failures explicitly. No production grammar or calculation changes outside
+the alias table. Repeat full CI before phase 4.

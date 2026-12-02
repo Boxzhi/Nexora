@@ -147,7 +147,9 @@ class RegisteredRecognitionTests(unittest.TestCase):
                         else:
                             self.assertEqual(got.status,"unregistered")
                     expected[prefix+phrase]=got.status
-        self.assertGreater(len(expected),300)
+        self.assertEqual(len(UTILITY_NOUNS),18)
+        self.assertEqual(sum(map(len,UTILITY_NOUNS.values())),50)
+        self.assertEqual(len(expected),450)
 
     def test_beta2_annual_bill_payment_and_account_boundaries(self):
         cases={

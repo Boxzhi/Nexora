@@ -167,29 +167,42 @@ UTILITY = {
 }
 # Reviewed complete nouns for Beta.2. These map to existing typed
 # signatures; snapshot, formal bill total and actual payments stay distinct.
-UTILITY_NOUNS={
-    ("e","year_usage",""):("年度用电量","年度累计用电量","本年累计用电量","本年用电量",),
-    ("e","year_cost",""):("年度电费","年度累计电费","本年累计电费","本年电费",),
-    ("e","latest_usage",""):("最近一期用电量","最新一期用电量",),
-    ("e","latest_cost",""):("最近一期电费","最新一期电费",),
-    ("w","h_year_usage","year"):("年度用水量","年度累计用水量","本年累计用水量","本年用水量",),
-    ("w","h_year_cost","year"):("年度水费","年度累计水费","本年累计水费","本年水费",),
-    ("w","latest_usage",""):("最近一期用水量","最新一期用水量",),
-    ("w","latest_cost",""):("最近一期水费","最新一期水费",),
-    ("g","year_usage",""):("年度用气量","年度累计用气量","本年累计用气量","本年用气量",),
-    ("g","h_year_cost","year"):("年度燃气费","年度累计燃气费","本年累计燃气费","本年燃气费",),
-    ("g","latest_usage",""):("最近一期用气量","最新一期用气量",),
-    ("g","latest_cost",""):("最近一期燃气费","最新一期燃气费",),
-    ("g","year_pay",""):("年度燃气累计缴费","燃气年度累计缴费","本年燃气累计缴费金额","燃气年度缴费金额",),
-    ("g","year_pay_count",""):("燃气年度缴费次数","本年燃气缴费次数",),
-    ("g","last_pay",""):("燃气上次缴费金额","燃气最近一次缴费金额",),
-    ("e","h_year_usage","year"):("年度账单累计用电量",),
-    ("e","h_year_cost","year"):("年度账单累计电费",),
-    ("w","h_year_usage","year"):("年度账单累计用水量",),
-    ("w","h_year_cost","year"):("年度账单累计水费",),
-    ("g","h_year_usage","year"):("年度账单累计用气量",),
-    ("g","h_year_cost","year"):("年度账单累计燃气费",),
-}
+_UTILITY_NOUN_ROWS=(
+    (("e","year_usage",""),("年度用电量","年度累计用电量","本年累计用电量","本年用电量",)),
+    (("e","year_cost",""),("年度电费","年度累计电费","本年累计电费","本年电费",)),
+    (("e","latest_usage",""),("最近一期用电量","最新一期用电量",)),
+    (("e","latest_cost",""),("最近一期电费","最新一期电费",)),
+    (("w","h_year_usage","year"),("年度用水量","年度累计用水量","本年累计用水量","本年用水量","年度账单累计用水量",)),
+    (("w","h_year_cost","year"),("年度水费","年度累计水费","本年累计水费","本年水费","年度账单累计水费",)),
+    (("w","latest_usage",""),("最近一期用水量","最新一期用水量",)),
+    (("w","latest_cost",""),("最近一期水费","最新一期水费",)),
+    (("g","year_usage",""),("年度用气量","年度累计用气量","本年累计用气量","本年用气量",)),
+    (("g","h_year_cost","year"),("年度燃气费","年度累计燃气费","本年累计燃气费","本年燃气费","年度账单累计燃气费",)),
+    (("g","latest_usage",""),("最近一期用气量","最新一期用气量",)),
+    (("g","latest_cost",""),("最近一期燃气费","最新一期燃气费",)),
+    (("g","year_pay",""),("年度燃气累计缴费","燃气年度累计缴费","本年燃气累计缴费金额","燃气年度缴费金额",)),
+    (("g","year_pay_count",""),("燃气年度缴费次数","本年燃气缴费次数",)),
+    (("g","last_pay",""),("燃气上次缴费金额","燃气最近一次缴费金额",)),
+    (("e","h_year_usage","year"),("年度账单累计用电量",)),
+    (("e","h_year_cost","year"),("年度账单累计电费",)),
+    (("g","h_year_usage","year"),("年度账单累计用气量",)),
+)
+
+def _build_utility_nouns(rows):
+    result={}
+    seen=set()
+    for key,nouns in rows:
+        if key in result:
+            raise ValueError("Duplicate utility noun signature")
+        for noun in nouns:
+            if not noun or noun in seen:
+                raise ValueError("Duplicate or empty utility noun")
+            seen.add(noun)
+        result[key]=nouns
+    return result
+
+UTILITY_NOUNS=_build_utility_nouns(_UTILITY_NOUN_ROWS)
+
 
 def utility_noun_phrases(kind,metric,period=""):
     return tuple(noun+suffix for noun in UTILITY_NOUNS.get((kind,metric,period),())
