@@ -4,7 +4,7 @@ The existing generation lease is shared by the agent. Only completed,
 current turns may write focus; any independent turn consumes old focus.
 """
 from dataclasses import dataclass, replace
-from .natural_language import Subject, Frame, TimeSpec, surface, unwrap, take_time
+from .natural_language import Subject, Frame, TimeSpec, surface, unwrap, take_time, explicit_period_followup
 from .query_planner import PlanningResult, Plan
 from .business_model import QueryKey
 
@@ -178,6 +178,14 @@ class QueryContext:
         old=focus.frame
         if value in REPEAT and focus.scene:
             return self._safe(old,focus,today)
+        # Explicit date replacement uses the registered metric/account, not
+        # an inferred subject or the old relative date anchor. It must also
+        # work after a single registered capability, not just a planned scene.
+        period=explicit_period_followup(value)
+        if period is not None:
+            if old.subject.family!="utility" or old.subject.target=="all" or old.metric not in {"usage","cost"} or old.goal:
+                return PlanningResult(message="当前查询没有可继承的历史账单指标，请明确查询对象及账期。")
+            return self.planner.frame(replace(old,time=period,correction=()),today)
         # Use new context only for explicit elliptical turns; complete
         # independent questions and numeric/menu commands retain precedence.
         if value.endswith("呢"):

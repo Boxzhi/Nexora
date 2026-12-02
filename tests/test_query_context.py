@@ -90,3 +90,22 @@ class PlannerContextTests(unittest.TestCase):
                              ("utility.electric.l.basic.balance","utility.electric.l.basic.debt")]:
             f=ctx.Focus(self.c.from_registered(cid,{},TODAY),TODAY,300,False)
             self.assertEqual(self.ids("有没有欠费的",f),(expected,))
+
+    def test_beta2_explicit_period_after_registered_query(self):
+        f=ctx.Focus(self.c.from_registered("utility.electric.l.history.h_month_cost.h_month_cost_explicit",
+                    {"year":2026,"month":10},TODAY),TODAY,300,False)
+        for text in ("那2026年11月呢","那么，2026-11呢","2026年11月呢"):
+            r=self.c.resolve(text,f,TODAY)
+            self.assertIsNotNone(r.plan,(text,r.message))
+            step,=r.plan.primary
+            self.assertEqual(step.capability,"utility.electric.l.history.h_month_cost.h_month_cost_explicit")
+            self.assertEqual(dict(step.params),{"year":2026,"month":11})
+        for text in ("那2026年13月呢","那2027年1月呢","那2026年2月30日呢"):
+            r=self.c.resolve(text,f,TODAY)
+            self.assertIsNone(r.plan,text)
+            self.assertTrue(r.message,text)
+        self.assertIsNone(self.c.resolve("2026年11月天气",f,TODAY).plan)
+        self.assertEqual(self.ids("那2025年呢",f),("utility.electric.l.history.h_year_cost.h_year_cost_explicit",))
+        balance=ctx.Focus(self.c.from_registered("utility.electric.l.basic.balance",{},TODAY),TODAY,300,False)
+        self.assertIsNone(self.c.resolve("那2026年11月呢",balance,TODAY).plan)
+        self.assertTrue(self.c.resolve("那2026年11月呢",balance,TODAY).message)

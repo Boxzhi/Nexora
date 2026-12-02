@@ -114,3 +114,9 @@ class BoundaryTests(unittest.TestCase):
         for q in cases:
             with self.subTest(q=q):
                 self.assertEqual(self.guard.classify(q).kind,"delegate")
+
+    def test_beta2_period_ellipsis_without_context_never_delegates(self):
+        for q in ("那2026年11月呢","那么，2026-11呢","2026年13月呢","那2025年呢","那2026年2月30日呢"):
+            self.assertEqual(self.guard.classify(q).kind,"missing_context",q)
+        for q in ("2026年11月天气","那2026年11月的新闻呢","2026年电费政策"):
+            self.assertEqual(self.guard.classify(q).kind,"delegate",q)

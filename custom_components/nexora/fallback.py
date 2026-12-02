@@ -8,7 +8,7 @@ from time import monotonic
 import re
 
 from .semantic_lexicon import ROOMS as ROOM_ALIASES, DEVICES, UTILITIES, describe
-from .natural_language import CORRECTIONS, aggregate_fragment, AGGREGATE_SCOPE_ALIASES
+from .natural_language import CORRECTIONS, aggregate_fragment, AGGREGATE_SCOPE_ALIASES, explicit_period_followup
 
 # These are recognition hints for unmatched queries, not an authorization layer.
 HOUSEHOLD = {
@@ -75,7 +75,8 @@ BARE_UTILITY=re.compile(r"(?:余额|账户余额|欠费情况|(?:数据)?更新�
 def _missing_context(text):
     return (text in MISSING_CONTEXT or text.removesuffix("呢") in MISSING_CONTEXT
             or BARE_UTILITY.fullmatch(text) is not None
-            or aggregate_fragment(text.removesuffix("呢")) is not None)
+            or aggregate_fragment(text.removesuffix("呢")) is not None
+            or explicit_period_followup(text) is not None)
 
 # Explicit query+action composition is not an implicit authorization to run either.
 SEPARATOR = re.compile(r"然后|接着|随后|接下来|同时|顺便|并且|以及|另外|和|并(?=查询|查|看|问|关|开|调|设|启|停|锁|解|把|将)|再(?:帮我)?(?=查|看|问|关|开|调|设|启|停|锁|解|把|将)|[，,；;]")

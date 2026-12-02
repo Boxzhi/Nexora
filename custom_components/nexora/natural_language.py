@@ -79,6 +79,21 @@ def take_time(value):
             return TimeSpec(period=PERIODS[word]),value[len(word):]
     return TimeSpec(),value
 
+def explicit_period_followup(text):
+    """Recognize a whole, explicit date-only elliptical turn, never a full query."""
+    value=surface(text)
+    if not value.endswith("呢"):
+        return None
+    value=value[:-1].strip()
+    for prefix in ("那么","那"):
+        if value.startswith(prefix):
+            value=value[len(prefix):].lstrip(" ，,")
+            break
+    time,rest=take_time(value)
+    if rest or not (time.year is not None or time.month is not None or time.period=="invalid"):
+        return None
+    return time
+
 def unwrap(value):
     for _ in range(3):
         word=next((x for x in WRAPPERS if value.startswith(x)),None)
