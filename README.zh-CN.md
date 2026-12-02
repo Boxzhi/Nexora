@@ -4,7 +4,7 @@
 
 [English](README.md) · [目录协议](docs/catalog.md) · [版本发布](https://github.com/Boxzhi/Nexora/releases)
 
-**v1.0.0-beta.1 — 实验性预发行版本，非稳定版。** 目标及最低 HA Core：2026.11.3。日常安装请选择已发布的兼容预发行版本，不直接安装开发分支。
+**v1.0.0-beta.2 — 实验性预发行版本，非稳定版。** 目标及最低 HA Core：2026.11.3。日常安装请选择已发布的兼容预发行版本，不直接安装开发分支。
 
 ## 核心功能
 
@@ -34,23 +34,27 @@
 4. 按需配置历史数据源并核实数据可用性。
 5. 在 Assist 或实际消息渠道选用 Nexora，测试 help、实际家庭查询与 exit。
 
-[完整安装与迁移指南](docs/beta1-install-migration.md) · [实机验收清单](docs/beta1-release-acceptance.md)。
+[完整安装与迁移指南](docs/beta1-install-migration.md) · [Beta.2 升级及实机验收](docs/beta2-release-acceptance.md)。
+
+## 从 Beta.1 升级
+
+已完成独立 Native 迁移的 Beta.1 安装保留现有配置及绑定，在 HACS 选择已发布的 Beta.2 预发行版本，下载并重启 HA，核实安装版本并执行专项回归。不需要重新导入、创建缓存或变更配置。
 
 ## 从 Alpha 版本升级
 
-**Beta.1 不再运行尚未迁移的 Alpha 安装。** 先完整备份 HA 配置及绑定数据，在 Alpha.9 明确完成独立 Native 迁移并核实实际查询，再升级 Beta.1。缺失、false 或无效迁移标记会阻止加载，而不是自动切换。遇到该情况应恢复相应配置、返回 Alpha.9 完成迁移。
+**Beta.2 不再运行尚未迁移的 Alpha 安装。** 先完整备份 HA 配置及绑定数据，在 Alpha.9 明确完成独立 Native 迁移并核实实际查询，再升级 Beta.2。缺失、false 或无效迁移标记会阻止加载，而不是自动切换。遇到该情况应恢复相应配置、返回 Alpha.9 完成迁移。
 
-已经完成独立迁移的 Alpha.9 用户保留现有绑定、排除决定和历史数据源，无需重复导入或恢复已移除的 YAML。重启后核实基础配置、设备绑定、历史数据源、运行诊断四个入口。不得仅凭离线 CI 删除旧文件、实体或数据库。降级需配合旧版本及配置备份，Beta.1 无旧后端回退开关。
+已经完成独立迁移的 Alpha.9 用户保留现有绑定、排除决定和历史数据源，无需重复导入或恢复已移除的 YAML。重启后核实基础配置、设备绑定、历史数据源、运行诊断四个入口。不得仅凭离线 CI 删除旧文件、实体或数据库。降级需配合旧版本及配置备份，Beta.2 无旧后端回退开关。
 
 旧映射导入仍是维护工具中的明确确认操作，仅读取已经注册的相关处理器；旧执行 Agent 和 Bridge 已移出安装包，历史实现仅供测试对照。
 
 ## 验收范围及限制
 
-第九阶段提交 `4aad574`（[CI #46835852103](https://github.com/Boxzhi/Nexora/actions/runs/46835852103)，第二次运行）：734项 Python、13项 JavaScript、441项 Native 执行（2项隐藏）、149项数字及149项自然语言场景（1项隐藏），Hassfest 与 HACS 10/10 全部通过。最终发布 SHA 须独立验收，以 Release 中的 CI 证据为准；真实 HA 安装、绑定、历史源、消息渠道和性能仍须实机核实。Beta.1 使用 `scripts/full_probe.js`，其他旧专项脚本保留历史版本。
+第五阶段基线 `87c1ef0`（[CI #46847045182](https://github.com/Boxzhi/Nexora/actions/runs/46847045182)）：748项 Python、13项 JavaScript、441项 Native 执行（2项隐藏）、149项数字及149项自然语言场景（1项隐藏），Hassfest 与 HACS 全部通过。最终 Beta.2 发布 SHA 须独立验收。Beta.1 实机发现日期追问及年度查询识别缺陷，Beta.2 已实施修复，仍须实机确认。Beta.2 使用 `scripts/beta2_followup_probe.js` 与 `scripts/full_probe.js`，其他旧专项脚本保留历史版本。
 
 所有进入 Nexora 的请求使用相同只读查询规则，不区分调用者身份；请在 HA 和消息渠道管理访问权限。备用代理保留自身权限，路由保护不是权限沙箱。源数据不可用或仅部分覆盖时如实反馈；水费历史受供应商返回范围限制。
 
-[发布说明](docs/beta1-release-notes.md) · [更新日志](CHANGELOG.md) · [开发记录](docs/beta1-development.md)。
+[发布说明](docs/beta2-release-notes.md) · [更新日志](CHANGELOG.md) · [开发记录](docs/beta2-development.md)。
 
 技术文档：[绑定管理](docs/native-role-binding-v100.md) · [自动发现](docs/discovery-v100.md) · [历史数据源](docs/native-history-sources-v100.md) · [统一路由](docs/native-unified-routing-v100.md) · [无 YAML 验收](docs/native-no-yaml-acceptance-v100.md)。
 

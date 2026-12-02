@@ -4,7 +4,7 @@ Extensible local intent and conversation engine for Home Assistant.
 
 [中文说明](README.zh-CN.md) · [Catalog protocol](docs/catalog.md) · [Releases](https://github.com/Boxzhi/Nexora/releases)
 
-**v1.0.0-beta.1 — experimental pre-release, not stable.** Target/minimum HA Core: 2026.11.3. Install a published pre-release, not this development branch, for normal use.
+**v1.0.0-beta.2 — experimental pre-release, not stable.** Target/minimum HA Core: 2026.11.3. Install a published pre-release, not this development branch, for normal use.
 
 ## What Nexora does
 
@@ -32,11 +32,13 @@ Actual visible scenes depend on bindings and data sources. Windows are not imple
 4. Configure optional history sources for the supported utility integrations. Verify data availability before relying on history results.
 5. Select Nexora in the Assist conversation configuration or calling transport. Try `help`, a configured household query and `exit`.
 
-[Installation and migration guide (中文)](docs/beta1-install-migration.md) · [Live acceptance checklist](docs/beta1-release-acceptance.md).
+[Installation and migration guide (中文)](docs/beta1-install-migration.md) · [Beta.2 upgrade and live acceptance](docs/beta2-release-acceptance.md).
 
 ## Upgrade boundary
 
-**Beta.1 cannot run unmigrated Alpha entries.** Back up HA including its configuration and binding store. On Alpha.9, complete the explicit independent Native cutover and verify actual queries before upgrading. A missing, false or malformed cutover marker will block Beta.1 setup, rather than silently switch modes. Return to Alpha.9 with appropriate configuration if migration is required.
+**Beta.1 → Beta.2:** preserve the existing configuration and bindings; select the published Beta.2 pre-release, restart HA, and verify the installed manifest and regression probes. No re-import, cache creation or configuration migration is required for an already migrated Beta.1 entry.
+
+**Beta.2 cannot run unmigrated Alpha entries.** Back up HA including its configuration and binding store. On Alpha.9, complete the explicit independent Native cutover and verify actual queries before upgrading. A missing, false or malformed cutover marker will block Beta.2 setup, rather than silently switch modes. Return to Alpha.9 with appropriate configuration if migration is required.
 
 Already migrated Alpha.9 installations retain confirmed bindings, exclusions and source selectors; do not re-import solely for the upgrade or restore removed YAML. After restarting, check all four configuration entries: Basic settings, Device bindings, History sources, Runtime diagnostics. Never delete legacy YAML, entities or databases solely on the basis of offline CI. Downgrade using a compatible prior version and configuration backup; there is no Beta legacy execution toggle.
 
@@ -44,11 +46,11 @@ Optional legacy import remains a reviewed maintenance action using registered ha
 
 ## Validation and limitations
 
-Stage 9 baseline `4aad574` ([CI #46835852103](https://github.com/Boxzhi/Nexora/actions/runs/46835852103), attempt 2) passed 734 Python and 13 JavaScript tests, 441 Native executions (two hidden), 149 numeric and 149 natural-language scenes (one hidden), Hassfest and all 10 HACS checks. The final release SHA requires independent validation; consult the release's CI evidence. Live HA installation, bindings, sources, actual message channels and performance remain to be verified. Use `scripts/full_probe.js` for Beta.1; older specialized probes remain historical.
+Phase 5 baseline `87c1ef0` ([CI #46847045182](https://github.com/Boxzhi/Nexora/actions/runs/46847045182)) passed 748 Python and 13 JavaScript tests, 441 Native executions (two hidden), 149 numeric and 149 natural-language scenes (one hidden), Hassfest and HACS. The final Beta.2 release SHA requires its own CI evidence. Beta.1 live testing exposed failures in date follow-ups and annual noun queries; Beta.2 repairs them, but live confirmation remains outstanding. Use `scripts/beta2_followup_probe.js` and `scripts/full_probe.js` for Beta.2; older specialized probes are historical.
 
 All callers reaching Nexora can read configured household data; access control belongs to HA and the calling transport. Nexora itself does not distinguish caller identities. The fallback agent retains its own configured permissions; routing guards are not a security sandbox. Source failures and partial coverage are reported rather than invented. Water bill history is limited to supplier coverage.
 
-[Release notes](docs/beta1-release-notes.md) · [Changelog](CHANGELOG.md) · [Development record](docs/beta1-development.md).
+[Release notes](docs/beta2-release-notes.md) · [Changelog](CHANGELOG.md) · [Development record](docs/beta2-development.md).
 
 Technical documents: [Bindings](docs/native-role-binding-v100.md) · [Discovery](docs/discovery-v100.md) · [History sources](docs/native-history-sources-v100.md) · [Unified routing](docs/native-unified-routing-v100.md) · [No-YAML acceptance](docs/native-no-yaml-acceptance-v100.md).
 

@@ -123,12 +123,12 @@ test('Alpha.8 browser traversal replays actual decorated roots without AI',async
  }};
  const sandbox={document:{querySelector:()=>({hass})},window:{},crypto:{randomUUID:()=>'test'},performance:{now:()=>0},console:{log:()=>{}}};
  await vm.runInNewContext(source,sandbox);
- const r=sandbox.window.__nexoraBeta1Report;
+ const r=sandbox.window.__nexoraBeta2Report;
  const manifest=JSON.parse(fs.readFileSync(path.join(__dirname,'../custom_components/nexora/manifest.json'),'utf8'));
  assert.equal(r.version_expected,manifest.version);
- assert.equal(r.version_expected,'1.0.0-beta.1');
+ assert.equal(r.version_expected,'1.0.0-beta.2');
  assert.equal(r.version_verified,false);
- assert.equal(sandbox.window.__nexoraBeta1Running,false);
+ assert.equal(sandbox.window.__nexoraBeta2Running,false);
  assert.equal(r.execution_passed,true,JSON.stringify(r.errors));
  assert.equal(r.natural_route_verified,true);
  assert.equal(r.natural.length,4);

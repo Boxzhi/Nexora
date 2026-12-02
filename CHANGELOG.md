@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.0.0-beta.2 — pre-release candidate
+
+- 修复显式年月、日期及年份追问，支持保留账户和指标的账期切换，以及历史费用/用量组合继承。
+- 扩展50组水电气基础同义表达（150种完整句式），区分供应商年度统计、历史账单及实际缴费，校验重复词汇和能力签名。
+- 补齐未注册家庭账期及设备统计查询的本地 AI 回退保护，保留一般知识与技术咨询。
+- 统一语义及追问上下文消费时机，防止异步映射加载过程中重复继承过期或被消费的上下文。
+- 不修改注册能力、场景、Native 计算、数据源、绑定存储、身份规则或 AI 权限。
+
+[Release notes](docs/beta2-release-notes.md) · [Live acceptance](docs/beta2-release-acceptance.md) · [Development record](docs/beta2-development.md)
+
 ## v1.0.0-beta.1 — pre-release
 
 - 单一 Native 运行架构；未迁移 Alpha 安装须先在 Alpha.9 完成独立迁移。

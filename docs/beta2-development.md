@@ -93,3 +93,16 @@ Add lease, expiry, clarification and actual concurrent Agent regression
 tests. No caller admission, Native calculations or persistent settings
 changes. CI pending. This is not a comprehensive transport concurrency
 proof; final live validation remains required.
+
+## Phase 6 — release candidate and regression package
+
+Phase 5 CI #46847045182 passed 748 Python, 13 JS, 441 Native,
+149+149 scenes, HACS and Hassfest. Set the candidate manifest to
+1.0.0-beta.2; update README, changelog, full probe report keys and
+release/acceptance docs. Add generic configurable live follow-up probe
+with exact manifest/version, conversation ID, route and capability checks,
+date/account text checks and optional expected text fragments; 29 default
+cases, optional ordinary AI query, no control dispatch. Add Node tests for
+wrong evidence and wrong version, wire into existing CI without relaxing
+checks. Older specialized scripts remain historical. Live validation is
+pending; no published tag or main update in phase 6.
