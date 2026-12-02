@@ -90,14 +90,14 @@ class ProviderOptionsTests(unittest.IsolatedAsyncioTestCase):
         from nexora_menu_test.core.bindings import EntityRef,BindingOrigin
         async def sources(i):
             result=discover_provider_roles(i)
-            invalid=proposal("home.lid",{"contact":(EntityRef("binary_sensor.missing"),)},
+            invalid=proposal("home.lid",{"contact":(EntityRef("sensor.missing"),)},
                              BindingOrigin.ADAPTER,options=(("invert_contact",True),))
             return replace(result,proposals=(invalid,))
         self.editor._sources=sources
         await self.enter()
         form=await self.flow.async_step_binding_review_start()
         self.assertEqual(form["step_id"],"binding_review_empty")
-        self.assertIn("missing_entity contact binary_sensor.missing",form["description_placeholders"]["details"])
+        self.assertIn("missing_entity contact sensor.missing",form["description_placeholders"]["details"])
         self.assertEqual(self.backend.writes,0)
 
     async def test_rc_discovery_preserves_existing_manual_mapping(self):

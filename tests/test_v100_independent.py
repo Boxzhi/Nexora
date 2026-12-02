@@ -232,10 +232,10 @@ class IndependentTests(unittest.IsolatedAsyncioTestCase):
             await task
         self.assertIsNone(self.runtime.last_assessments)
 
-    def test_manifest_optional_migration_and_recorder_ordering(self):
+    def test_manifest_without_intent_script_and_with_recorder_ordering(self):
         m=json.loads((BASE/"manifest.json").read_text())
         self.assertEqual(m["dependencies"],["conversation"])
-        self.assertEqual(m["after_dependencies"],["intent_script","recorder"])
+        self.assertEqual(m["after_dependencies"],["recorder"])
         self.assertEqual(len(self.menu.capabilities),443)
         self.assertEqual(len(self.menu.scenes),150)
 

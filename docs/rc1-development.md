@@ -121,3 +121,13 @@ changed preview and conflict checks. The pure historical template parser
 and old parity fixtures still exist as test references in production
 modules; audit their relocation/removal in phase 3E, rather than changing
 provider contracts in this phase. Full CI pending.
+
+### Phase 3B corrective review
+
+CI #46858634722 ran 748 Python tests: 746 passed, one failure and one error;
+HACS and Hassfest passed. JS was not reached. The dependency assertion still
+expected intent_script after its deliberate removal. The new skipped-candidate
+test used binary_sensor for the home.lid contact role, whose existing domain
+contract is sensor; proposal construction failed before identity validation.
+Correct both test fixtures/assertions without changing production code,
+role constraints or failure reporting. Re-run complete CI before phase 3C.
