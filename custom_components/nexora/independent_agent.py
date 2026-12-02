@@ -12,6 +12,7 @@ from .data_access.ha_reader import HAEntityReader
 from .independent import alias_options
 from .natural_language import surface
 from .followup import OTHER_ACCOUNT
+from .performance import Performance,collect,phase,measured,failure
 
 class SessionUnavailable(Exception):
     pass
@@ -20,6 +21,7 @@ class IndependentAgent(ConversationRouter):
     def __init__(self,hass,entry_id,menu,fallback,runtime,*,reader_factory=HAEntityReader.from_hass,clock=None):
         super().__init__(hass,entry_id,menu,fallback)
         self.runtime=runtime
+        self.performance=Performance()
         self.reader_factory=reader_factory
         self.clock=clock or (lambda:datetime.now(ZoneInfo(hass.config.time_zone)))
         self._session=ContextVar("nexora_independent_request")
@@ -34,14 +36,18 @@ class IndependentAgent(ConversationRouter):
         evidence={"events":[],"capabilities":[]}
         trace_token=self._evidence.set(evidence)
         try:
-            try:
-                result=await super().async_process(u)
-            except SessionUnavailable:
-                result=self._reply(u,u.conversation_id or uuid4().hex,"独立查询配置暂不可用。")
-            return self._attach_evidence(result,evidence)
+            with collect(self.performance),phase("request"):
+                try:
+                    result=await super().async_process(u)
+                except SessionUnavailable:
+                    result=self._reply(u,u.conversation_id or uuid4().hex,"独立查询配置暂不可用。")
+                return self._attach_evidence(result,evidence)
         finally:
             self._evidence.reset(trace_token)
             self._session.reset(token)
+
+    def performance_snapshot(self):
+        return self.performance.snapshot()
 
     def _record(self,route,status,started):
         super()._record(route,status,started)
@@ -88,6 +94,7 @@ class IndependentAgent(ConversationRouter):
         try:
             session=await self.runtime.session(self.clock())
         except Exception as err:
+            failure('session_unavailable')
             raise SessionUnavailable() from err
         self._session.set(session)
         def visible(cap):
@@ -116,11 +123,11 @@ class IndependentAgent(ConversationRouter):
                 terms.add(value)
         guard.terms=tuple(sorted(terms,key=lambda v:(-len(v),v)))
         def known(q):
-            if session.recognizer.recognize(q,today).status!="unmatched":
+            if measured('recognition',session.recognizer.recognize,q,today).status!="unmatched":
                 return True
             index=getattr(self.menu,"scene_language",None)
-            return bool(index and index.match(q) or self.semantic.match(q,today=today) is not None
-                        or self.planner and self.planner.plan(q,today).plan)
+            return bool(index and measured('recognition',index.match,q) or measured('recognition',self.semantic.match,q,today=today) is not None
+                        or self.planner and measured('recognition',self.planner.plan,q,today).plan)
         return guard.classify(text,known)
 
     @staticmethod
@@ -137,7 +144,7 @@ class IndependentAgent(ConversationRouter):
         boundary=self._boundary(u.text,today)
         if boundary.kind in ("cancelled","compound","control"):
             return boundary.reply or "Nexora 仅支持只读查询，不执行设备控制。"
-        match=recognizer.recognize(u.text,today)
+        match=measured('recognition',recognizer.recognize,u.text,today)
         if match.status not in ("matched","unmatched"):
             return self._recognition_issue(match)
         return None
@@ -174,7 +181,7 @@ class IndependentAgent(ConversationRouter):
         return Reply(result)
 
     async def _native_registered_query(self,u,visible,today,available):
-        match=self._session.get().recognizer.recognize(u.text,today)
+        match=measured('recognition',self._session.get().recognizer.recognize,u.text,today)
         if match.status=="unmatched":
             return None
         if match.status!="matched":
@@ -188,7 +195,8 @@ class IndependentAgent(ConversationRouter):
 
     async def _execute_registered(self,cap,reply,u,get_state,started,*,current=None):
         session=self._session.get()
-        result=await self.runtime.execute(session,cap,reply,self.reader_factory(self.hass),intent.IntentResponse,u.language,current=current or (lambda:True))
+        with phase("native_execute"):
+            result=await self.runtime.execute(session,cap,reply,self.reader_factory(self.hass),intent.IntentResponse,u.language,current=current or (lambda:True))
         route={"LuxeLightQuery":"native_lights","LuxeApplianceQuery":"native_appliances","LuxeUtilityQuery":"native_utilities","LuxeHomeQuery":"native_home"}.get(cap.get("intent"),"independent")
         status="completed" if result.error is None else "error"
         evidence=self._evidence.get()
@@ -205,7 +213,7 @@ class IndependentAgent(ConversationRouter):
         if not self.runtime.current(session):
             return self._reply(u,cid,"查询配置已更新，请重新发送。")
         boundary=self._boundary(u.text,session.now.date())
-        if boundary.kind!="delegate" or session.recognizer.recognize(u.text,session.now.date()).status!="unmatched":
+        if boundary.kind!="delegate" or measured('recognition',session.recognizer.recognize,u.text,session.now.date()).status!="unmatched":
             self._record("guard","blocked",started)
             return self._reply(u,cid,boundary.reply or "该本地查询或控制请求不可转发，请发送 help。")
         result=await super()._async_fallback(u,cid,key,started)

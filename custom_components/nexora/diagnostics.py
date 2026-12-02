@@ -23,5 +23,9 @@ async def async_get_config_entry_diagnostics(hass, entry):
     agent=conversation.async_get_agent(hass,entry.entry_id)
     if not isinstance(agent,ConversationRouter):
         return {"status":"agent_unavailable"}
-    return {"route_diagnostics":agent.diagnostics_snapshot(),
+    result={"route_diagnostics":agent.diagnostics_snapshot(),
             "capabilities":agent.capability_snapshot()}
+    performance=getattr(agent,"performance_snapshot",None)
+    if callable(performance):
+        result["performance"]=performance()
+    return result

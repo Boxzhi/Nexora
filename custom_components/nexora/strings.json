@@ -250,7 +250,8 @@
         "menu_options": {
           "basic": "Basic settings",
           "bindings": "Device bindings",
-          "history": "History sources"
+          "history": "History sources",
+          "runtime_diagnostics": "Runtime diagnostics"
         }
       },
       "bindings": {
@@ -275,6 +276,10 @@
         "title": "History source verification",
         "description": "{report}\n\nConfiguration unchanged. No save required.",
         "data": {}
+      },
+      "runtime_diagnostics": {
+        "title": "Runtime diagnostics",
+        "description": "{report}\n\nIn-memory counters since agent setup. Stages can overlap and must not be summed. Completion means the call returned, not complete data; business failures are counted separately."
       }
     },
     "error": {
@@ -290,7 +295,9 @@
       "binding_unavailable": "Binding storage or inventory unavailable",
       "binding_no_candidates": "No reviewable candidates; use manual binding.",
       "migration_required": "This installation has not completed independent migration. Return to v1.0.0-alpha.9, verify bindings and history sources, enable independent Native mode and verify queries before upgrading to Beta.1.",
-      "history_unchanged": "Verification finished. Configuration was not saved."
+      "history_unchanged": "Verification finished. Configuration was not saved.",
+      "diagnostics_finished": "Diagnostics finished; no configuration saved.",
+      "diagnostics_unavailable": "Runtime diagnostics unavailable."
     }
   }
 }

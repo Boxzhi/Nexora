@@ -79,7 +79,22 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
     async def async_step_init(self,user_input=None):
         if not independent_enabled(self.config_entry):
             return self.async_abort(reason="migration_required")
-        return self.async_show_menu(step_id="init",menu_options=["basic","bindings","history"])
+        return self.async_show_menu(step_id="init",menu_options=["basic","bindings","history","runtime_diagnostics"])
+
+    async def async_step_runtime_diagnostics(self,user_input=None):
+        if not independent_enabled(self.config_entry):
+            return self.async_abort(reason="migration_required")
+        if user_input is not None:
+            return self.async_abort(reason="diagnostics_finished")
+        from .performance import format_performance
+        from .binding_labels import chinese
+        zh=chinese(self.hass)
+        agent=_agent(self.hass,self.config_entry.entry_id)
+        if not callable(getattr(agent,"performance_snapshot",None)):
+            return self.async_abort(reason="diagnostics_unavailable")
+        report=format_performance(agent.performance_snapshot(),zh)
+        return self.async_show_form(step_id="runtime_diagnostics",data_schema=vol.Schema({}),
+            description_placeholders={"report":report})
 
     async def async_step_bindings(self,user_input=None):
         if not independent_enabled(self.config_entry):

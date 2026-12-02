@@ -9,6 +9,7 @@ from dataclasses import dataclass,replace
 from ..core.bindings import BindingSnapshot,BindingDisposition,BindingOrigin,DeviceBinding
 from .provider_roles import GROUPS,LIGHT_ROOMS,SCOPES,proposal,discover_provider_roles
 from .resolver import IdentityResolver,ResolutionStatus
+from ..performance import phase
 
 @dataclass(frozen=True,slots=True)
 class EditorView:
@@ -317,7 +318,10 @@ class ProviderEditor:
                 await self.storage.async_load()
                 self._loaded=True
             current=self.storage.snapshot
-            profile=project(current,self._scan(),previous=self._profiles,history_config=history_config)
+            with phase('registry_scan'):
+                inventory=self._scan()
+            with phase('binding_projection'):
+                profile=project(current,inventory,previous=self._profiles,history_config=history_config)
             self._profiles=profile
             return profile
 

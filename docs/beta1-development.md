@@ -183,3 +183,22 @@ configuration retains explicit confirmation and stale-option protection.
 Stage 6 corrected CI #46831000314 passed 725 Python, 13 JS, 441 Native,
 149+149 scenes and Hassfest; HACS Topics/Brands remain. Batch 7 adds
 five tests; real HA UI and local DB discovery still need acceptance.
+
+## Batch 8 — measurement before optimization
+
+Keep legacy route elapsed counters unchanged. Add bounded, request-context
+in-memory timing of overall calls, profile preparation, registry scan,
+binding projection, recognizer index construction, availability assessment,
+recognition invocations, Native execution, history read and upstream AI
+delegation. Stages overlap (e.g. history is inside Native) and invocation
+counts differ from query counts. Completed means returned, not necessarily
+successful business data. Fixed separate Native/session/history failure
+categories and exception/timeout/cancelled timings. No raw exception text,
+account selectors, speech, IDs, samples or disk writes. AI timing is
+end-to-end delegate call, not model inference or network decomposition.
+Native execution may return an error normally; consult failure counters.
+Add read-only localized runtime diagnostics and a separate performance key
+in downloadable HA diagnostics. No cache, timeout or routing change.
+Counters reset on agent recreation; real HA measurements are pending.
+Batch 7 CI #46832604870 passed 730 Python, 13 JS, 441 Native, 149+149
+scenes, Hassfest; HACS Topics/Brands remain. Four new tests for batch 8.

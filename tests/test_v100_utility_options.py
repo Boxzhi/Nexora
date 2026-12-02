@@ -69,7 +69,7 @@ class NativeOptions(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(independent_enabled(flow.config_entry))
         form=await flow.async_step_init()
         self.assertEqual(form["step_id"],"init")
-        self.assertEqual(form["menu_options"],["basic","bindings","history"])
+        self.assertEqual(form["menu_options"],["basic","bindings","history","runtime_diagnostics"])
         bad=await flow.async_step_init({"independent_native":False})
         self.assertEqual(bad["step_id"],"init")
         self.assertNotIn("data",bad)
@@ -176,3 +176,17 @@ class NativeOptions(unittest.IsolatedAsyncioTestCase):
         flow.config_entry=NS(data={},options={})
         for step in (flow.async_step_basic,flow.async_step_bindings,flow.async_step_history):
             self.assertEqual(await step(),{"reason":"migration_required"})
+
+    async def test_beta_diagnostics_page_is_read_only(self):
+        flow=load_flow()()
+        flow.config_entry=NS(entry_id="entry",data={"independent_native_default":True},options={"other":"keep"})
+        api=flow.async_step_runtime_diagnostics.__func__.__globals__["conversation"]
+        api.async_get_agent=lambda hass,aid:None
+        self.assertEqual(await flow.async_step_runtime_diagnostics(),{"reason":"diagnostics_unavailable"})
+        api.async_get_agent=lambda hass,aid:NS(performance_snapshot=lambda:{"stages":{
+            "request:completed":{"count":1,"total_ms":200,"max_ms":200,"average_ms":200,"over_1000ms":0}},"failures":{}})
+        form=await flow.async_step_runtime_diagnostics()
+        self.assertEqual(form["step_id"],"runtime_diagnostics")
+        self.assertIn("完整请求",form["description_placeholders"]["report"])
+        self.assertEqual(await flow.async_step_runtime_diagnostics({}),{"reason":"diagnostics_finished"})
+        self.assertEqual(flow.config_entry.options,{"other":"keep"})

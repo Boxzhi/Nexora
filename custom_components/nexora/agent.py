@@ -15,6 +15,7 @@ from .transport_format import format_query_text, format_query_response
 from .menu import Menu, PARAMETERS, parse_parameter
 from .fallback import AIConversations, FallbackGuard, AI_PROMPT
 from .diagnostics import RouteDiagnostics
+from .performance import phase,measured
 from homeassistant.components import conversation
 from homeassistant.helpers import intent
 from homeassistant.util import dt as dt_util
@@ -82,11 +83,12 @@ class ConversationRouter(conversation.AbstractConversationAgent):
             return self._reply(u,cid,"AI 对话正在处理，请稍后重试。")
         try:
             prompt="\n".join(filter(None,(u.extra_system_prompt,AI_PROMPT)))
-            async with asyncio.timeout(self.ai_timeout):
-                result=await conversation.async_converse(
-                    self.hass,text=u.text,conversation_id=ai_cid,context=u.context,
-                    language=u.language,agent_id=self.fallback,device_id=u.device_id,
-                    satellite_id=u.satellite_id,extra_system_prompt=prompt)
+            with phase("ai_delegate"):
+                async with asyncio.timeout(self.ai_timeout):
+                    result=await conversation.async_converse(
+                        self.hass,text=u.text,conversation_id=ai_cid,context=u.context,
+                        language=u.language,agent_id=self.fallback,device_id=u.device_id,
+                        satellite_id=u.satellite_id,extra_system_prompt=prompt)
             response=getattr(result,"response",None)
             if response is None:
                 self.ai_sessions.fail(key)
@@ -122,11 +124,11 @@ class ConversationRouter(conversation.AbstractConversationAgent):
     def _boundary(self,text,today):
         def known(q):
             index=getattr(self.menu,"scene_language",None)
-            if index and index.match(q):
+            if index and measured('recognition',index.match,q):
                 return True
-            if self.semantic.match(q,today=today) is not None:
+            if measured('recognition',self.semantic.match,q,today=today) is not None:
                 return True
-            return bool(self.planner and self.planner.plan(q,today).plan)
+            return bool(self.planner and measured('recognition',self.planner.plan,q,today).plan)
         return self.fallback_guard.classify(text,known)
 
     def _structured(self,text,match,today):
@@ -137,7 +139,7 @@ class ConversationRouter(conversation.AbstractConversationAgent):
         if match is not None and match.capability and (
                 match.params or normalize(text) in self.semantic.exact):
             return None
-        candidate=self.planner.plan(text,today)
+        candidate=measured('recognition',self.planner.plan,text,today)
         if match is None:
             return candidate
         if candidate.plan is None:
@@ -217,7 +219,7 @@ class ConversationRouter(conversation.AbstractConversationAgent):
         text=u.text.strip().casefold().translate(TRANSLATE)
         alias=text in self.menu.aliases or text in getattr(self.menu,"scene_aliases",{})
         index=getattr(self.menu,"scene_language",None)
-        scene_id=index.match(u.text) if index else None
+        scene_id=measured('recognition',index.match,u.text) if index else None
         return text,alias,index,scene_id
 
     async def _request_environment(self,u):
@@ -268,9 +270,9 @@ class ConversationRouter(conversation.AbstractConversationAgent):
                         await self._prepare_capabilities(u,available)
                         if not self._request_current(key,generation):
                             return self._reply(u,cid,"查询会话已更新，请重新发送。")
-                    inherited=self.query_context.resolve_menu(u.text,prior,today,visible)
+                    inherited=measured('recognition',self.query_context.resolve_menu,u.text,prior,today,visible)
                     if not inherited.plan and not inherited.message:
-                        inherited=self.query_context.resolve(u.text,prior,today)
+                        inherited=measured('recognition',self.query_context.resolve,u.text,prior,today)
                     if inherited.plan:
                         return await self._execute_query_plan(inherited.plan,u,cid,key,generation,today,available,visible,get_state,started)
                     if inherited.message:
@@ -284,7 +286,7 @@ class ConversationRouter(conversation.AbstractConversationAgent):
         elif scene_id and self._boundary(u.text,today).kind not in {"cancelled","compound","control"}:
             decision=from_reply(self.menu.select_scene(key,scene_id,visible),"local_scene_language")
         else:
-            decision=decide(self.menu,key,u.text,visible,today=today)
+            decision=measured('recognition',decide,self.menu,key,u.text,visible,today=today)
         if decision.route is Route.LOCAL_SCENE:
             if self.planner is None:
                 return self._reply(u,cid,"组合查询暂不可用，请发送 help 或直接查询具体指标。")
@@ -303,7 +305,7 @@ class ConversationRouter(conversation.AbstractConversationAgent):
                 self.menu.followups.clear(key)
                 self._record("guard","blocked",started)
                 return self._reply(u,cid,boundary.reply)
-            match=self.semantic.match(u.text,today=today)
+            match=measured('recognition',self.semantic.match,u.text,today=today)
             if (match is None and boundary.kind!="control" and index is not None
                     and normalize(u.text) in getattr(index,"scope_required",())):
                 self.menu.followups.clear(key)

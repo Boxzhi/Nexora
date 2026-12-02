@@ -250,7 +250,8 @@
         "menu_options": {
           "basic": "基础配置",
           "bindings": "设备绑定",
-          "history": "历史数据源"
+          "history": "历史数据源",
+          "runtime_diagnostics": "运行诊断"
         }
       },
       "bindings": {
@@ -275,6 +276,10 @@
         "title": "历史数据源核验结果",
         "description": "{report}\n\n配置未变化，无需保存。",
         "data": {}
+      },
+      "runtime_diagnostics": {
+        "title": "运行诊断",
+        "description": "{report}\n\n仅统计本次集成加载以来的内存数据。阶段计时可能包含其他阶段，不能相加。完成表示调用返回，不代表数据完整；业务失败另行计数。"
       }
     },
     "error": {
@@ -290,7 +295,9 @@
       "binding_unavailable": "绑定存储或设备扫描暂不可用",
       "binding_no_candidates": "本组暂无可确认的候选，请使用手动绑定。",
       "migration_required": "此安装尚未完成独立模式迁移。请返回 v1.0.0-alpha.9，完成设备绑定及历史数据源核验，启用独立 Native 模式并验证查询后，再升级 Beta.1。",
-      "history_unchanged": "核验结束，未保存配置。"
+      "history_unchanged": "核验结束，未保存配置。",
+      "diagnostics_finished": "诊断结束，未保存配置。",
+      "diagnostics_unavailable": "运行诊断暂不可用。"
     }
   }
 }

@@ -15,6 +15,7 @@ import logging
 import re
 import sqlite3
 from time import monotonic
+from ...performance import phase,failure
 
 _LOGGER=logging.getLogger(__name__)
 SUFFIX=re.compile(r"[0-9]{4,32}\Z")
@@ -246,7 +247,8 @@ class HistorySources:
         if not self.config.configured(role):
             return HistoryReading(role,"unconfigured",MappingProxyType({}))
         try:
-            data=await self._run(role)
+            with phase('history_read'):
+                data=await self._run(role)
             required={"usage","charge"} if role=="h.g" else {"daily","monthly"}
             if not isinstance(data,Mapping) or set(data)!=required:
                 raise SourceError("Invalid history result")
@@ -260,6 +262,7 @@ class HistorySources:
                 raise SourceError("Aware read timestamp required")
             return HistoryReading(role,"ready",_attributes(**data),now)
         except Exception as err:
+            failure('history_error')
             # Never expose private account selectors, paths, SQL or raw errors.
             _LOGGER.warning("Utility history source unavailable: role=%s type=%s",role,type(err).__name__)
             return HistoryReading(role,"error",MappingProxyType({}))

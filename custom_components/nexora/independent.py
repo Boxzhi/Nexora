@@ -23,6 +23,7 @@ from .core.quality import QueryStatus
 from .data_access.ha_reader import HAEntityReader
 from .menu import PARAMETERS,parse_parameter
 from .executor import ExecutionResult
+from .performance import phase,failure
 
 KEYS=("id","category","intent","read_only","slots","sentence","parameter","parameter_slots",
       "parameter_year_offset","native_slots")
@@ -80,18 +81,21 @@ class IndependentRuntime:
     async def session(self,now):
         if self.closed:
             raise ValueError("Runtime closed")
-        profile=await self.editor.async_profiles(history_config=self.config)
+        with phase('profile'):
+            profile=await self.editor.async_profiles(history_config=self.config)
         key=alias_options(profile,self.settings)
         async with self._lock:
             if key!=self._alias_key:
                 build=partial(self._recognizer_factory,fixture_aliases=key[0],account_aliases=key[1])
-                index=await self._index_executor(build) if self._index_executor else build()
+                with phase('recognizer_index'):
+                    index=await self._index_executor(build) if self._index_executor else build()
                 self._recognizer=index
                 self._alias_key=key
             recognizer=self._recognizer
         if self.closed or self.editor.storage.snapshot.revision!=profile.revision:
             raise ValueError("Runtime or binding revision changed")
-        assessments=availability(profile,self.contracts)
+        with phase('availability'):
+            assessments=availability(profile,self.contracts)
         self.last_assessments=assessments
         self.last_assessed_revision=profile.revision
         return Session(profile,assessments,recognizer,self.sources.session(),now)
@@ -146,6 +150,7 @@ class IndependentRuntime:
                 raise QuerySuperseded()
             result=self.validate(session,cap,reply)
             if result.status=="hidden" or not result.readable:
+                failure('native_unavailable')
                 return ExecutionResult(error=coverage_note(result))
             p=session.profile
             async with asyncio.timeout(5):
@@ -186,8 +191,11 @@ class IndependentRuntime:
             response.async_set_speech(text+("\n"+note if note else ""))
             return ExecutionResult(response=response)
         except QuerySuperseded:
+            failure('native_superseded')
             return ExecutionResult(error="查询会话或设备绑定已更新，请重新发送。")
         except TimeoutError:
+            failure('native_timeout')
             return ExecutionResult(error="内置查询超时。")
         except Exception:
+            failure('native_exception')
             return ExecutionResult(error="内置查询暂时失败，请检查设备绑定及数据源。")
