@@ -106,3 +106,9 @@ cases, optional ordinary AI query, no control dispatch. Add Node tests for
 wrong evidence and wrong version, wire into existing CI without relaxing
 checks. Older specialized scripts remain historical. Live validation is
 pending; no published tag or main update in phase 6.
+
+Final corrective review: candidate CI #46848635578 passed. Make full_probe.js require the actual installed
+manifest before conversation traversal, and test the version mismatch gate.
+Use a fictional device in the live control guard test; no intentional AI
+query by default (misrouting itself remains a failure). Final candidate
+CI is required on the newest commit, not the superseded draft.

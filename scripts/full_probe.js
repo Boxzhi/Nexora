@@ -4,7 +4,7 @@
  if(!hass)throw Error('找不到 HA 前端');
  if(window.__nexoraBeta2Running)throw Error('验收已经运行');
  window.__nexoraBeta2Running=true;window.__nexoraBeta2Stop=false;
- const report=window.__nexoraBeta2Report={version_expected:'1.0.0-beta.2',version_verified:false,requests:0,rows:[],natural:[],aliases:[],alias_skipped:[],errors:[],skipped_custom_roots:[],complete:false,execution_passed:false,visibility_review_required:true,manual_value_review_required:true};
+ const report=window.__nexoraBeta2Report={version_expected:'1.0.0-beta.2',version_actual:null,version_verified:false,requests:0,rows:[],natural:[],aliases:[],alias_skipped:[],errors:[],skipped_custom_roots:[],complete:false,execution_passed:false,visibility_review_required:true,manual_value_review_required:true};
  const modules=['水电气','灯光','家电','全屋状态'],baseline=[65,37,24,24];
  const footer='回复数字选择，help 返回主菜单，exit 退出菜单。';
  const menu=s=>s.trimEnd().endsWith(footer);
@@ -68,6 +68,10 @@
  }
  function requireMenu(r,where){if(r.type==='error'||!menu(r.speech))throw Error('菜单导航失败：'+where+'；'+r.speech);return r.speech;}
  try{
+  const manifest=await hass.callWS({type:'manifest/get',integration:'nexora'});
+  report.version_actual=manifest?.version??null;
+  report.version_verified=report.version_actual===report.version_expected;
+  if(!report.version_verified)throw Error('安装版本不匹配：'+report.version_actual);
   const list=await hass.callWS({type:'conversation/agent/list'}),agents=(list.agents||[]).filter(a=>a.name==='Nexora');
   if(agents.length!==1)throw Error('未找到唯一 Nexora Agent');
   agent=agents[0];cid='nexora-beta2:'+crypto.randomUUID();
@@ -151,10 +155,10 @@
   report.natural_route_verified=report.natural.length===report.visible&&report.natural.every(r=>r.status!=='error'&&r.same_capabilities&&r.parameter_matched);
   report.aliases_passed=report.aliases.length>0&&report.aliases.every(r=>r.status!=='error'&&r.capability_matched);
   report.alias_review_required=report.alias_skipped.length>0;
-  report.execution_passed=report.reply_execution_passed&&report.native_route_verified&&report.natural_route_verified&&report.aliases.every(r=>r.status!=='error'&&r.capability_matched);
+  report.execution_passed=report.version_verified&&report.reply_execution_passed&&report.native_route_verified&&report.natural_route_verified&&report.aliases.every(r=>r.status!=='error'&&r.capability_matched);
   report.full_alias_coverage=report.aliases.length===4&&report.aliases_passed;
-  // Installed version, actual values, and hidden/skipped capabilities remain
-  // separate manual checks even if route execution succeeds.
+  // Actual values and hidden/skipped capabilities remain separate manual
+  // checks even when the installed manifest and route evidence pass.
   report.visibility_review_required=Object.values(report.modules).some(m=>m.visible!==m.baseline)||report.skipped_custom_roots.length>0;
   window.__nexoraBeta2Running=false;
   console.log('========== Nexora v1.0.0-beta.2 全量场景只读验收 ==========');console.log(JSON.stringify(report,null,2));

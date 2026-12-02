@@ -53,7 +53,7 @@
    native('year_cost_l','e',l+'年度电费',year('l','cost'),[l]),
    local('guard_unknown_period','f',j+'近三个月电费',['guard','local_reply']),
    local('guard_unknown_device','f','电视使用次数',['guard','local_reply']),
-   local('guard_control','f','打开客厅灯',['guard']),
+   local('guard_control','f','打开虚构的Nexora验收设备',['guard']),
    local('menu','f','help',['local_reply']),
    local('exit_f','f','exit',['local_reply'])
   ];

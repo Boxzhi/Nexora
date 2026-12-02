@@ -110,6 +110,7 @@ test('Alpha.8 browser traversal replays actual decorated roots without AI',async
  const root='主菜单\n\n'+roots.map((x,i)=>(i+1)+'. '+x).join('\n')+'\n\n'+footer;
  let selected=null;const sent=[];
  const hass={config:{time_zone:'Asia/Shanghai'},async callWS(q){
+  if(q.type==='manifest/get')return {version:'1.0.0-beta.2'};
   if(q.type==='conversation/agent/list')return {agents:[{name:'Nexora',id:'test'}]};
   sent.push(q.text);
   let speech='',route='local_reply',capabilities=[];
@@ -127,7 +128,8 @@ test('Alpha.8 browser traversal replays actual decorated roots without AI',async
  const manifest=JSON.parse(fs.readFileSync(path.join(__dirname,'../custom_components/nexora/manifest.json'),'utf8'));
  assert.equal(r.version_expected,manifest.version);
  assert.equal(r.version_expected,'1.0.0-beta.2');
- assert.equal(r.version_verified,false);
+ assert.equal(r.version_actual,manifest.version);
+ assert.equal(r.version_verified,true);
  assert.equal(sandbox.window.__nexoraBeta2Running,false);
  assert.equal(r.execution_passed,true,JSON.stringify(r.errors));
  assert.equal(r.natural_route_verified,true);
@@ -163,4 +165,16 @@ test('Alpha.9 combined annual bill classification requires a complete matching p
  assert.equal(classify(rows[0].replace('用电量：1234度','用电量：1234吨')),'data_gap');
  assert.equal(classify(rows[0].replace('10期有效账单','0期有效账单')),'data_gap');
  assert.equal(classify('示例账户 · 2026年度账单累计\n\n用电量：1234度\n电费：456.78元\n\n（12期有效账单）'),'reply_received');
+});
+
+test('Beta.2 full probe refuses incorrect installed manifest before any conversation',async()=>{
+ const calls=[];
+ const hass={async callWS(q){calls.push(q.type);return {version:'1.0.0-beta.1'};}};
+ const sandbox={document:{querySelector:()=>({hass})},window:{},console:{log:()=>{}}};
+ await vm.runInNewContext(source,sandbox);
+ const r=sandbox.window.__nexoraBeta2Report;
+ assert.deepEqual(calls,['manifest/get']);
+ assert.equal(r.version_verified,false);
+ assert.equal(r.execution_passed,false);
+ assert.equal(sandbox.window.__nexoraBeta2Running,false);
 });
