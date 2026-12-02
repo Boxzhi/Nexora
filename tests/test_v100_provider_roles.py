@@ -5,6 +5,7 @@ from test_v100_home_foundation import fixture
 from types import SimpleNamespace as NS
 from nexora_menu_test.discovery.scanner import scan
 from nexora_menu_test.discovery import provider_roles as p
+from nexora_menu_test.discovery import provider_role_templates as legacy
 from nexora_menu_test.discovery.resolver import ResolutionStatus
 from nexora_menu_test.discovery.adapters import AdapterRule,RoleRule,discover_adapters
 from nexora_menu_test.core.bindings import BindingDisposition,BindingOrigin,EntityRef
@@ -74,8 +75,8 @@ class ProviderRolesTests(unittest.TestCase):
         disabled=inventory(ent("light.a",id="stable",disabled_by="user"))
         self.assertEqual(p.inspect_binding(b,disabled)[0][1][0].status,ResolutionStatus.DISABLED)
     def test_home_import_and_empty_family(self):
-        with patch.object(p,"extract",return_value=fixture()):
-            view=p.discover_provider_roles(inventory(),legacy_sources={"LuxeHomeQuery":"fixture"})
+        with patch.object(legacy,"extract",return_value=fixture()):
+            view=legacy.discover_provider_roles(inventory(),legacy_sources={"LuxeHomeQuery":"fixture"})
         self.assertFalse(view.issues)
         self.assertEqual(len(view.proposals),len([k for k in p.GROUPS if k.startswith("home.")]))
         self.assertIn("home.family.爷爷",view.empty)
@@ -85,21 +86,21 @@ class ProviderRolesTests(unittest.TestCase):
         self.assertEqual({r.role for r in b.roles},{"presence","lux","present","absent"})
     def test_invalid_legacy_atomic_and_domain_guard(self):
         d={"w":{"name":"Washer","ids":{"power":"switch.test"}},"m":{"name":"AC","ids":{"main":"switch.wrong"}}}
-        with patch.object(p,"extract",return_value=d):
-            view=p.discover_provider_roles(inventory(),legacy_sources={"LuxeApplianceQuery":"bad"})
+        with patch.object(legacy,"extract",return_value=d):
+            view=legacy.discover_provider_roles(inventory(),legacy_sources={"LuxeApplianceQuery":"bad"})
         self.assertEqual(view.issues,("provider_legacy_schema_invalid",))
         self.assertFalse(view.proposals)
         with self.assertRaises(ValueError):
             p.proposal("appliance.w",{"power":(EntityRef("sensor.wrong"),)},BindingOrigin.MANUAL)
     def test_unverified_template_rejected(self):
-        view=p.discover_provider_roles(inventory(),legacy_sources={"LuxeLightQuery":"{{ 1 }}"})
+        view=legacy.discover_provider_roles(inventory(),legacy_sources={"LuxeLightQuery":"{{ 1 }}"})
         self.assertFalse(view.proposals)
         self.assertEqual(view.issues,("provider_legacy_schema_invalid",))
 
     def test_verified_utility_source_retains_all_roles_and_history(self):
         from test_v100_utility_parity import SOURCE
-        profile=p.utility_extract(SOURCE)
-        view=p.discover_provider_roles(inventory(),legacy_sources={"LuxeUtilityQuery":SOURCE})
+        profile=legacy.utility_extract(SOURCE)
+        view=legacy.discover_provider_roles(inventory(),legacy_sources={"LuxeUtilityQuery":SOURCE})
         self.assertFalse(view.issues)
         self.assertEqual(len(view.proposals),4)
         self.assertEqual(sum(len(b.roles) for b in view.proposals),len(profile.refs))
@@ -107,12 +108,12 @@ class ProviderRolesTests(unittest.TestCase):
             b=candidates(view,"utility.e."+key)[0]
             self.assertEqual(b.name,profile.labels[key])
             self.assertEqual(next(r.entities[0] for r in b.roles if r.role=="history"),profile.refs["h."+key])
-        self.assertEqual(p.discover_provider_roles(inventory(),legacy_sources={"LuxeUtilityQuery":SOURCE+"changed"}).issues,("provider_legacy_schema_invalid",))
+        self.assertEqual(legacy.discover_provider_roles(inventory(),legacy_sources={"LuxeUtilityQuery":SOURCE+"changed"}).issues,("provider_legacy_schema_invalid",))
 
     def test_verified_light_role_identity_and_no_unregistered_alias(self):
         d={"light.test":["客厅吸顶灯","ke_ting"],"light.other":["未知灯","ke_ting"]}
-        with patch.object(p,"extract",return_value=d):
-            view=p.discover_provider_roles(inventory(ent("light.test",id="known")),legacy_sources={"LuxeLightQuery":"fixture"})
+        with patch.object(legacy,"extract",return_value=d):
+            view=legacy.discover_provider_roles(inventory(ent("light.test",id="known")),legacy_sources={"LuxeLightQuery":"fixture"})
         self.assertEqual(view.issues,("legacy_light_role_unresolved",))
         b=candidates(view,"lights.living_ceiling")[0]
         self.assertEqual(b.roles[0].entities[0].registry_id,"known")

@@ -67,7 +67,7 @@ class DiscoveryCoordinator:
         CapabilityRegistry(revision,tuple(e.spec for e in catalog.entries))
         provider_roles=None
         if self._provider_preview:
-            from .provider_roles import discover_provider_roles
+            from .provider_role_templates import discover_provider_roles
             provider_roles=discover_provider_roles(inventory,legacy_sources=self._legacy_sources,
                 adapters=adapters,adapter_targets=self._adapter_targets)
         state=DiscoveryState(revision,inventory,view.snapshot,catalog,view.alternatives,

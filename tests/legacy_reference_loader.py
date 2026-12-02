@@ -12,6 +12,8 @@ MODULES={
     "discovery.manager":"discovery/manager.py",
     "discovery.classifier":"discovery/classifier.py",
     "discovery.legacy_import":"discovery/legacy_import.py",
+    "discovery.provider_role_templates":"discovery/provider_role_templates.py",
+    "providers.utilities.history_comparison":"providers/utilities/history_comparison.py",
     "providers.lights.bridge":"providers/lights/bridge.py",
     "providers.appliances.bridge":"providers/appliances/bridge.py",
     "providers.utilities.bridge":"providers/utilities/bridge.py",

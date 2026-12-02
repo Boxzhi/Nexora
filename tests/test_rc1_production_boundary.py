@@ -7,7 +7,7 @@ import unittest
 BASE=Path(__file__).resolve().parents[1]/"custom_components"/"nexora"
 REFERENCE=Path(__file__).resolve().parent/"legacy_reference"
 ARCHIVED=frozenset("discovery."+name for name in (
-    "coordinator","watcher","manager","classifier","legacy_import"))
+    "coordinator","watcher","manager","classifier","legacy_import","provider_role_templates")) | {"providers.utilities.history_comparison"}
 
 class ProductionBoundaryTests(unittest.TestCase):
     def test_archived_discovery_is_not_packaged(self):
@@ -35,3 +35,11 @@ class ProductionBoundaryTests(unittest.TestCase):
                 for name in candidates:
                     self.assertFalse(any(name==x or name.startswith(x+".") for x in forbidden),
                                      (str(path.relative_to(BASE)),node.lineno,name))
+
+    def test_current_modules_exclude_legacy_source_entrypoints(self):
+        roles=ast.parse((BASE/"discovery/provider_roles.py").read_text(encoding="utf-8"))
+        audit=ast.parse((BASE/"providers/utilities/history_audit.py").read_text(encoding="utf-8"))
+        self.assertFalse({"_legacy","_Refs"} & {n.name for n in roles.body if isinstance(n,(ast.FunctionDef,ast.ClassDef))})
+        self.assertFalse({"compare","audit_sources","_cache_key","_part"} & {n.name for n in audit.body if isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef))})
+        entry=next(n for n in roles.body if isinstance(n,ast.FunctionDef) and n.name=="discover_provider_roles")
+        self.assertNotIn("legacy_sources",[x.arg for x in entry.args.kwonlyargs])

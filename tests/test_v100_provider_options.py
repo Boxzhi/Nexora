@@ -127,7 +127,7 @@ class ProviderOptionsTests(unittest.IsolatedAsyncioTestCase):
         self.flow.config_entry=NS(data={"primary_label":"Home"},
             options={"history_sgcc_primary":"1234","other":"keep"})
         async def preview(config):
-            return (AuditReport("h.j","source_ready","not_used"),)
+            return (AuditReport("h.j","source_ready"),)
         self.flow._history_preview=preview
         await self.flow.async_step_history()
         result=await self.flow.async_step_history_config({"history_sgcc_primary":"1234"})

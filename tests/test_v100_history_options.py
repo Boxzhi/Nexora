@@ -13,7 +13,7 @@ class HistoryOptionsTests(unittest.IsolatedAsyncioTestCase):
         self.flow._binding_editor=lambda:NS(async_open=AsyncMock(return_value=self.flow._binding_view))
         async def preview(config):
             self.config=config
-            return (AuditReport("h.j","source_error","not_used"),)
+            return (AuditReport("h.j","source_error"),)
         self.flow._history_preview=preview
 
     async def test_configuration_preview_and_confirmation(self):
@@ -53,7 +53,7 @@ class HistoryOptionsTests(unittest.IsolatedAsyncioTestCase):
         from test_v100_history_audit import direct,D,M
         self.flow.config_entry=NS(data={"independent_native_default":True},options={"history_sgcc_primary":"1234","other":"keep"})
         async def preview(config):
-            return (inspect_direct("h.j",direct(D,M),"unavailable"),)
+            return (inspect_direct("h.j",direct(D,M)),)
         self.flow._history_preview=preview
         self.flow._history_base=dict(self.flow.config_entry.options)
         f=await self.flow.async_step_history_config({"history_sgcc_primary":"1234"})
@@ -91,9 +91,9 @@ class HistoryOptionsTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_beta_english_report_keeps_direct_and_parity_distinct(self):
         from nexora_menu_test.history_labels import format_reports
-        from nexora_menu_test.providers.utilities.history_audit import inspect_direct,compare
+        from nexora_menu_test.providers.utilities.history_audit import inspect_direct
         from test_v100_history_audit import direct,D,M
-        r=inspect_direct("h.j",direct(D,M),"missing")
+        r=inspect_direct("h.j",direct(D,M))
         report=format_reports((r,),{"primary_label":"House A"},False)
         self.assertIn("House A · Source ready",report)
         self.assertIn("not proof of complete historical coverage",report)

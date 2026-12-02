@@ -183,3 +183,19 @@ not a proof against arbitrary dynamic imports; mixed historical/live modules
 (binding extractor, provider-role parser, history comparison, execution
 helpers) require separate dependency review in 3E.2. No runtime behavior,
 provider calculations or stored data intentionally changed. CI pending.
+
+## Phase 3E.2a — separate historical role parsing and cache comparisons
+
+Phase 3E.1 CI #46861064114 passed. Remove the historical template argument
+and parser from current provider_roles; archive the parser and historical
+candidate merge in the synthetic-test-only provider_role_templates module.
+Current metadata/adapter discovery and all group contracts remain intact.
+Archive the cache parity report and comparison functions in history_comparison,
+sharing the unchanged period/value indexing validator. Current history health
+reports now carry only source counts, duplicates and invalid records; no
+cache fields. Preserve direct-source status semantics and report wording.
+Retain historical comparison and template regression tests with explicit
+reference imports; extend production boundary checks. The general binding
+extractor, utility template parsing and shared capability constants still
+need a separate dependency split (3E.2b). No business calculation or storage
+changes. Full CI pending.
