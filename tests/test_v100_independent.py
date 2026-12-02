@@ -400,3 +400,111 @@ class IndependentTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(snapshot["stages"][stage+":completed"]["count"],1)
         self.assertEqual(snapshot["failures"],{"native_exception":1})
         self.assertNotIn("1234",json.dumps(snapshot))
+
+    async def _rc_lifecycle_agent(self):
+        a,conv,it=load_adapter()
+        module_name="nexora_adapter_test.independent_agent"
+        spec=importlib.util.spec_from_file_location(module_name,BASE/"independent_agent.py")
+        module=importlib.util.module_from_spec(spec)
+        with patch.dict(sys.modules,{"nexora_adapter_test.agent":a,module_name:module}):
+            spec.loader.exec_module(module)
+        Menu=__import__("nexora_adapter_test.menu",fromlist=["Menu"]).Menu
+        menu=Menu(self.cats,settings=SET)
+        agent=module.IndependentAgent(NS(),"entry",menu,"fallback",self.runtime,
+                    reader_factory=lambda _:self.reader,clock=lambda:NOW)
+        def utterance(text,cid="lifecycle"):
+            return NS(text=text,conversation_id=cid,context=NS(user_id=None),device_id=None,
+                satellite_id=None,language="zh-CN",extra_system_prompt=None)
+        return agent,conv,utterance
+
+    async def test_rc_unload_cancels_owned_profile_request_and_clears_sessions(self):
+        import asyncio
+        agent,conv,u=await self._rc_lifecycle_agent()
+        await agent.async_process(u("help"))
+        await agent.async_process(u("水费余额是多少"))
+        key=(None,None,None,"lifecycle")
+        agent.ai_sessions.reserve(key)
+        agent.ai_sessions.complete(key,"remote")
+        agent.ai_sessions.release(key)
+        started=asyncio.Event()
+        cancelled=asyncio.Event()
+        async def blocked(**kwargs):
+            started.set()
+            try:
+                await asyncio.Event().wait()
+            finally:
+                cancelled.set()
+        self.editor.async_profiles=blocked
+        task=asyncio.create_task(agent.async_process(u("水费余额是多少")))
+        await asyncio.wait_for(started.wait(),5)
+        await agent.async_close()
+        result=await asyncio.wait_for(task,5)
+        self.assertTrue(cancelled.is_set())
+        self.assertIn("配置已更新",result.response.speech)
+        self.assertEqual(result.conversation_id,"lifecycle")
+        self.assertEqual(result.response.as_dict()["speech"]["plain"]["extra_data"]["nexora_execution"]["route"],"local_reply")
+        self.assertFalse(agent._requests)
+        self.assertFalse(agent.menu.sessions)
+        self.assertFalse(agent.menu.followups.contexts)
+        self.assertFalse(agent.menu.followups.clarifications)
+        self.assertFalse(agent.menu.followups.generations)
+        self.assertFalse(agent.query_context.entries)
+        self.assertFalse(agent.ai_sessions.sessions)
+        self.assertFalse(agent.ai_sessions.active)
+        await agent.async_close()
+        result=await agent.async_process(u("help"))
+        self.assertIn("配置已更新",result.response.speech)
+        self.assertFalse(agent._requests)
+        self.assertFalse(agent.menu.followups.generations)
+
+    async def test_rc_unload_discards_late_ai_reply_and_preserves_caller(self):
+        import asyncio
+        agent,conv,u=await self._rc_lifecycle_agent()
+        conv.async_get_agent=lambda *_:object()
+        started=asyncio.Event()
+        cancelled=asyncio.Event()
+        async def late(*args,**kwargs):
+            started.set()
+            try:
+                await asyncio.Event().wait()
+            except asyncio.CancelledError:
+                cancelled.set()
+                response=Response(language="zh-CN")
+                response.async_set_speech("late reply")
+                return NS(response=response,conversation_id="remote")
+        conv.async_converse=late
+        task=asyncio.create_task(agent.async_process(u("什么是光合作用")))
+        await asyncio.wait_for(started.wait(),5)
+        await agent.async_close()
+        result=await asyncio.wait_for(task,5)
+        self.assertTrue(cancelled.is_set())
+        self.assertIn("配置已更新",result.response.speech)
+        self.assertNotIn("late reply",result.response.speech)
+        self.assertFalse(agent.ai_sessions.sessions)
+        self.assertFalse(agent.ai_sessions.active)
+        self.assertFalse(agent._requests)
+
+    async def test_rc_caller_cancellation_propagates_without_closing_agent(self):
+        import asyncio
+        agent,conv,u=await self._rc_lifecycle_agent()
+        original=self.editor.async_profiles
+        started=asyncio.Event()
+        cancelled=asyncio.Event()
+        async def blocked(**kwargs):
+            started.set()
+            try:
+                await asyncio.Event().wait()
+            finally:
+                cancelled.set()
+        self.editor.async_profiles=blocked
+        task=asyncio.create_task(agent.async_process(u("水费余额是多少")))
+        await asyncio.wait_for(started.wait(),5)
+        task.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await task
+        self.assertTrue(cancelled.is_set())
+        self.assertFalse(agent._requests)
+        self.assertFalse(self.runtime.closed)
+        self.editor.async_profiles=original
+        result=await agent.async_process(u("水费余额是多少"))
+        self.assertIn("93.92",result.response.speech)

@@ -1,4 +1,5 @@
 """Independent read-only queries; no Nexora-level caller identity restriction."""
+import asyncio
 from contextvars import ContextVar
 from copy import copy
 import re
@@ -26,8 +27,52 @@ class IndependentAgent(ConversationRouter):
         self.clock=clock or (lambda:datetime.now(ZoneInfo(hass.config.time_zone)))
         self._session=ContextVar("nexora_independent_request")
         self._evidence=ContextVar("nexora_request_evidence",default=None)
+        self._requests=set()
+
+    def _closed_reply(self,u):
+        result=self._reply(u,u.conversation_id or uuid4().hex,"查询配置已更新，请重新发送。")
+        return self._attach_evidence(result,{"events":[],"capabilities":[]})
+
+    async def async_close(self):
+        """Invalidate this agent and cancel only request tasks it owns.
+
+        A connector may not cooperate with cancellation; never block unload
+        indefinitely and never accept a late result from the closed runtime.
+        """
+        self.runtime.closed=True
+        self.menu.sessions.clear()
+        self.menu.followups.contexts.clear()
+        self.menu.followups.clarifications.clear()
+        self.menu.followups.generations.clear()
+        if self.query_context is not None:
+            self.query_context.entries.clear()
+        self.ai_sessions.sessions.clear()
+        self.ai_sessions.rejected_ids.clear()
+        self.ai_sessions.active.clear()
+        tasks=tuple(self._requests)
+        for task in tasks:
+            task.cancel()
+        if tasks:
+            await asyncio.wait(tasks,timeout=1)
 
     async def async_process(self,u):
+        if self.runtime.closed:
+            return self._closed_reply(u)
+        task=asyncio.create_task(self._process_request(u))
+        self._requests.add(task)
+        try:
+            result=await task
+            return self._closed_reply(u) if self.runtime.closed else result
+        except asyncio.CancelledError:
+            # Cancellation requested by HA's caller must still propagate.
+            caller=asyncio.current_task()
+            if self.runtime.closed and caller is not None and not caller.cancelling():
+                return self._closed_reply(u)
+            raise
+        finally:
+            self._requests.discard(task)
+
+    async def _process_request(self,u):
         # Caller admission belongs to the hosting HA/transport. Nexora treats
         # identified and unidentified requests alike; capability checks remain.
         # Begin the parent conversation generation before awaiting profile
@@ -222,6 +267,9 @@ class IndependentAgent(ConversationRouter):
         result=await super()._async_fallback(u,cid,key,started)
         if not self.runtime.current(session):
             self.ai_sessions.fail(key)
+            if self.runtime.closed:
+                self.ai_sessions.sessions.clear()
+                self.ai_sessions.rejected_ids.clear()
             return self._reply(u,cid,"查询配置已更新，请重新发送。")
         return result
 

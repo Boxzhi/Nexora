@@ -148,3 +148,22 @@ explicit blank and user choices. Keep historical pure parity helpers and tests
 for phase 3E review. Tests replace retirement-specific assertions with
 no-mutation/no-maintenance regressions, current source-only preview and
 localized health reports. Full CI pending.
+
+## Phase 3D — agent lifetime and owned request cancellation
+
+Phase 3C CI #46859693917 succeeded. Previously unload only marked the runtime
+closed and unregistered the agent; in-flight requests (including AI delegate)
+were not actively cancelled and session maps were retained until GC. Each
+IndependentAgent now owns a tracked task for each request, awaited by the
+caller; close invalidates the runtime, clears local and AI conversation state,
+cancels those tasks and waits at most one second for cooperative termination.
+No cancellation of HA caller tasks; caller-initiated cancellation still
+propagates. Old agents reject new requests and discard late responses, including
+a delegate that catches cancellation. No guarantee of cancelling remote AI
+processing or executor threads already running. No persisted data changes;
+the binding editor remains shared across reload to serialize writes and
+preserve the authoritative snapshot. Permanent removal/storage cleanup will be
+reviewed separately in phase 6. Add mock tests for pending profile, late AI,
+caller cancellation, and closed-agent rejection. Existing request and binding
+revision checks remain. No change to caller admission, native computations,
+fallback policy or providers. Full CI pending.

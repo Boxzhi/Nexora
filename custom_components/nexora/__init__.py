@@ -43,9 +43,11 @@ async def _async_reload_entry(hass,entry):
     await hass.config_entries.async_reload(entry.entry_id)
 
 async def async_unload_entry(hass, entry):
-    agent=conversation.async_get_agent(hass,entry.entry_id)
-    runtime=getattr(agent,"runtime",None)
-    if runtime is not None:
-        runtime.closed=True
+    try:
+        agent=conversation.async_get_agent(hass,entry.entry_id)
+    except (KeyError,ValueError):
+        agent=None
+    if agent is not None:
+        await agent.async_close()
     conversation.async_unset_agent(hass, entry)
     return True

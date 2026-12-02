@@ -256,6 +256,9 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
                 for name in ("resolver","_resolve_lock","native_lights","native_appliances","native_utilities","native_home"):
                     self.assertFalse(hasattr(agent,name),name)
                 self.assertTrue(await integration.async_unload_entry(hass,entry))
+                self.assertTrue(agent.runtime.closed)
+                self.assertFalse(agent._requests)
+                self.assertFalse(agent.menu.followups.generations)
                 self.runtime.closed=False
                 fresh=NS(entry_id="fresh",data={**SET,"fallback_agent":"fallback"},options={},
                     async_on_unload=lambda cb:None,add_update_listener=lambda cb:cb)
