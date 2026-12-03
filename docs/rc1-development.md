@@ -347,3 +347,21 @@ Update the immutable inventory's light.b color_modes to onoff, matching
 Reader state. Keep both visibility assertions, ambiguity/no-read/no-AI
 assertions and the unambiguous positive control. No production change.
 Require complete CI before 4C.
+
+### Phase 4B acceptance and phase 4C calendar review
+
+CI #47012548118 passed at 95f979e, including both configured alias
+collision tests. Phase 4C found the non-parameterized registered repeat
+path bypassed the existing relative-period anchor checks. Repeating
+yesterday/last month/last year could silently move the requested date
+across a calendar boundary. Share the period-change predicate with
+account switching; reject stale relative repeats and clear their focus.
+A balance-to-month clarification now records the date when the prompt
+was issued and refuses a usage/cost choice after its month has changed.
+An explicit leap-day repeat remains valid; explicit new period requests
+still use the current turn. Add pure follow-up tests for day/month/year
+rollover, absolute leap day, prompt anchor and an IndependentAgent
+midnight replay with zero supplier/entity reads after rejection. Do not
+change supplier period calculations or invent missing bills. Full CI
+pending; remaining date/combined follow-up coverage reviewed after this
+focused correction.

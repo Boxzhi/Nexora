@@ -576,3 +576,22 @@ class IndependentTests(unittest.IsolatedAsyncioTestCase):
         result=(await agent.async_process(u("第二账户电费余额"))).response
         self.assertIn("83.20",result.speech)
         conv.async_converse.assert_not_awaited()
+
+    async def test_rc1_relative_day_repeat_across_midnight_never_reads_new_day(self):
+        from datetime import timedelta
+        agent,conv,u=await self._rc_lifecycle_agent()
+        conv.async_converse=AsyncMock(side_effect=AssertionError("relative repeat delegated"))
+        # The existing source fixture contains yesterday's actual record.
+        result=(await agent.async_process(u("昨天用了多少度电"))).response
+        self.assertIn("3度",result.speech)
+        self.sgcc.assert_awaited_once_with("1234")
+        agent.clock=lambda:NOW+timedelta(days=1)
+        self.sgcc.reset_mock()
+        self.reader.calls.clear()
+        result=(await agent.async_process(u("再查一次"))).response
+        evidence=result.as_dict()["speech"]["plain"]["extra_data"]["nexora_execution"]
+        self.assertIn("账期已变化",result.speech)
+        self.assertFalse(evidence["capabilities"])
+        self.sgcc.assert_not_awaited()
+        self.assertFalse(self.reader.calls)
+        conv.async_converse.assert_not_awaited()

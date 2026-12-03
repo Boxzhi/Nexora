@@ -12,6 +12,18 @@ METRIC_SWITCH={"费用呢":"cost","用量呢":"usage","用电量呢":"usage","�
 OTHER_ACCOUNT={"另一个账户呢","另一个账号呢","第二个账户呢"}
 USAGE_PHRASES={"这个月用了多少度":"current","上个月用了多少度":"previous","这个月用了多少水":"current","上个月用了多少水":"previous","这个月用了多少气":"current","上个月用了多少气":"previous"}
 
+def _period_changed(period,anchor,today):
+    """An inherited relative period must not silently move to another date."""
+    if anchor is None:
+        return True
+    if period in {"today","yesterday","before"}:
+        return anchor!=today
+    if period in {"current","previous"}:
+        return (anchor.year,anchor.month)!=(today.year,today.month)
+    if period in {"year","last_year"}:
+        return anchor.year!=today.year
+    return False
+
 @dataclass
 class Context:
     capability:str
@@ -122,10 +134,8 @@ class Followups:
             return "当前没有对应的本地查询，请发送 help。"
         period=slots.get("utility_period")
         anchor=c.anchor
-        if (not anchor
-                or period in {"today","yesterday","before"} and anchor!=today
-                or period in {"current","previous"} and (anchor.year,anchor.month)!=(today.year,today.month)
-                or (period in {"year","last_year"} or cap.get("parameter") in {"month","month_day"}) and anchor.year!=today.year):
+        if (_period_changed(period,anchor,today)
+                or cap.get("parameter") in {"month","month_day"} and anchor.year!=today.year):
             return "原查询的相对账期已变化，请重新指定日期。"
         slots["luxe_utility_property"]=target
         choices=[x for x in self.menu.capabilities.values()
@@ -154,7 +164,7 @@ class Followups:
             return "当前查询存在多个注册能力，请明确查询对象。"
         return choices[0] if len(choices)==1 and self.menu._available(choices[0],available) else "当前没有对应的本地查询，请发送 help。"
 
-    def _route_utility(self,key,text,available):
+    def _route_utility(self,key,text,available,today):
         self.prune()
         c=self.contexts.get(key)
         labels=[(self.menu.settings["primary_label"],"j")]
@@ -173,6 +183,9 @@ class Followups:
         kind=slots.get("utility_kind")
         metric=slots.get("utility_metric")
         if c.pending_period and text in USAGE|COST:
+            if _period_changed(c.pending_period,c.anchor,today):
+                self.clear(key)
+                return "原查询的相对账期已变化，请重新指定日期。"
             if text in {"用水量","用电量","用气量","水费","电费","燃气费"} and text not in {"w":{"用水量","水费"},"e":{"用电量","电费"},"g":{"用气量","燃气费"}}.get(kind,set()):
                 return "请选择当前账户的用量或费用，或发送 help。"
             if kind not in MONTHLY:
@@ -227,6 +240,7 @@ class Followups:
                 slots["utility_period"]=period
             elif metric=="balance":
                 c.pending_period=period
+                c.anchor=today
                 return "请问要查询用量还是费用？回复“用量”或“费用”。"
             else:
                 return "请补充需要查询的具体项目，或发送 help。"
@@ -326,8 +340,11 @@ class Followups:
             if cap["intent"]!="LuxeUtilityQuery":
                 return self.transitions.route(c.capability,text)
             if text in REPEAT:
+                if _period_changed(cap["slots"].get("utility_period"),c.anchor,today or date.today()):
+                    self.clear(key)
+                    return "原查询的相对账期已变化，请重新指定日期。"
                 return Selection(c.capability)
-        return self._route_utility(key,text,available)
+        return self._route_utility(key,text,available,today or date.today())
 
     def has_clarification_choice(self,key,text):
         pending=self.clarifications.get(key)

@@ -360,6 +360,41 @@ class V03Tests(unittest.TestCase):
         self.assertFalse(f.has_clarification_choice("a","费用"))
 
 
+    def test_rc1_relative_repeat_never_reanchors_across_calendar_boundary(self):
+        f=self.m.followups
+        cases=(
+            ("utility.electric.j.history.day.h_day_yesterday",date(2026,12,31),date(2027,1,1)),
+            ("utility.electric.j.history.h_month_cost.h_month_cost_previous",date(2026,12,31),date(2027,1,1)),
+            ("utility.electric.j.history.h_year_cost.h_year_cost_last_year",date(2026,12,31),date(2027,1,1)),
+        )
+        for cid,anchor,today in cases:
+            with self.subTest(cid=cid):
+                f.remember("a",cid,today=anchor)
+                self.assertEqual(f.route("a","再查一次",lambda c:True,anchor).capability,cid)
+                self.assertIn("账期已变化",f.route("a","再查一次",lambda c:True,today))
+                self.assertNotIn("a",f.contexts)
+        # An explicit leap day is stable across calendar boundaries.
+        cid="utility.electric.j.history.day.h_day_explicit"
+        params={"year":2024,"month":2,"day":29}
+        f.remember("a",cid,params,today=date(2026,12,31))
+        result=f.route("a","再查一次",lambda c:True,date(2027,1,1))
+        self.assertEqual(result.capability,cid)
+        self.assertEqual(dict(result.params),params)
+
+    def test_rc1_pending_month_choice_uses_prompt_date_not_balance_date(self):
+        f=self.m.followups
+        cid="utility.electric.j.basic.balance"
+        f.remember("a",cid,today=date(2026,11,30))
+        self.assertIn("用量还是费用",f.route("a","本月呢",lambda c:True,date(2026,12,1)))
+        self.assertEqual(f.contexts["a"].anchor,date(2026,12,1))
+        result=f.route("a","费用",lambda c:True,date(2026,12,2))
+        self.assertEqual(result,"utility.electric.j.history.h_month_cost.h_month_cost_current")
+        f.remember("a",cid,today=date(2026,12,31))
+        self.assertIn("用量还是费用",f.route("a","上月呢",lambda c:True,date(2026,12,31)))
+        self.assertIn("账期已变化",f.route("a","费用",lambda c:True,date(2027,1,1)))
+        self.assertNotIn("a",f.contexts)
+
+
 class SemanticTests(unittest.TestCase):
     def setUp(self):
         from importlib import import_module
