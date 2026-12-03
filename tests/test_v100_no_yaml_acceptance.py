@@ -540,3 +540,120 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
         conv.async_converse.assert_not_awaited()
         print("RC1_PARTIAL_SCENE_MATRIX="+json.dumps({"scenes":len(cases),"injected_failure":1,
                                                     "bound_groups":len(bs),"numeric_natural_parity":True}))
+
+    async def test_rc1_fresh_and_beta2_entry_setup_preserve_exact_storage_and_history_options(self):
+        from copy import deepcopy
+        from test_v100_binding_storage import Backend
+        from nexora_menu_test.core.bindings import BindingDisposition
+        from nexora_menu_test.discovery.storage import BindingStorage,encode
+        from nexora_menu_test.discovery import storage,scanner
+        from nexora_menu_test.providers.utilities import history_sources
+        # A Beta.2-shaped schema-1 snapshot: all 83 groups, one explicit
+        # exclusion, 82 active decisions, confirmed identity and custom name.
+        excluded=group("home.family.爷爷",{},disposition=BindingDisposition.EXCLUDED)
+        bs=tuple(replace(b,name="测试灯具") if b.target.id=="native:lights.living_ceiling" else b
+                 for b in self.snapshot.bindings)+(excluded,)
+        saved=BindingSnapshot(17,bs)
+        self.assertEqual(len(saved.bindings),83)
+        raw=encode(saved)
+        backends={"beta2":Backend(deepcopy(raw)),"fresh":Backend(),"invalid":Backend()}
+        for backend in backends.values():
+            backend.async_load=AsyncMock(wraps=backend.async_load)
+        stores={eid:BindingStorage(backend) for eid,backend in backends.items()}
+        a,conv,it,module=load_independent()
+        name="nexora_menu_test.rc1_entry_lifecycle"
+        spec=importlib.util.spec_from_file_location(name,BASE/"__init__.py")
+        integration=importlib.util.module_from_spec(spec)
+        integration.__package__="nexora_menu_test"
+        ha=ModuleType("homeassistant")
+        components=ModuleType("homeassistant.components")
+        components.conversation=conv
+        exceptions=ModuleType("homeassistant.exceptions")
+        exceptions.ConfigEntryNotReady=type("ConfigEntryNotReady",(Exception,),{})
+        exceptions.ConfigEntryError=type("ConfigEntryError",(Exception,),{})
+        installed={}
+        listeners=[]
+        conv.async_set_agent=lambda hass,entry,agent:installed.update({entry.entry_id:agent})
+        conv.async_get_agent=lambda hass,eid:installed.get(eid)
+        conv.async_unset_agent=lambda hass,entry:installed.pop(entry.entry_id,None)
+        conv.async_converse=AsyncMock(side_effect=AssertionError("unexpected fallback"))
+        async def job(fn,*args):
+            return fn(*args)
+        hass=NS(data={},config=NS(path=lambda *_:self.fail("legacy YAML path accessed"),
+                                   config_dir="/synthetic-config",time_zone="UTC"),
+                async_add_executor_job=job,
+                config_entries=NS(async_update_entry=lambda *a,**kw:self.fail("setup rewrote entry")))
+        def entry(eid,data,options):
+            return NS(entry_id=eid,data=data,options=options,
+                      async_on_unload=lambda cb:None,
+                      add_update_listener=lambda cb:listeners.append((eid,cb)) or (lambda:None))
+        base={**SET,"fallback_agent":"fallback"}
+        legacy_options={**self.options,"native_lights":True,"native_home":False,
+                        "independent_native":True,"other":"keep"}
+        beta=entry("beta2",{**base,"independent_native_default":True},legacy_options)
+        fresh=entry("fresh",dict(base),{})
+        invalid=entry("invalid",dict(base),{"history_sgcc_primary":"1234","history_sgcc_secondary":"001234"})
+        original={e.entry_id:(deepcopy(e.data),deepcopy(e.options)) for e in (beta,fresh,invalid)}
+        source_reads=[]
+        def read_sgcc(config_dir,suffix):
+            source_reads.append((config_dir,suffix))
+            return {"daily":[],"monthly":[{"period":"2026-11","usage":21,"charge":12.34}]}
+        with patch.dict(sys.modules,{"homeassistant":ha,"homeassistant.components":components,
+            "homeassistant.exceptions":exceptions,"nexora_menu_test.agent":a,
+            "nexora_menu_test.independent_agent":module,name:integration}), \
+             patch.object(storage,"create_storage",side_effect=lambda hass,eid:stores[eid]), \
+             patch.object(scanner,"async_scan",return_value=self.inventory), \
+             patch.object(history_sources,"read_sgcc",side_effect=read_sgcc):
+            spec.loader.exec_module(integration)
+            with self.assertRaises(exceptions.ConfigEntryNotReady):
+                await integration.async_setup_entry(hass,invalid)
+            self.assertFalse(installed)
+            self.assertFalse(listeners)
+            for e in (fresh,beta):
+                self.assertTrue(await integration.async_setup_entry(hass,e))
+                backend=backends[e.entry_id]
+                backend.async_load.assert_not_awaited()
+                self.assertEqual(backend.writes,0)
+                self.assertFalse(source_reads)
+                agent=installed[e.entry_id]
+                self.assertEqual(len(agent.menu.capabilities),443)
+                self.assertEqual(len(agent.menu.scenes),150)
+                agent.clock=lambda:NOW
+                agent.reader_factory=lambda _:self.reader
+                session=await agent.runtime.session(NOW)
+                if e is fresh:
+                    self.assertEqual(agent.runtime.editor.storage.snapshot,BindingSnapshot(0))
+                    self.assertTrue(all(a.status=="hidden" for a in session.assessments.values()))
+                    self.assertFalse(agent.runtime.config.electricity)
+                    self.assertFalse(agent.runtime.config.gas)
+                else:
+                    self.assertEqual(agent.runtime.editor.storage.snapshot,saved)
+                    self.assertEqual(agent.runtime.config,config_from_options(self.options))
+                    self.assertEqual(session.assessments["home.family.person_grandfather"].status,"hidden")
+                    self.assertEqual(session.assessments["lights.fixtures.living_ceiling.single_state"].status,"visible")
+                    for q,suffix,cid in (
+                        ("主账户2026年11月电费","1234","utility.electric.j.history.h_month_cost.h_month_cost_explicit"),
+                        ("第二账户2026年11月电费","5678","utility.electric.l.history.h_month_cost.h_month_cost_explicit"),
+                    ):
+                        u=NS(text=q,conversation_id=q,context=NS(user_id=None),device_id=None,
+                             satellite_id=None,language="zh-CN",extra_system_prompt=None)
+                        response=(await agent.async_process(u)).response
+                        evidence=response.as_dict()["speech"]["plain"]["extra_data"]["nexora_execution"]
+                        self.assertEqual(evidence["route"],"native",response.speech)
+                        self.assertEqual(evidence["capabilities"],[{"id":cid,"status":"completed"}])
+                        self.assertIn("12.34",response.speech)
+                        self.assertEqual(source_reads[-1],("/synthetic-config",suffix))
+                    self.assertEqual(len(source_reads),2)
+                self.assertTrue(await integration.async_unload_entry(hass,e))
+                self.assertTrue(agent.runtime.closed)
+                self.assertNotIn(e.entry_id,installed)
+        self.assertEqual([eid for eid,_ in listeners],["fresh","beta2"])
+        self.assertEqual(backends["beta2"].data,raw)
+        self.assertIsNone(backends["fresh"].data)
+        self.assertIsNone(backends["invalid"].data)
+        self.assertTrue(all(b.writes==0 for b in backends.values()))
+        backends["invalid"].async_load.assert_not_awaited()
+        for e in (beta,fresh,invalid):
+            self.assertEqual((e.data,e.options),original[e.entry_id])
+        conv.async_converse.assert_not_awaited()
+        print("RC1_ENTRY_SETUP_MATRIX=fresh, Beta.2-shaped 83 groups, invalid source options; zero writes")

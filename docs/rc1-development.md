@@ -551,3 +551,30 @@ review form. Keep the exact placeholder equality test unchanged.
 Concurrent binding protection passed. Later history/diagnostic checks
 in the new combined matrix were not reached, so require full CI before
 closing phase 5. No binding, storage, calculation or schema change.
+
+## Phase 5 final acceptance and phase 6 entry lifecycle
+
+CI #47026250112 passed at 062fc8e: 781 Python, 16 JS, HACS/Hassfest;
+83 groups x two languages, all translated steps and zero writes in
+the configuration form matrix. Phase 5 closed.
+
+Phase 6 scope: fresh install, Beta.2 -> RC.1, later RC.1 -> stable.
+6A setup/upgrade data preservation, 6B reload/disable/enable and
+in-flight request/editor boundaries, 6C permanent removal of only
+entry-owned storage plus re-add, 6D lifecycle regression. No old
+Alpha/Beta.1 migrations. The storage codec and core binding models
+are byte-identical to Beta.2 (4907d45). 6A tests real setup and
+IndependentRuntime.from_hass, real editor acquisition and storage
+decode, with synthetic HA boundaries/backends: fresh empty store,
+Beta.2-shaped schema-1 snapshot (83 decisions, 82 active and one
+excluded), two configured electricity source selectors and gas
+option, inert flags, custom name, invalid overlapping selectors.
+Verify cold setup does not load or write storage, first session
+restores exact snapshot and fresh entry hides all unconfigured
+capabilities, two explicit historical queries use respective selectors,
+unload closes agent, no fallback or configuration writes. Invalid
+source options do not register agent/listener or load/write storage.
+No production change. This is not an actual private Beta.2 store
+export or HA upgrade; gas source execution is covered by existing
+provider tests, not by this setup matrix. Editor eviction and
+permanent deletion are separate subsequent steps. Full CI pending.
