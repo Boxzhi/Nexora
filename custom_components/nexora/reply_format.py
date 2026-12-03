@@ -110,7 +110,7 @@ def _account_overview(value,ids):
     result=[]
     seen=set()
     for section in sections[1:]:
-        m=re.fullmatch(r"([^：；。\n]{1,60}(?:电费|燃气费|水费))："+r"("+_ACCOUNT_AMOUNT+r")\n("+_DEBT+r")；([^\n]+)",section)
+        m=re.fullmatch(r"([^：；。\n]{0,60}(?:电费|燃气费|水费))："+r"("+_ACCOUNT_AMOUNT+r")\n("+_DEBT+r")；([^\n]+)",section)
         if not m or m[1] in seen:
             return value
         row=_account_line(*m.groups())
@@ -120,7 +120,9 @@ def _account_overview(value,ids):
         result.append(row)
     if not result:
         return value
-    return render_section(sections[0].replace(" · 账户概况","账户概况"),result)
+    heading=sections[0].removesuffix(" · 账户概况")
+    heading+=("概况" if heading.endswith("账户") else "账户概况")
+    return render_section(heading,result)
 
 def _single_account(value,ids):
     configs=[

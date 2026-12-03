@@ -11,6 +11,7 @@ class RC2ReplyStyleTests(unittest.TestCase):
              "示例乙电费：32.50元\n当前无欠费（按余额判断）；低于50元，建议适时充值\n\n"
              "燃气费：64.22元\n欠费18.50元；余额正常\n\n水费：数据不可用\n欠费情况暂无法确认；暂无法判断")
         got=polish_native_reply(raw,SUMMARY)
+        self.assertTrue(got.startswith("全部账户概况\n\n"))
         self.assertIn("示例甲电费余额：71.98元",got)
         self.assertIn("示例乙电费余额：32.50元（余额不足）",got)
         self.assertIn("燃气费欠费：18.50元",got)
