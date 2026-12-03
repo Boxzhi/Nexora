@@ -318,3 +318,21 @@ Next: 4B scoped ambiguity and alias collision audit (including configured
 account/fixture labels); 4C date/period and follow-up review; 4D integrated
 reply completeness and final scene parity review. Keep the menu size and
 providers frozen unless a demonstrated issue requires explicit review.
+
+### Phase 4A acceptance and phase 4B collision review
+
+CI #47011362416 passed at df842bd: 759 Python, 16 JS, HACS/Hassfest.
+All 770 visible exact scene phrases matched numeric execution IDs, order,
+slots and final replies; six hidden scene phrases did not execute.
+Catalog membership inventory: utility 136/136, lights 100/144,
+appliances 75/78, home 44/85 (355 unique direct members, 88 others).
+The 88 non-members are registered individual queries, not automatically
+lost information; phase 4D must review integrated reply completeness.
+Phase 4B adds actual IndependentAgent regression cases for configured
+fixture names colliding with built-in aliases, including hidden brightness,
+and NFKC/casefold-equivalent account names. Verify local ambiguity,
+zero entity reads, no AI fallback, cleared prior focus, and unaffected
+unambiguous queries. Existing recognizer/parser and planner collision
+coverage remains. No production change in this commit; the expanded
+tests must succeed before declaring collision acceptance. More complex
+cross-route conflicts remain subject to evidence-based review.

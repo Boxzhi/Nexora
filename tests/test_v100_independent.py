@@ -508,3 +508,65 @@ class IndependentTests(unittest.IsolatedAsyncioTestCase):
         self.editor.async_profiles=original
         result=await agent.async_process(u("水费余额是多少"))
         self.assertIn("93.92",result.response.speech)
+
+    async def test_rc1_dynamic_fixture_alias_collision_never_resolves_by_visibility(self):
+        # The configured name conflicts with a built-in alias. The second
+        # fixture is on/off only, so brightness is hidden for that candidate.
+        second=group("lights.living_spot",{"light":["light.b"]},name="客厅吸顶灯")
+        self.editor.storage.snapshot=snap(*self.b.bindings,second)
+        self.inventory=all_inventory(self.editor.storage.snapshot.bindings)
+        self.reader.values["light.b"]=("on",{"supported_color_modes":["onoff"]})
+        agent,conv,u=await self._rc_lifecycle_agent()
+        layout=__import__("nexora_adapter_test.scene_layout",fromlist=["build_layout"])
+        agent.menu.install_scene_layout(layout.build_layout(agent.menu))
+        conv.async_converse=AsyncMock(side_effect=AssertionError("ambiguous fixture delegated"))
+        session=await self.runtime.session(NOW)
+        self.assertNotEqual(session.assessments["lights.fixtures.living_ceiling.brightness"].status,"hidden")
+        self.assertEqual(session.assessments["lights.fixtures.living_spot.brightness"].status,"hidden")
+        for text in ("客厅吸顶灯亮度多少","客厅吸顶灯开着吗"):
+            with self.subTest(text=text):
+                self.assertEqual(session.recognizer.recognize(text,NOW.date()).status,"ambiguous")
+                self.reader.calls.clear()
+                result=(await agent.async_process(u(text))).response
+                evidence=result.as_dict()["speech"]["plain"]["extra_data"]["nexora_execution"]
+                self.assertEqual(evidence["route"],"guard")
+                self.assertFalse(evidence["capabilities"])
+                self.assertIn("歧义",result.speech)
+                self.assertFalse(self.reader.calls)
+        # Another exact name still resolves the intended fixture.
+        result=(await agent.async_process(u("测试灯具开着吗"))).response
+        self.assertIn("已关闭",result.speech)
+        self.assertEqual(result.as_dict()["speech"]["plain"]["extra_data"]["nexora_execution"]["capabilities"],
+                         [{"id":"lights.fixtures.living_ceiling.single_state","status":"completed"}])
+        conv.async_converse.assert_not_awaited()
+
+    async def test_rc1_account_alias_collision_clears_prior_focus_and_blocks_fallback(self):
+        # NFKC/casefold equivalent names plus a built-in account collision.
+        accounts=(group("utility.e.j",{"balance":["sensor.east"]},name="宅Ａ"),
+                  group("utility.e.l",{"balance":["sensor.west"]},name="宅a"))
+        self.editor.storage.snapshot=snap(*self.b.bindings,*accounts)
+        self.inventory=all_inventory(self.editor.storage.snapshot.bindings)
+        self.reader.values.update({"sensor.east":("75.46",{}),"sensor.west":("83.20",{})})
+        agent,conv,u=await self._rc_lifecycle_agent()
+        layout=__import__("nexora_adapter_test.scene_layout",fromlist=["build_layout"])
+        agent.menu.install_scene_layout(layout.build_layout(agent.menu))
+        conv.async_converse=AsyncMock(side_effect=AssertionError("ambiguous account delegated"))
+        for text in ("宅Ａ电费余额","宅a电费余额","宅a年度电费"):
+            with self.subTest(text=text):
+                result=(await agent.async_process(u("主账户电费余额"))).response
+                self.assertIn("75.46",result.speech)
+                self.reader.calls.clear()
+                result=(await agent.async_process(u(text))).response
+                evidence=result.as_dict()["speech"]["plain"]["extra_data"]["nexora_execution"]
+                self.assertEqual(evidence["route"],"guard")
+                self.assertFalse(evidence["capabilities"])
+                self.assertIn("歧义",result.speech)
+                self.assertFalse(self.reader.calls)
+                result=(await agent.async_process(u("另一个账户呢"))).response
+                evidence=result.as_dict()["speech"]["plain"]["extra_data"]["nexora_execution"]
+                self.assertFalse(evidence["capabilities"])
+                self.assertFalse(self.reader.calls)
+        # Explicit built-in label is not ambiguous in this binding set.
+        result=(await agent.async_process(u("第二账户电费余额"))).response
+        self.assertIn("83.20",result.speech)
+        conv.async_converse.assert_not_awaited()
