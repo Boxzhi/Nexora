@@ -6,6 +6,7 @@ const path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'beta2_followup_probe.js'),'utf8');
 const marker=' let agent,ids={};';
 assert.ok(source.includes(marker));
+const BETA2_VERSION='1.0.0-beta.2';
 const manifest=JSON.parse(fs.readFileSync(path.join(__dirname,'../custom_components/nexora/manifest.json'),'utf8'));
 const opts={primary:'测试东宅',secondary:'测试西宅',firstMonth:'2026-10',secondMonth:'2026-11'};
 const ctx={document:{querySelector:()=>({hass:{}})},window:{__nexoraBeta2ProbeOptions:opts}};
@@ -47,11 +48,24 @@ async function run(version,breakKey){
  return {report:sandbox.window.__nexoraBeta2FollowupReport,calls,running:sandbox.window.__nexoraBeta2FollowupRunning};
 }
 test('Beta.2 live script rejects old manifest and catches wrong routes',async()=>{
- assert.equal(manifest.version,'1.0.0-beta.2');
  const old=await run('1.0.0-beta.1');
  assert.equal(old.report.passed,false);assert.equal(old.calls,0);
- const good=await run(manifest.version);
+ const good=await run(BETA2_VERSION);
+ assert.equal(good.report.version_expected,BETA2_VERSION);
+ assert.equal(good.report.version_actual,BETA2_VERSION);
+ assert.equal(good.report.version_verified,true);
  assert.equal(good.report.summary.total,29);assert.equal(good.report.passed,true);assert.equal(good.running,false);
- const bad=await run(manifest.version,'year_cost_l');
+ const bad=await run(BETA2_VERSION,'year_cost_l');
  assert.equal(bad.report.passed,false);assert.equal(bad.report.summary.failed.join(','),'year_cost_l');
+});
+
+test('Historical Beta.2 follow-up probe rejects the current RC.1 manifest before any conversation',async()=>{
+ assert.equal(manifest.version,'1.0.0-rc.1');
+ const result=await run(manifest.version);
+ assert.equal(result.report.version_expected,BETA2_VERSION);
+ assert.equal(result.report.version_actual,manifest.version);
+ assert.equal(result.report.version_verified,false);
+ assert.equal(result.report.passed,false);
+ assert.equal(result.calls,0);
+ assert.equal(result.running,false);
 });

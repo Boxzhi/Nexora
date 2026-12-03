@@ -720,3 +720,19 @@ No new runtime dependencies, business logic, schema, HACS metadata,
 main change, tag or release. Existing Beta.2 probes intentionally
 remain version-locked until 8B; do not use them as RC.1 live evidence.
 Full CI at the 8A commit required before 8B.
+
+### Phase 8A corrective review — historical probe version fixtures
+
+CI #47033079204 at 485f47a failed only the JS regression step (14/16);
+Python, JS syntax, HACS and Hassfest passed. Two existing historical
+Beta.2 probe tests incorrectly coupled their expected version or positive
+mock manifest to the current branch manifest. The phase 8A bump exposed
+this test-fixture dependency. Keep both shipped historical browser
+scripts byte-identical, and pin their positive mocks to 1.0.0-beta.2.
+Retain exact expected/actual version checks, 29 follow-up cases, decorated
+menu traversal, wrong-route failure and old-version rejection. Add two
+explicit tests that assert the current manifest is 1.0.0-rc.1 and verify
+both historical probes reject it before any conversation. Do not weaken
+version enforcement or change the runtime. The JS suite grows from
+16 to 18 tests. Require successful full CI before phase 8B, where the
+dedicated RC.1 live probes and their own exact manifest gates are added.

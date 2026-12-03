@@ -4,6 +4,7 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'full_probe.js'),'utf8');
+const BETA2_VERSION='1.0.0-beta.2';
 const marker=' let agent,cid;';
 assert.ok(source.includes(marker));
 // Execute the classifier from the exact browser script, stopping before I/O.
@@ -110,7 +111,7 @@ test('Alpha.8 browser traversal replays actual decorated roots without AI',async
  const root='主菜单\n\n'+roots.map((x,i)=>(i+1)+'. '+x).join('\n')+'\n\n'+footer;
  let selected=null;const sent=[];
  const hass={config:{time_zone:'Asia/Shanghai'},async callWS(q){
-  if(q.type==='manifest/get')return {version:'1.0.0-beta.2'};
+  if(q.type==='manifest/get')return {version:BETA2_VERSION};
   if(q.type==='conversation/agent/list')return {agents:[{name:'Nexora',id:'test'}]};
   sent.push(q.text);
   let speech='',route='local_reply',capabilities=[];
@@ -125,10 +126,9 @@ test('Alpha.8 browser traversal replays actual decorated roots without AI',async
  const sandbox={document:{querySelector:()=>({hass})},window:{},crypto:{randomUUID:()=>'test'},performance:{now:()=>0},console:{log:()=>{}}};
  await vm.runInNewContext(source,sandbox);
  const r=sandbox.window.__nexoraBeta2Report;
- const manifest=JSON.parse(fs.readFileSync(path.join(__dirname,'../custom_components/nexora/manifest.json'),'utf8'));
- assert.equal(r.version_expected,manifest.version);
- assert.equal(r.version_expected,'1.0.0-beta.2');
- assert.equal(r.version_actual,manifest.version);
+ // Historical probe must remain tied to its own published version, not the current branch.
+ assert.equal(r.version_expected,BETA2_VERSION);
+ assert.equal(r.version_actual,BETA2_VERSION);
  assert.equal(r.version_verified,true);
  assert.equal(sandbox.window.__nexoraBeta2Running,false);
  assert.equal(r.execution_passed,true,JSON.stringify(r.errors));
@@ -174,6 +174,22 @@ test('Beta.2 full probe refuses incorrect installed manifest before any conversa
  await vm.runInNewContext(source,sandbox);
  const r=sandbox.window.__nexoraBeta2Report;
  assert.deepEqual(calls,['manifest/get']);
+ assert.equal(r.version_verified,false);
+ assert.equal(r.execution_passed,false);
+ assert.equal(sandbox.window.__nexoraBeta2Running,false);
+});
+
+test('Historical Beta.2 full probe rejects the current RC.1 manifest before any conversation',async()=>{
+ const manifest=JSON.parse(fs.readFileSync(path.join(__dirname,'../custom_components/nexora/manifest.json'),'utf8'));
+ assert.equal(manifest.version,'1.0.0-rc.1');
+ const calls=[];
+ const hass={async callWS(q){calls.push(q.type);return {version:manifest.version};}};
+ const sandbox={document:{querySelector:()=>({hass})},window:{},console:{log:()=>{}}};
+ await vm.runInNewContext(source,sandbox);
+ const r=sandbox.window.__nexoraBeta2Report;
+ assert.deepEqual(calls,['manifest/get']);
+ assert.equal(r.version_expected,BETA2_VERSION);
+ assert.equal(r.version_actual,manifest.version);
  assert.equal(r.version_verified,false);
  assert.equal(r.execution_passed,false);
  assert.equal(sandbox.window.__nexoraBeta2Running,false);
