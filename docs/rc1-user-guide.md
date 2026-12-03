@@ -2,7 +2,7 @@
 
 [简体中文](rc1-user-guide.zh-CN.md) · [Project overview](../README.md)
 
-> Development guide for v1.0.0-rc.1. RC.1 is not yet published; the published version is v1.0.0-beta.2. Do not install the development branch for everyday use. The supported paths for RC.1 are fresh installation and Beta.2 upgrade, with minimum and target HA Core 2026.11.3.
+> Guide for the versioned v1.0.0-rc.1 candidate. RC.1 is not yet published; the published version is v1.0.0-beta.2. Do not install the development branch for everyday use. The supported paths for RC.1 are fresh installation and Beta.2 upgrade, with minimum and target HA Core 2026.11.3.
 
 ## 1. Before installation
 

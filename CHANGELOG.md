@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.0.0-rc.1 — release candidate (unpublished)
+
+- 收敛为单一 Native 运行架构，移除旧切换门槛、Intent Script 映射导入及缓存对照维护；保留历史参考测试。
+- 修复跨日、跨月、跨年相对账期重复查询及过期澄清选项；全屋概况同时保留已开启与正在运行家电信息。
+- 优化中英文配置、候选审核、绑定健康状态、编辑重试、历史核验和运行诊断，拦截过期配置及表单。
+- 完善 Agent 与编辑器生命周期、重载及禁用保留、永久删除专属存储和重新添加空绑定。
+- 保持 443 项注册能力、150 个设计场景、83 个角色组、Schema 1、Native 业务计算、历史源及只读调用边界；无新增运行依赖。
+- 仅支持全新安装与 Beta.2 原位升级的本轮验收路径；GitHub Release + HACS 自定义仓库分发，不提交官方收录。
+
+[发布说明](docs/rc1-release-notes.zh-CN.md) · [Release notes](docs/rc1-release-notes.md) · [用户指南](docs/rc1-user-guide.zh-CN.md) · [打包前验收](docs/rc1-prepackaging-acceptance.md)
+
 ## v1.0.0-beta.2 — pre-release candidate
 
 - 修复显式年月、日期及年份追问，支持保留账户和指标的账期切换，以及历史费用/用量组合继承。

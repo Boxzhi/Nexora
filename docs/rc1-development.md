@@ -3,8 +3,8 @@
 Baseline: `v1.0.0-beta.2` at `4907d457dafc47c026cac1f0d1e5d4d1dad232e5`.
 See [Beta.2 final acceptance](beta2-final-acceptance.md).
 Branch: `dev/v1.0.0-rc.1`. Phase 1 changes documentation only.
-The manifest intentionally remains 1.0.0-beta.2 until the versioned candidate
-is prepared. No release or main update is authorized by this phase alone.
+The manifest remained 1.0.0-beta.2 through phase 7 and is bumped to
+1.0.0-rc.1 in phase 8A. No release or main update is authorized by this phase alone.
 
 ## Frozen scope
 
@@ -707,3 +707,16 @@ nonblocking warnings and live acceptance requirements remain.
 No production, manifest, workflow, main, release or tag changes.
 HACS custom repository only, no official catalog/Brands submission.
 Full CI at this documentation commit required before phase 8.
+
+## Phase 7 final acceptance and phase 8A version metadata
+
+CI #47031717733 passed at c507cb9: 787 Python, 16 JS, HACS/Hassfest.
+Phase 7 is complete. Set only the integration manifest version to
+1.0.0-rc.1, update current README/guide candidate status, add bilingual
+release notes and prepend an unpublished candidate changelog entry.
+Keep all published Beta.2 records unchanged. The notes cite verified
+pre-packaging evidence, not final versioned CI or live acceptance.
+No new runtime dependencies, business logic, schema, HACS metadata,
+main change, tag or release. Existing Beta.2 probes intentionally
+remain version-locked until 8B; do not use them as RC.1 live evidence.
+Full CI at the 8A commit required before 8B.

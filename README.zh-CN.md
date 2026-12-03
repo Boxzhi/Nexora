@@ -2,9 +2,9 @@
 
 面向 Home Assistant 的本地只读家庭查询与会话交互引擎。
 
-[English](README.md) · [版本发布](https://github.com/Boxzhi/Nexora/releases) · [更新日志](CHANGELOG.md) · [用户指南](docs/rc1-user-guide.zh-CN.md)
+[English](README.md) · [版本发布](https://github.com/Boxzhi/Nexora/releases) · [更新日志](CHANGELOG.md) · [用户指南](docs/rc1-user-guide.zh-CN.md) · [RC.1 发布说明](docs/rc1-release-notes.zh-CN.md)
 
-> **RC.1 开发预览，尚未发布。** 本分支说明计划中的 v1.0.0-rc.1 行为。当前已发布版本为 v1.0.0-beta.2，候选版本打包前开发分支的 manifest 仍为 Beta.2。目标及最低 HA Core：2026.11.3。日常安装请选择已发布的兼容版本，不直接安装开发分支。目前尚无稳定版。
+> **v1.0.0-rc.1 — 候选版本准备中，尚未发布。** 候选分支 manifest 已升级至 RC.1，当前已发布版本仍为 v1.0.0-beta.2。目标及最低 HA Core：2026.11.3。日常安装请选择已发布的兼容版本，不直接安装开发分支。目前尚无稳定版。
 
 ## 核心功能
 
@@ -81,7 +81,7 @@ RC.1 支持路径为全新安装以及从 v1.0.0-beta.2 升级，不要求 Alpha
 
 所有进入 Nexora 的请求均遵循相同查询规则，不区分调用者身份。请通过 HA 和调用渠道管理访问权限，尤其是在对外开放家庭及账单信息之前。运行诊断不持久化查询原文、账户选择值、设备 ID 或异常原文。
 
-RC.1 生命周期验收基线 [ee6de9d · CI #47029331398](https://github.com/Boxzhi/Nexora/actions/runs/47029331398)：787 项 Python、16 项 JavaScript、HACS 和 Hassfest 全部通过。离线测试使用模拟 HA 边界，真实安装、升级、前端表现及数据源兼容性仍需候选版本实机验收。没有实机测量前不宣称性能提升。HACS 校验通过不等于默认目录收录通过。
+RC.1 打包前验收基线 [c507cb9 · CI #47031717733](https://github.com/Boxzhi/Nexora/actions/runs/47031717733)：787 项 Python、16 项 JavaScript、HACS 和 Hassfest 全部通过。离线测试使用模拟 HA 边界，真实安装、升级、前端表现及数据源兼容性仍需候选版本实机验收。没有实机测量前不宣称性能提升。HACS 校验通过不等于默认目录收录通过。
 
 [RC.1 开发与验收记录](docs/rc1-development.md) · [目录协议](docs/catalog.md) · [角色绑定设计](docs/native-role-binding-v100.md) · [历史数据源设计](docs/native-history-sources-v100.md)
 
