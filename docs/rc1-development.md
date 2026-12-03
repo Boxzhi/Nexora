@@ -537,3 +537,17 @@ The tests use actual flow methods with HA-free boundary doubles; HA
 frontend button captions, native selector visual behavior and actual
 reload callbacks remain for live acceptance. Full CI required before
 phase 6 lifecycle work.
+
+### Phase 5D corrective review
+
+CI #47025714273 executed 781 Python tests; one comprehensive form
+test failed in both language subtests, with the other 780 tests passing.
+HACS/Hassfest passed; JS not reached. Both language passes reached the
+empty batch-review form after checking all 83 groups and earlier
+forms. The shared description placeholders included an unused mapping
+key on binding_review_empty, although both translations require only
+count/preserved/unresolved/details. Pass mapping only to the nonempty
+review form. Keep the exact placeholder equality test unchanged.
+Concurrent binding protection passed. Later history/diagnostic checks
+in the new combined matrix were not reached, so require full CI before
+closing phase 5. No binding, storage, calculation or schema change.

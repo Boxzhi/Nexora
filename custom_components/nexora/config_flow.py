@@ -226,11 +226,12 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
         mapping="\n".join(group_name(b.target.id.removeprefix("native:"),zh)+": "+
                           "; ".join(mapping_lines(b,self._binding_view.inventory,zh)) for b in new)
         placeholders={"count":str(report.imported),"preserved":str(report.preserved),
-                      "unresolved":str(report.unresolved),"mapping":mapping or "—",
+                      "unresolved":str(report.unresolved),
                       "details":import_details(report)}
         if not new:
             return self.async_show_form(step_id="binding_review_empty",
                 data_schema=vol.Schema({}),description_placeholders=placeholders)
+        placeholders["mapping"]=mapping or "—"
         errors={}
         if user_input is not None:
             if user_input.get("confirm") is not True:
