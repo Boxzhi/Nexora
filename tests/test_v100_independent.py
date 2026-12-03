@@ -595,3 +595,34 @@ class IndependentTests(unittest.IsolatedAsyncioTestCase):
         self.sgcc.assert_not_awaited()
         self.assertFalse(self.reader.calls)
         conv.async_converse.assert_not_awaited()
+
+    async def test_rc1_explicit_leap_day_and_new_period_after_year_rollover(self):
+        # Synthetic dates, no real household data or clock changes.
+        from datetime import datetime,timezone
+        self.sgcc.return_value={"daily":[{"period":"2024-02-29","usage":3},
+                                        {"period":"2026-12-31","usage":7}],
+                                "monthly":[]}
+        agent,conv,u=await self._rc_lifecycle_agent()
+        conv.async_converse=AsyncMock(side_effect=AssertionError("calendar query delegated"))
+        agent.clock=lambda:datetime(2026,12,31,23,59,tzinfo=timezone.utc)
+        async def ask(text,expected,value):
+            result=(await agent.async_process(u(text))).response
+            evidence=result.as_dict()["speech"]["plain"]["extra_data"]["nexora_execution"]
+            self.assertEqual(evidence["route"],"native",(text,result.speech))
+            self.assertEqual(evidence["capabilities"],[{"id":expected,"status":"completed"}])
+            self.assertIn(value,result.speech)
+        cid="utility.electric.j.history.day.h_day_explicit"
+        await ask("2024年2月29日用了多少度电",cid,"3度")
+        agent.clock=lambda:datetime(2027,1,1,0,1,tzinfo=timezone.utc)
+        await ask("再查一次",cid,"3度")
+        await ask("那2026年12月31日呢",cid,"7度")
+        for text in ("2025年2月29日用了多少度电","2027年1月2日用了多少度电"):
+            self.sgcc.reset_mock()
+            self.reader.calls.clear()
+            result=(await agent.async_process(u(text))).response
+            evidence=result.as_dict()["speech"]["plain"]["extra_data"]["nexora_execution"]
+            self.assertIn("日期",result.speech)
+            self.assertFalse(evidence["capabilities"])
+            self.sgcc.assert_not_awaited()
+            self.assertFalse(self.reader.calls)
+        conv.async_converse.assert_not_awaited()

@@ -365,3 +365,18 @@ midnight replay with zero supplier/entity reads after rejection. Do not
 change supplier period calculations or invent missing bills. Full CI
 pending; remaining date/combined follow-up coverage reviewed after this
 focused correction.
+
+### Phase 4C final calendar regression
+
+CI #47013470056 passed at da9cd14: 764 Python, 16 JS, 441 simulated
+Native capabilities, 770 visible/6 hidden scene phrases, HACS/Hassfest.
+Add 40 concrete supplier request date assertions for the two electric
+accounts, water and gas (calendar day, month, relative and explicit
+year). Add actual-agent leap-day repeat across New Year, explicit new
+date and invalid/future day rejection without supplier reads. No further
+production change. Existing integrated menu repeat policy deliberately
+continues to request reselection after a day boundary, even when a
+single-metric absolute-date repeat remains valid; this conservative
+difference predates RC.1 and is not changed in this audit. These are
+synthetic clock/source tests, not live HA acceptance. Require full CI
+before 4D.
