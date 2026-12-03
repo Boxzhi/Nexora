@@ -1,0 +1,72 @@
+name: Publish verified Nexora RC.3
+on:
+  push:
+    branches: ['release/v1.0.0-rc.3-publish']
+    paths: ['.github/workflows/publish-rc3.yaml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    if: github.repository == 'Boxzhi/Nexora'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: Boxzhi/Nexora
+      TARGET: '568cf10f55efbd49ce74394b7209c56080c1cac9'
+      VALIDATION: '47068858730'
+      TAG: 'v1.0.0-rc.3'
+    steps:
+      - name: Verify exact validation result and frozen target
+        shell: bash
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 45); do
+            validation="$(gh api "repos/$GH_REPO/actions/runs/$VALIDATION")"
+            test "$(jq -r .head_sha <<< "$validation")" = "$TARGET"
+            test "$(jq -r .name <<< "$validation")" = "Nexora validation"
+            if [ "$(jq -r .status <<< "$validation")" = completed ]; then
+              break
+            fi
+            sleep 5
+          done
+          test "$(jq -r .status <<< "$validation")" = completed
+          test "$(jq -r .conclusion <<< "$validation")" = success
+          gh api "repos/$GH_REPO/actions/runs/$VALIDATION/jobs" --jq '.jobs | map({name, conclusion})' > "$RUNNER_TEMP/jobs.json"
+          jq -e 'length == 3 and all(.[]; .conclusion == "success") and (map(.name) | sort) == ["hacs","hassfest","tests"]' "$RUNNER_TEMP/jobs.json"
+          test "$(gh api "repos/$GH_REPO/commits/dev%2Fv1.0.0-rc.3" --jq .sha)" = "$TARGET"
+          test "$(gh api "repos/$GH_REPO/contents/custom_components/nexora/manifest.json?ref=$TARGET" --jq .content | base64 -d | jq -r .version)" = "1.0.0-rc.3"
+          test "$(gh api "repos/$GH_REPO/commits/v1.0.0-rc.2" --jq .sha)" = "4267cb5ff9a53c4056b27fe1c93c73dbe7faab0d"
+          refs="$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq "[.[] | select(.ref == \"refs/tags/$TAG\")] | length")"
+          if [ "$refs" != 0 ]; then
+            test "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" = "$TARGET"
+          fi
+      - name: Publish validated pre-release
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/actions/runs/$VALIDATION" --jq '.head_sha + ":" + .conclusion')" = "$TARGET:success"
+          test "$(gh api "repos/$GH_REPO/commits/dev%2Fv1.0.0-rc.3" --jq .sha)" = "$TARGET"
+          cat > "$RUNNER_TEMP/rc3-notes.md" <<'NOTES'
+          ## 全屋概况专项优化
+          - 五个常驻分类与按需出现的安全及异常分类；统一分类图标，家庭成员按 Wi-Fi 状态分组，不再重复统计人数。
+          - 门锁当前状态与历史记录分离；三个房间的窗帘分别显示开合状态及有效比例；新增马桶盖状态。
+          - 家电仅展示实际运行、暂停、预约等有效活动；不再将常开热水器或待机设备视为运行。可验证时附带剩余时间、设定温度及升降方向。
+          - 无实际异常或必要待确认事项时隐藏安全及异常分类；不再重复未监测项目。
+          - 保留原有独立查询、443 项能力、150 个场景、现有绑定与配置；不新增依赖、实体、数据库或设备控制操作。
+          
+          ## 验证与安装
+          - 固定提交：568cf10f55efbd49ce74394b7209c56080c1cac9
+          - [完整回归与打包复核](https://github.com/Boxzhi/Nexora/actions/runs/47068858730)（仅在 tests、HACS、Hassfest 全部成功后发布）。
+          - 最低 Home Assistant 2026.11.3；通过现有 HACS 自定义仓库选择 v1.0.0-rc.3，下载后重启 HA。
+          - 本版本为预发行版；实际设备状态、微信展示与安装后的回归仍需用户验收。
+          
+          [全屋概况规范](https://github.com/Boxzhi/Nexora/blob/568cf10f55efbd49ce74394b7209c56080c1cac9/docs/rc3-overview-spec.zh-CN.md) · [验收说明](https://github.com/Boxzhi/Nexora/blob/568cf10f55efbd49ce74394b7209c56080c1cac9/docs/rc3-release-acceptance.md)
+          NOTES
+          if ! gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$GH_REPO" --target "$TARGET" --title "Nexora $TAG" --prerelease --latest=false --notes-file "$RUNNER_TEMP/rc3-notes.md"
+          fi
+          test "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" = "$TARGET"
+          test "$(gh api "repos/$GH_REPO/releases/tags/$TAG" --jq '.prerelease and (.draft | not)')" = true
+          gh release view "$TAG" --repo "$GH_REPO" --json url,tagName,isPrerelease,isDraft
