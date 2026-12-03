@@ -2,7 +2,7 @@
 
 A local, read-only household query and conversation engine for Home Assistant.
 
-[简体中文](README.zh-CN.md) · [Releases](https://github.com/Boxzhi/Nexora/releases) · [Changelog](CHANGELOG.md)
+[简体中文](README.zh-CN.md) · [Releases](https://github.com/Boxzhi/Nexora/releases) · [Changelog](CHANGELOG.md) · [User guide](docs/rc1-user-guide.md)
 
 > **RC.1 development preview — not yet released.** This branch describes the planned v1.0.0-rc.1 behavior. The published version is v1.0.0-beta.2; the development manifest remains Beta.2 until candidate packaging. Minimum and target HA Core: 2026.11.3. Install a published compatible release, not this development branch. No stable release is available yet.
 
@@ -49,6 +49,8 @@ Nexora itself is read-only. Unmatched general conversation may be delegated to t
 3. Open Nexora > Configure > Device bindings > Review discovered candidates. Review and explicitly confirm eligible mappings. Use individual candidate confirmation or manual binding for unresolved roles, and exclude irrelevant groups.
 4. Configure optional History sources if historical electricity or gas queries are needed. Verify source availability and account correspondence before confirming.
 5. Select Nexora in Assist or the calling transport. Test `help`, a configured household query and `exit`.
+
+See the [detailed user guide](docs/rc1-user-guide.md) for binding operations, history verification, upgrade and troubleshooting.
 
 RC.1 installation steps above describe the planned candidate, not a claim that a downloadable RC.1 already exists.
 

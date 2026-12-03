@@ -657,3 +657,19 @@ historical. RC.1 is not published; manifest stays Beta.2 until packaging.
 No release, main synchronization, HACS submission or production change.
 Phase 7B will provide detailed user installation and configuration guides.
 Full CI pending before 7B.
+
+### Phase 7A acceptance and 7B user guides
+
+CI #47029875146 passed at 3ebd602: 787 Python, 16 JS, HACS/Hassfest.
+Add parallel English and Simplified Chinese RC.1 user guides and link
+them from both README files. Cover requirements, HACS custom repository
+installation, exact current configuration labels, explicit review and
+full-group manual replacement, binding status/repair, optional source
+selectors and verification, menu/follow-up usage, Beta.2 preservation,
+temporary unload vs permanent removal, troubleshooting, diagnostics and
+access boundaries. Source row limits are not coverage promises.
+Use synthetic examples, no actual account selectors or device IDs.
+Keep candidate-unpublished warning and historical docs unchanged.
+Review relative link targets and bilingual section/table parity.
+No production code, version bump, HACS submission or main update.
+Full CI pending before phase 7C.

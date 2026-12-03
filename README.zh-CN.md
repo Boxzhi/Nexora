@@ -2,7 +2,7 @@
 
 面向 Home Assistant 的本地只读家庭查询与会话交互引擎。
 
-[English](README.md) · [版本发布](https://github.com/Boxzhi/Nexora/releases) · [更新日志](CHANGELOG.md)
+[English](README.md) · [版本发布](https://github.com/Boxzhi/Nexora/releases) · [更新日志](CHANGELOG.md) · [用户指南](docs/rc1-user-guide.zh-CN.md)
 
 > **RC.1 开发预览，尚未发布。** 本分支说明计划中的 v1.0.0-rc.1 行为。当前已发布版本为 v1.0.0-beta.2，候选版本打包前开发分支的 manifest 仍为 Beta.2。目标及最低 HA Core：2026.11.3。日常安装请选择已发布的兼容版本，不直接安装开发分支。目前尚无稳定版。
 
@@ -49,6 +49,8 @@ Nexora 自身只读。未匹配的普通对话可委托给已选择的备用对�
 3. Nexora → 配置 → 设备绑定 → 批量确认发现的候选。逐一核实候选后明确确认，未配置角色可单独确认候选或手动绑定，不相关角色可排除。
 4. 需要历史电费或燃气查询时，按需配置历史数据源，核对数据源可用性及账户对应关系后确认。
 5. 在 Assist 或实际调用渠道选择 Nexora，测试 `help`、实际家庭查询及 `exit`。
+
+具体绑定操作、历史核验、升级及故障排查参见 [完整用户指南](docs/rc1-user-guide.zh-CN.md)。
 
 上述 RC.1 安装流程为候选版本设计说明，并不表示 RC.1 已可下载。
 
