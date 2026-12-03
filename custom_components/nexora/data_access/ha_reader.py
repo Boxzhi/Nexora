@@ -57,3 +57,18 @@ class HAEntityReader:
         if type(refs) is not tuple or type(attributes) is not frozenset:
             raise ValueError("Immutable selection required")
         return tuple(self._read(ref,attributes) for ref in refs)
+
+    def family_sources(self,refs,known_router=()):
+        """Read dynamic Person membership and Wi-Fi state without yielding."""
+        from ..providers.home.presence_sources import resolve_sources
+
+        def platform(ref):
+            if ref.registry_id is None:
+                return None
+            entry=self._registry.async_get(ref.registry_id)
+            if (entry is None or entry.id!=ref.registry_id
+                    or not entry.entity_id.startswith("device_tracker.")):
+                return None
+            return getattr(entry,"platform",None)
+
+        return resolve_sources(refs,self._read,self.reference,platform,known_router)
