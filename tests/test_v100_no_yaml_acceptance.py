@@ -426,6 +426,79 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
         self.assertIn("燃气热水器已开启（不代表燃烧中）",direct)
         conv.async_converse.assert_not_awaited()
 
+    async def test_rc4_actual_agent_member_routes_share_recorder_backend(self):
+        from nexora_menu_test.providers.home.presence_backend import PresenceBackend
+        from nexora_menu_test.providers.home.presence_sources import Sources
+        from nexora_menu_test.providers.home.presence_history import GAP
+        session=await self.runtime.session(NOW)
+        data=session.profile.home.data
+        parent=session.profile.home.refs
+        ids={n:rows[0] for n,rows in data["family"].items() if rows}
+        self.reader.values[ids["妈妈"]]=(GAP,{})
+        def sources(refs,known=()):
+            if not refs:
+                return Sources()
+            return Sources(tuple(refs),tuple(refs),
+                           tuple(self.reader.values[r.entity_id][0] for r in refs),
+                           False,True)
+        self.reader.family_sources=sources
+        t=NOW.timestamp()
+        history={}
+        for n,eid in ids.items():
+            history[eid]=((t-7200,"not_home"),(t-3600,"home")) if n!="妈妈" else (
+                (t-10800,"home"),(t-7200,"not_home"),(t-100,GAP))
+        queries=[]
+        async def job(selected,start,end):
+            queries.append(selected)
+            return {eid:history[eid] for eid in selected}
+        backend=PresenceBackend(job)
+        self.runtime.presence_backend=backend
+        a,conv,it,module=load_independent()
+        Menu=__import__("nexora_adapter_test.menu",fromlist=["Menu"]).Menu
+        menu=Menu(self.cats,settings=SET)
+        layout=__import__("nexora_adapter_test.scene_layout",fromlist=["build_layout"])
+        menu.install_scene_layout(layout.build_layout(menu))
+        conv.async_converse=AsyncMock(side_effect=AssertionError("family delegated"))
+        agent=module.IndependentAgent(NS(),"entry",menu,"fallback",self.runtime,
+                                      reader_factory=lambda _:self.reader,clock=lambda:NOW)
+        async def ask(text,cid):
+            u=NS(text=text,conversation_id=cid,context=NS(user_id=None),device_id=None,satellite_id=None,
+                 language="zh-CN",extra_system_prompt=None)
+            response=(await agent.async_process(u)).response
+            evidence=response.as_dict()["speech"]["plain"]["extra_data"]["nexora_execution"]
+            return response.speech,evidence
+        expected="爸爸：已连接（今日 16:00）\n妈妈：未连接（今日 15:00）\n爷爷：未配置\n奶奶：已连接（今日 16:00）\n\n部分状态来自历史记录"
+        visible=lambda c:session.assessments[c["id"]].status!="hidden"
+        for sid,caps in (("scene.home.overview",["home.overview.overview_all","home.overview.apps_on_all"]),
+                         ("scene.home.family",["home.family.family_all"])):
+            cid="numeric:"+sid
+            await ask("help",cid)
+            numeric,trace=await ask(path_for(menu,sid,"scene",visible),cid)
+            self.assertEqual(trace["route"],"native")
+            self.assertEqual([c["id"] for c in trace["capabilities"]],caps)
+            self.assertIn(expected,numeric)
+            phrase=next(q for q,target in sorted(menu.scene_language.exact.items()) if target==sid)
+            natural,other=await ask(phrase,"natural:"+sid)
+            self.assertEqual(natural,numeric)
+            self.assertEqual(other["capabilities"],trace["capabilities"])
+        one,trace=await ask("妈妈在家吗","single")
+        self.assertEqual(trace["route"],"native")
+        self.assertIn("妈妈：未连接家庭 Wi-Fi（今日 15:00）",one)
+        self.assertIn("部分状态来自历史记录",one)
+        cap=self.menu.capabilities["home.family.family_count_all"]
+        count=await self.runtime.execute(session,cap,self.menu._query(cap["id"],{}),
+            self.reader,Response,"zh-CN",current=lambda:True)
+        self.assertIsNone(count.error)
+        self.assertIn("已连接：2人",count.response.speech)
+        self.assertIn("未连接：1人",count.response.speech)
+        self.assertIn("部分状态来自历史记录",count.response.speech)
+        self.assertEqual(len(queries),6)
+        self.assertTrue(all(set(q)==set(ids.values()) for q in queries))
+        await agent.async_close()
+        self.assertTrue(backend._closed)
+        self.assertFalse(backend._entries)
+        conv.async_converse.assert_not_awaited()
+
     async def test_rc1_partial_scene_actual_agent_retains_valid_unknown_and_missing_facts(self):
         from nexora_menu_test.reply_format import COVERAGE_NOTE
         from nexora_menu_test.executor import ExecutionResult
