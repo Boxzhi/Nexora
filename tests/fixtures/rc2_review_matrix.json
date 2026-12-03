@@ -1,0 +1,1882 @@
+[
+  {
+    "id": "S001",
+    "ids": [
+      "utility.electric.j.basic.balance",
+      "utility.electric.j.basic.debt",
+      "utility.electric.j.basic.update"
+    ],
+    "raw": "示例东宅 · 账户余额\n\n示例东宅电费余额：79.25元。\n示例东宅电费：当前无欠费（按余额判断）。\n示例东宅电费余额记录更新时间：2031-12-03 08:00:10。",
+    "expected": "示例东宅电费余额：79.25元\n更新时间：2031-12-03 08:00:10",
+    "presentation": {
+      "utility.electric.j.basic.balance": {
+        "balance_update": "2031-12-03 08:00:10"
+      }
+    }
+  },
+  {
+    "id": "S002",
+    "ids": [
+      "utility.electric.j.basic.daily",
+      "utility.electric.j.history.h_avg_current"
+    ],
+    "raw": "示例东宅 · 最近用电\n\n示例东宅最近一日用电量：11.38度（数据所属日期：2031-12-01）。\n示例东宅2031年12月日均用电量：11.38度（截至2031-12-01，1天有效记录）。",
+    "expected": "示例东宅最近用电\n\n最近一日用电：11.38度\n用电日期：2031-12-01\n\n12月日均用电：11.38度\n统计截至12月1日，共1天记录",
+    "presentation": {}
+  },
+  {
+    "id": "S003",
+    "ids": [
+      "utility.electric.j.basic.latest_usage",
+      "utility.electric.j.basic.latest_cost"
+    ],
+    "raw": "示例东宅 · 最新月度账单\n\n账单月份：2031-11\n用电量：386度\n电费：123.34元",
+    "expected": "示例东宅2031年11月账单\n\n用电量：386度\n电费：123.34元",
+    "presentation": {}
+  },
+  {
+    "id": "S004",
+    "ids": [
+      "utility.electric.j.basic.year_usage",
+      "utility.electric.j.basic.year_cost"
+    ],
+    "raw": "示例东宅 · 本年用电统计\n\n示例东宅年度用电量：3792度（数据所属年份：2031）。\n示例东宅年度电费：1105.48元（数据所属年份：2031）。",
+    "expected": "示例东宅2031年用电统计\n\n累计用电：3792度\n累计电费：1105.48元",
+    "presentation": {}
+  },
+  {
+    "id": "S005",
+    "ids": [
+      "utility.electric.j.history.day.h_day_today"
+    ],
+    "raw": "示例东宅2031-12-03用电量：数据尚未获取（最新记录：2031-12-01）。",
+    "expected": "示例东宅2031-12-03用电量：暂无数据\n最新记录：2031-12-01",
+    "presentation": {}
+  },
+  {
+    "id": "S006",
+    "ids": [
+      "utility.electric.j.history.day.h_day_yesterday"
+    ],
+    "raw": "示例东宅2031-12-02用电量：数据尚未获取（最新记录：2031-12-01）。",
+    "expected": "示例东宅2031-12-02用电量：暂无数据\n最新记录：2031-12-01",
+    "presentation": {}
+  },
+  {
+    "id": "S007",
+    "ids": [
+      "utility.electric.j.history.day.h_day_before"
+    ],
+    "raw": "示例东宅2031-12-01用电量：11.38度。",
+    "expected": "示例东宅2031-12-01用电量：11.38度",
+    "presentation": {}
+  },
+  {
+    "id": "S008",
+    "ids": [
+      "utility.electric.j.history.day.h_day_explicit"
+    ],
+    "raw": "示例东宅2031-12-03用电量：数据尚未获取（最新记录：2031-12-01）。",
+    "expected": "示例东宅2031-12-03用电量：暂无数据\n最新记录：2031-12-01",
+    "presentation": {}
+  },
+  {
+    "id": "S009",
+    "ids": [
+      "utility.electric.j.history.day.h_day_year"
+    ],
+    "raw": "示例东宅2031-01-01用电量：超出每日历史覆盖范围（最早记录：2031-10-16）。",
+    "expected": "示例东宅2031-01-01用电量：超出历史记录范围\n最早记录：2031-10-16",
+    "presentation": {}
+  },
+  {
+    "id": "S010",
+    "ids": [
+      "utility.electric.j.history.h_month_usage.h_month_usage_current",
+      "utility.electric.j.history.h_month_cost.h_month_cost_current"
+    ],
+    "raw": "示例东宅 · 月度账单查询 · 本月\n\n示例东宅2031年12月用电量：11.38度（截至2031-12-01，1天有效记录）。\n示例东宅2031年12月电费：暂无该月正式账单。",
+    "expected": "示例东宅2031年12月账单\n\n累计用电：11.38度\n统计截至12月1日，共1天记录\n\n电费：账单未出",
+    "presentation": {}
+  },
+  {
+    "id": "S011",
+    "ids": [
+      "utility.electric.j.history.h_month_usage.h_month_usage_previous",
+      "utility.electric.j.history.h_month_cost.h_month_cost_previous"
+    ],
+    "raw": "示例东宅 · 2031年11月账单\n\n用电量：386度\n电费：123.34元\n\n（月度账单）",
+    "expected": "示例东宅2031年11月账单\n\n用电量：386度\n电费：123.34元",
+    "presentation": {}
+  },
+  {
+    "id": "S012",
+    "ids": [
+      "utility.electric.j.history.h_month_usage.h_month_usage_year",
+      "utility.electric.j.history.h_month_cost.h_month_cost_year"
+    ],
+    "raw": "示例东宅 · 2031年1月账单\n\n用电量：270度\n电费：87.70元\n\n（月度账单）",
+    "expected": "示例东宅2031年1月账单\n\n用电量：270度\n电费：87.70元",
+    "presentation": {}
+  },
+  {
+    "id": "S013",
+    "ids": [
+      "utility.electric.j.history.h_month_usage.h_month_usage_last_year",
+      "utility.electric.j.history.h_month_cost.h_month_cost_last_year"
+    ],
+    "raw": "示例东宅 · 月度账单查询 · 去年指定月份\n\n示例东宅2030年1月用电量：暂无该月正式账单。\n示例东宅2030年1月电费：暂无该月正式账单。",
+    "expected": "示例东宅2030年1月账单\n\n暂无该月正式账单",
+    "presentation": {}
+  },
+  {
+    "id": "S014",
+    "ids": [
+      "utility.electric.j.history.h_month_usage.h_month_usage_explicit",
+      "utility.electric.j.history.h_month_cost.h_month_cost_explicit"
+    ],
+    "raw": "示例东宅 · 2031年1月账单\n\n用电量：270度\n电费：87.70元\n\n（月度账单）",
+    "expected": "示例东宅2031年1月账单\n\n用电量：270度\n电费：87.70元",
+    "presentation": {}
+  },
+  {
+    "id": "S015",
+    "ids": [
+      "utility.electric.j.history.h_year_usage.h_year_usage_year",
+      "utility.electric.j.history.h_year_cost.h_year_cost_year"
+    ],
+    "raw": "示例东宅 · 2031年度账单累计\n\n用电量：3792度\n电费：1105.48元\n\n（11期有效账单；本月暂无账单）",
+    "expected": "示例东宅2031年度账单累计\n\n用电量：3792度\n电费：1105.48元\n\n已统计11期账单，12月账单未出",
+    "presentation": {}
+  },
+  {
+    "id": "S016",
+    "ids": [
+      "utility.electric.j.history.h_year_usage.h_year_usage_last_year",
+      "utility.electric.j.history.h_year_cost.h_year_cost_last_year"
+    ],
+    "raw": "示例东宅 · 年度账单查询 · 去年\n\n示例东宅2030年账单累计用电量：暂无有效账单数据。\n示例东宅2030年账单累计电费：暂无有效账单数据。",
+    "expected": "示例东宅2030年度账单累计\n\n暂无有效账单",
+    "presentation": {}
+  },
+  {
+    "id": "S017",
+    "ids": [
+      "utility.electric.j.history.h_year_usage.h_year_usage_explicit",
+      "utility.electric.j.history.h_year_cost.h_year_cost_explicit"
+    ],
+    "raw": "示例东宅 · 年度账单查询 · 指定年份\n\n示例东宅2030年账单累计用电量：暂无有效账单数据。\n示例东宅2030年账单累计电费：暂无有效账单数据。",
+    "expected": "示例东宅2030年度账单累计\n\n暂无有效账单",
+    "presentation": {}
+  },
+  {
+    "id": "S018",
+    "ids": [
+      "utility.electric.j.basic.update",
+      "utility.electric.j.history.h_coverage"
+    ],
+    "raw": "示例东宅 · 数据详情\n\n示例东宅电费余额记录更新时间：2031-12-03 08:00:10。\n示例东宅历史账单：2031-01至2031-11，共11个月，范围内缺少0个月；每日用电：2031-10-16至2031-12-01，共47天，范围内缺少0天。",
+    "expected": "示例东宅电费数据详情\n\n余额更新时间：2031-12-03 08:00:10\n\n历史账单：2031-01至2031-11（11个月）\n每日用电：2031-10-16至2031-12-01（47天）\n上述范围内记录完整",
+    "presentation": {}
+  },
+  {
+    "id": "S019",
+    "ids": [
+      "utility.electric.l.basic.balance",
+      "utility.electric.l.basic.debt",
+      "utility.electric.l.basic.update"
+    ],
+    "raw": "示例西宅 · 账户余额\n\n示例西宅电费余额：93.35元。\n示例西宅电费：当前无欠费（按余额判断）。\n示例西宅电费余额记录更新时间：2031-12-03 08:01:10。",
+    "expected": "示例西宅电费余额：93.35元\n更新时间：2031-12-03 08:01:10",
+    "presentation": {
+      "utility.electric.l.basic.balance": {
+        "balance_update": "2031-12-03 08:01:10"
+      }
+    }
+  },
+  {
+    "id": "S020",
+    "ids": [
+      "utility.electric.l.basic.daily",
+      "utility.electric.l.history.h_avg_current"
+    ],
+    "raw": "示例西宅 · 最近用电\n\n示例西宅最近一日用电量：0.76度（数据所属日期：2031-12-01）。\n示例西宅2031年12月日均用电量：0.76度（截至2031-12-01，1天有效记录）。",
+    "expected": "示例西宅最近用电\n\n最近一日用电：0.76度\n用电日期：2031-12-01\n\n12月日均用电：0.76度\n统计截至12月1日，共1天记录",
+    "presentation": {}
+  },
+  {
+    "id": "S021",
+    "ids": [
+      "utility.electric.l.basic.latest_usage",
+      "utility.electric.l.basic.latest_cost"
+    ],
+    "raw": "示例西宅 · 最新月度账单\n\n账单月份：2031-11\n用电量：24度\n电费：17.95元",
+    "expected": "示例西宅2031年11月账单\n\n用电量：24度\n电费：17.95元",
+    "presentation": {}
+  },
+  {
+    "id": "S022",
+    "ids": [
+      "utility.electric.l.basic.year_usage",
+      "utility.electric.l.basic.year_cost"
+    ],
+    "raw": "示例西宅 · 本年用电统计\n\n示例西宅年度用电量：1386度（数据所属年份：2031）。\n示例西宅年度电费：402.55元（数据所属年份：2031）。",
+    "expected": "示例西宅2031年用电统计\n\n累计用电：1386度\n累计电费：402.55元",
+    "presentation": {}
+  },
+  {
+    "id": "S023",
+    "ids": [
+      "utility.electric.l.history.day.h_day_today"
+    ],
+    "raw": "示例西宅2031-12-03用电量：数据尚未获取（最新记录：2031-12-01）。",
+    "expected": "示例西宅2031-12-03用电量：暂无数据\n最新记录：2031-12-01",
+    "presentation": {}
+  },
+  {
+    "id": "S024",
+    "ids": [
+      "utility.electric.l.history.day.h_day_yesterday"
+    ],
+    "raw": "示例西宅2031-12-02用电量：数据尚未获取（最新记录：2031-12-01）。",
+    "expected": "示例西宅2031-12-02用电量：暂无数据\n最新记录：2031-12-01",
+    "presentation": {}
+  },
+  {
+    "id": "S025",
+    "ids": [
+      "utility.electric.l.history.day.h_day_before"
+    ],
+    "raw": "示例西宅2031-12-01用电量：0.76度。",
+    "expected": "示例西宅2031-12-01用电量：0.76度",
+    "presentation": {}
+  },
+  {
+    "id": "S026",
+    "ids": [
+      "utility.electric.l.history.day.h_day_explicit"
+    ],
+    "raw": "示例西宅2031-12-03用电量：数据尚未获取（最新记录：2031-12-01）。",
+    "expected": "示例西宅2031-12-03用电量：暂无数据\n最新记录：2031-12-01",
+    "presentation": {}
+  },
+  {
+    "id": "S027",
+    "ids": [
+      "utility.electric.l.history.day.h_day_year"
+    ],
+    "raw": "示例西宅2031-01-01用电量：超出每日历史覆盖范围（最早记录：2031-10-16）。",
+    "expected": "示例西宅2031-01-01用电量：超出历史记录范围\n最早记录：2031-10-16",
+    "presentation": {}
+  },
+  {
+    "id": "S028",
+    "ids": [
+      "utility.electric.l.history.h_month_usage.h_month_usage_current",
+      "utility.electric.l.history.h_month_cost.h_month_cost_current"
+    ],
+    "raw": "示例西宅 · 月度账单查询 · 本月\n\n示例西宅2031年12月用电量：0.76度（截至2031-12-01，1天有效记录）。\n示例西宅2031年12月电费：暂无该月正式账单。",
+    "expected": "示例西宅2031年12月账单\n\n累计用电：0.76度\n统计截至12月1日，共1天记录\n\n电费：账单未出",
+    "presentation": {}
+  },
+  {
+    "id": "S029",
+    "ids": [
+      "utility.electric.l.history.h_month_usage.h_month_usage_previous",
+      "utility.electric.l.history.h_month_cost.h_month_cost_previous"
+    ],
+    "raw": "示例西宅 · 2031年11月账单\n\n用电量：24度\n电费：17.95元\n\n（月度账单）",
+    "expected": "示例西宅2031年11月账单\n\n用电量：24度\n电费：17.95元",
+    "presentation": {}
+  },
+  {
+    "id": "S030",
+    "ids": [
+      "utility.electric.l.history.h_month_usage.h_month_usage_year",
+      "utility.electric.l.history.h_month_cost.h_month_cost_year"
+    ],
+    "raw": "示例西宅 · 2031年1月账单\n\n用电量：516度\n电费：159.55元\n\n（月度账单）",
+    "expected": "示例西宅2031年1月账单\n\n用电量：516度\n电费：159.55元",
+    "presentation": {}
+  },
+  {
+    "id": "S031",
+    "ids": [
+      "utility.electric.l.history.h_month_usage.h_month_usage_last_year",
+      "utility.electric.l.history.h_month_cost.h_month_cost_last_year"
+    ],
+    "raw": "示例西宅 · 月度账单查询 · 去年指定月份\n\n示例西宅2030年1月用电量：暂无该月正式账单。\n示例西宅2030年1月电费：暂无该月正式账单。",
+    "expected": "示例西宅2030年1月账单\n\n暂无该月正式账单",
+    "presentation": {}
+  },
+  {
+    "id": "S032",
+    "ids": [
+      "utility.electric.l.history.h_month_usage.h_month_usage_explicit",
+      "utility.electric.l.history.h_month_cost.h_month_cost_explicit"
+    ],
+    "raw": "示例西宅 · 2031年1月账单\n\n用电量：516度\n电费：159.55元\n\n（月度账单）",
+    "expected": "示例西宅2031年1月账单\n\n用电量：516度\n电费：159.55元",
+    "presentation": {}
+  },
+  {
+    "id": "S033",
+    "ids": [
+      "utility.electric.l.history.h_year_usage.h_year_usage_year",
+      "utility.electric.l.history.h_year_cost.h_year_cost_year"
+    ],
+    "raw": "示例西宅 · 2031年度账单累计\n\n用电量：1386度\n电费：402.55元\n\n（11期有效账单；本月暂无账单）",
+    "expected": "示例西宅2031年度账单累计\n\n用电量：1386度\n电费：402.55元\n\n已统计11期账单，12月账单未出",
+    "presentation": {}
+  },
+  {
+    "id": "S034",
+    "ids": [
+      "utility.electric.l.history.h_year_usage.h_year_usage_last_year",
+      "utility.electric.l.history.h_year_cost.h_year_cost_last_year"
+    ],
+    "raw": "示例西宅 · 年度账单查询 · 去年\n\n示例西宅2030年账单累计用电量：暂无有效账单数据。\n示例西宅2030年账单累计电费：暂无有效账单数据。",
+    "expected": "示例西宅2030年度账单累计\n\n暂无有效账单",
+    "presentation": {}
+  },
+  {
+    "id": "S035",
+    "ids": [
+      "utility.electric.l.history.h_year_usage.h_year_usage_explicit",
+      "utility.electric.l.history.h_year_cost.h_year_cost_explicit"
+    ],
+    "raw": "示例西宅 · 年度账单查询 · 指定年份\n\n示例西宅2030年账单累计用电量：暂无有效账单数据。\n示例西宅2030年账单累计电费：暂无有效账单数据。",
+    "expected": "示例西宅2030年度账单累计\n\n暂无有效账单",
+    "presentation": {}
+  },
+  {
+    "id": "S036",
+    "ids": [
+      "utility.electric.l.basic.update",
+      "utility.electric.l.history.h_coverage"
+    ],
+    "raw": "示例西宅 · 数据详情\n\n示例西宅电费余额记录更新时间：2031-12-03 08:01:10。\n示例西宅历史账单：2031-01至2031-11，共11个月，范围内缺少0个月；每日用电：2031-10-16至2031-12-01，共47天，范围内缺少0天。",
+    "expected": "示例西宅电费数据详情\n\n余额更新时间：2031-12-03 08:01:10\n\n历史账单：2031-01至2031-11（11个月）\n每日用电：2031-10-16至2031-12-01（47天）\n上述范围内记录完整",
+    "presentation": {}
+  },
+  {
+    "id": "S037",
+    "ids": [
+      "utility.water.balance",
+      "utility.water.debt"
+    ],
+    "raw": "水费 · 账户余额\n\n抚州公用水务账户余额：104.67元。\n抚州公用水务：当前无欠费。",
+    "expected": "水费余额：104.67元\n更新时间：2031-12-03 08:02:10",
+    "presentation": {
+      "utility.water.balance": {
+        "balance_update": "2031-12-03 08:02:10"
+      }
+    }
+  },
+  {
+    "id": "S038",
+    "ids": [
+      "utility.water.latest_usage",
+      "utility.water.latest_cost",
+      "utility.water.read",
+      "utility.water.meter"
+    ],
+    "raw": "抚州公用水务 · 本期账单\n\n账单月份：2031-11\n本期用水量：36吨\n本期水费：55.15元\n\n最近抄表日期：2031-11-20\n本期表读数：420立方米",
+    "expected": "2031年11月水费账单\n\n用水量：36吨\n水费：55.15元\n\n抄表日期：2031-11-20\n表读数：420立方米",
+    "presentation": {}
+  },
+  {
+    "id": "S039",
+    "ids": [
+      "utility.water.history.history_usage.history_usage_current",
+      "utility.water.history.history_cost.history_cost_current"
+    ],
+    "raw": "水费 · 月度账单查询 · 本月\n\n抚州公用水务2031年12月账单用水量：暂无该月账单数据。\n抚州公用水务2031年12月账单水费：暂无该月账单数据。",
+    "expected": "2031年12月水费账单\n\n暂无该月账单",
+    "presentation": {}
+  },
+  {
+    "id": "S040",
+    "ids": [
+      "utility.water.history.history_usage.history_usage_previous",
+      "utility.water.history.history_cost.history_cost_previous"
+    ],
+    "raw": "抚州公用水务 · 2031年11月账单\n\n用水量：36吨\n水费：55.15元",
+    "expected": "2031年11月水费账单\n\n用水量：36吨\n水费：55.15元",
+    "presentation": {}
+  },
+  {
+    "id": "S041",
+    "ids": [
+      "utility.water.history.history_usage.history_usage_year",
+      "utility.water.history.history_cost.history_cost_year"
+    ],
+    "raw": "抚州公用水务 · 2031年1月账单\n\n用水量：4吨\n水费：18.35元",
+    "expected": "2031年1月水费账单\n\n用水量：4吨\n水费：18.35元",
+    "presentation": {}
+  },
+  {
+    "id": "S042",
+    "ids": [
+      "utility.water.history.history_usage.history_usage_last_year",
+      "utility.water.history.history_cost.history_cost_last_year"
+    ],
+    "raw": "水费 · 月度账单查询 · 去年指定月份\n\n抚州公用水务2030年1月账单用水量：暂无该月账单数据。\n抚州公用水务2030年1月账单水费：暂无该月账单数据。",
+    "expected": "2030年1月水费账单\n\n暂无该月账单",
+    "presentation": {}
+  },
+  {
+    "id": "S043",
+    "ids": [
+      "utility.water.history.h_year_usage.h_year_usage_year",
+      "utility.water.history.h_year_cost.h_year_cost_year"
+    ],
+    "raw": "抚州公用水务 · 2031年度账单累计\n\n用水量：214吨\n水费：289.85元\n\n（11期有效账单；本月暂无账单）",
+    "expected": "2031年度水费账单累计\n\n用水量：214吨\n水费：289.85元\n\n已统计11期账单，12月账单未出",
+    "presentation": {}
+  },
+  {
+    "id": "S044",
+    "ids": [
+      "utility.water.history.h_year_usage.h_year_usage_last_year",
+      "utility.water.history.h_year_cost.h_year_cost_last_year"
+    ],
+    "raw": "水费 · 年度账单查询 · 去年\n\n抚州公用水务2030年账单累计用水量：暂无有效账单数据。\n抚州公用水务2030年账单累计水费：暂无有效账单数据。",
+    "expected": "2030年度水费账单累计\n\n暂无有效账单",
+    "presentation": {}
+  },
+  {
+    "id": "S045",
+    "ids": [
+      "utility.water.history.h_year_usage.h_year_usage_explicit",
+      "utility.water.history.h_year_cost.h_year_cost_explicit"
+    ],
+    "raw": "水费 · 年度账单查询 · 指定年份\n\n抚州公用水务2030年账单累计用水量：暂无有效账单数据。\n抚州公用水务2030年账单累计水费：暂无有效账单数据。",
+    "expected": "2030年度水费账单累计\n\n暂无有效账单",
+    "presentation": {}
+  },
+  {
+    "id": "S046",
+    "ids": [
+      "utility.water.update",
+      "utility.water.history.h_coverage"
+    ],
+    "raw": "水费 · 数据详情\n\n抚州公用水务余额抓取时间：2031-12-03 08:02:10；账单抓取时间：2031-12-03 08:03:10。\n抚州公用水务历史账单：2031-01至2031-11，共11个月，范围内缺少0个月。",
+    "expected": "水费数据详情\n\n余额更新时间：2031-12-03 08:02:10\n账单更新时间：2031-12-03 08:03:10\n\n历史账单：2031-01至2031-11（11个月）\n上述范围内记录完整",
+    "presentation": {}
+  },
+  {
+    "id": "S047",
+    "ids": [
+      "utility.gas.basic.balance",
+      "utility.gas.basic.debt"
+    ],
+    "raw": "燃气费 · 账户余额\n\n华润燃气账户余额：71.78元。\n华润燃气：当前无欠费。",
+    "expected": "燃气费余额：71.78元\n更新时间：2031-12-03 08:06:10",
+    "presentation": {
+      "utility.gas.basic.balance": {
+        "balance_update": "2031-12-03 08:06:10"
+      }
+    }
+  },
+  {
+    "id": "S048",
+    "ids": [
+      "utility.gas.basic.latest_usage",
+      "utility.gas.basic.latest_cost",
+      "utility.gas.basic.prior_usage",
+      "utility.gas.basic.read",
+      "utility.gas.basic.meter",
+      "utility.gas.basic.settlement",
+      "utility.gas.basic.year_usage"
+    ],
+    "raw": "华润燃气 · 本期账单\n\n账单月份：2031-11\n本期用气量：56立方米\n本期燃气账单：100.07元\n本期结算状态：全部结清\n\n最近抄表日期：2031-11-24\n本期表读数：754立方米\n\n上期用气量：38立方米（抄表日期：2031-10-24）\n本年累计用气量：390立方米",
+    "expected": "2031年11月燃气账单\n\n用气量：56立方米\n燃气费：100.07元（已结清）\n\n抄表日期：2031-11-24\n表读数：754立方米\n上期用气量：38立方米（2031-10-24抄表）\n本年累计用气：390立方米",
+    "presentation": {}
+  },
+  {
+    "id": "S049",
+    "ids": [
+      "utility.gas.pay.last_pay",
+      "utility.gas.pay.last_pay_date",
+      "utility.gas.pay.last_pay_channel",
+      "utility.gas.pay.payment_update"
+    ],
+    "raw": "华润燃气 · 最近缴费记录\n\n缴费金额：110.75元\n缴费时间：2031-11-17 08:04:10\n缴费渠道：示例渠道\n数据更新时间：2031-12-03 08:05:10",
+    "expected": "最近燃气缴费\n\n金额：110.75元\n时间：2031-11-17 08:04:10\n渠道：示例渠道\n更新时间：2031-12-03 08:05:10",
+    "presentation": {}
+  },
+  {
+    "id": "S050",
+    "ids": [
+      "utility.gas.pay.year_pay",
+      "utility.gas.pay.year_pay_count",
+      "utility.gas.pay.payment_update"
+    ],
+    "raw": "华润燃气 · 年度缴费统计\n\n累计缴费：710.75元\n缴费次数：7次\n数据更新时间：2031-12-03 08:05:10",
+    "expected": "2031年度燃气缴费\n\n累计缴费：710.75元\n缴费次数：7次\n\n更新时间：2031-12-03 08:05:10",
+    "presentation": {
+      "utility.gas.pay.year_pay": {
+        "stat_year": 2031
+      },
+      "utility.gas.pay.year_pay_count": {
+        "stat_year": 2031
+      }
+    }
+  },
+  {
+    "id": "S051",
+    "ids": [
+      "utility.gas.tier.tier"
+    ],
+    "raw": "华润燃气按最近阶梯数据处于第1阶梯；第一阶梯剩余754立方米，第二阶梯剩余480立方米。",
+    "expected": "当前用气阶梯\n\n当前阶梯：第一阶梯\n第一阶梯剩余：754立方米\n第二阶梯剩余：480立方米",
+    "presentation": {}
+  },
+  {
+    "id": "S052",
+    "ids": [
+      "utility.gas.tier.tier",
+      "utility.gas.tier.tier1_price",
+      "utility.gas.tier.tier1_used",
+      "utility.gas.tier.tier1_remaining",
+      "utility.gas.tier.tier1_limit",
+      "utility.gas.tier.tier2_price",
+      "utility.gas.tier.tier2_used",
+      "utility.gas.tier.tier2_remaining",
+      "utility.gas.tier.tier2_limit",
+      "utility.gas.tier.tier3_price",
+      "utility.gas.tier.tier3_used"
+    ],
+    "raw": "华润燃气 · 阶梯详情\n\n按最近阶梯数据处于第1阶梯。\n\n第一阶梯\n气价：13.94元/立方米\n周期累计已用：86立方米\n剩余气量：754立方米\n总额度：840立方米\n\n第二阶梯\n气价：数据不可用\n周期累计已用：0立方米\n剩余气量：480立方米\n总额度：480立方米\n\n第三阶梯\n气价：数据不可用\n周期累计已用：0立方米\n\n覆盖限制适用于：燃气第二阶梯气价；燃气第三阶梯气价。\n仅反映当前可用的已绑定数据；未配置或不可用的项目不代表正常。",
+    "expected": "燃气阶梯详情（最近数据）\n当前阶梯：第一阶梯\n\n第一阶梯\n气价：13.94元/立方米\n周期已用：86 / 840立方米\n剩余：754立方米\n\n第二阶梯\n气价：暂不可用\n周期已用：0 / 480立方米\n剩余：480立方米\n\n第三阶梯\n气价：暂不可用\n周期已用：0立方米",
+    "presentation": {}
+  },
+  {
+    "id": "S053",
+    "ids": [
+      "utility.gas.history.h_month_usage.h_month_usage_current",
+      "utility.gas.history.h_month_cost.h_month_cost_current"
+    ],
+    "raw": "燃气费 · 月度账单查询 · 本月\n\n华润燃气2031年12月用气量：暂无该月正式账单。\n华润燃气2031年12月燃气费：暂无该月正式账单。",
+    "expected": "2031年12月燃气账单\n\n暂无该月正式账单",
+    "presentation": {}
+  },
+  {
+    "id": "S054",
+    "ids": [
+      "utility.gas.history.h_month_usage.h_month_usage_previous",
+      "utility.gas.history.h_month_cost.h_month_cost_previous"
+    ],
+    "raw": "华润燃气 · 2031年11月账单\n\n用气量：56立方米\n燃气费：100.07元\n\n（月度账单）",
+    "expected": "2031年11月燃气账单\n\n用气量：56立方米\n燃气费：100.07元",
+    "presentation": {}
+  },
+  {
+    "id": "S055",
+    "ids": [
+      "utility.gas.history.h_month_usage.h_month_usage_year",
+      "utility.gas.history.h_month_cost.h_month_cost_year"
+    ],
+    "raw": "华润燃气 · 2031年1月账单\n\n用气量：12立方米\n燃气费：29.95元\n\n（月度账单）",
+    "expected": "2031年1月燃气账单\n\n用气量：12立方米\n燃气费：29.95元",
+    "presentation": {}
+  },
+  {
+    "id": "S056",
+    "ids": [
+      "utility.gas.history.h_month_usage.h_month_usage_last_year",
+      "utility.gas.history.h_month_cost.h_month_cost_last_year"
+    ],
+    "raw": "燃气费 · 月度账单查询 · 去年指定月份\n\n华润燃气2030年1月用气量：暂无该月正式账单。\n华润燃气2030年1月燃气费：暂无该月正式账单。",
+    "expected": "2030年1月燃气账单\n\n暂无该月正式账单",
+    "presentation": {}
+  },
+  {
+    "id": "S057",
+    "ids": [
+      "utility.gas.history.h_month_usage.h_month_usage_explicit",
+      "utility.gas.history.h_month_cost.h_month_cost_explicit"
+    ],
+    "raw": "华润燃气 · 2031年1月账单\n\n用气量：12立方米\n燃气费：29.95元\n\n（月度账单）",
+    "expected": "2031年1月燃气账单\n\n用气量：12立方米\n燃气费：29.95元",
+    "presentation": {}
+  },
+  {
+    "id": "S058",
+    "ids": [
+      "utility.gas.history.h_year_usage.h_year_usage_year",
+      "utility.gas.history.h_year_cost.h_year_cost_year"
+    ],
+    "raw": "华润燃气 · 2031年度账单累计\n\n用气量：390立方米\n燃气费：633.23元\n\n（11期有效账单；本月暂无账单）",
+    "expected": "2031年度燃气账单累计\n\n用气量：390立方米\n燃气费：633.23元\n\n已统计11期账单，12月账单未出",
+    "presentation": {}
+  },
+  {
+    "id": "S059",
+    "ids": [
+      "utility.gas.history.h_year_usage.h_year_usage_last_year",
+      "utility.gas.history.h_year_cost.h_year_cost_last_year"
+    ],
+    "raw": "华润燃气 · 2030年度账单累计\n\n用气量：364立方米\n燃气费：593.15元\n\n（10期有效账单；缺失或异常月份：1、8月，仅为已知账单合计）",
+    "expected": "2030年度燃气账单累计\n\n用气量：364立方米\n燃气费：593.15元\n\n仅合计10期有效账单\n缺失或异常：1月、8月",
+    "presentation": {}
+  },
+  {
+    "id": "S060",
+    "ids": [
+      "utility.gas.history.h_year_usage.h_year_usage_explicit",
+      "utility.gas.history.h_year_cost.h_year_cost_explicit"
+    ],
+    "raw": "华润燃气 · 2030年度账单累计\n\n用气量：364立方米\n燃气费：593.15元\n\n（10期有效账单；缺失或异常月份：1、8月，仅为已知账单合计）",
+    "expected": "2030年度燃气账单累计\n\n用气量：364立方米\n燃气费：593.15元\n\n仅合计10期有效账单\n缺失或异常：1月、8月",
+    "presentation": {}
+  },
+  {
+    "id": "S061",
+    "ids": [
+      "utility.gas.basic.update",
+      "utility.gas.history.h_coverage"
+    ],
+    "raw": "燃气费 · 数据详情\n\n华润燃气数据抓取时间：2031-12-03 08:06:10。\n华润燃气历史账单：2030-02至2031-11，共21个月，范围内缺少1个月。",
+    "expected": "燃气数据详情\n\n更新时间：2031-12-03 08:06:10\n历史账单：2030-02至2031-11（21个月）\n上述范围内缺少1个月",
+    "presentation": {}
+  },
+  {
+    "id": "S062",
+    "ids": [
+      "utility.summary.primary.balances",
+      "utility.summary.primary.debts",
+      "utility.summary.primary.low"
+    ],
+    "raw": "主住所 · 账户概况\n\n示例东宅电费：79.25元\n当前无欠费（按余额判断）；余额正常\n\n燃气费：71.78元\n当前无欠费；余额正常\n\n水费：104.67元\n当前无欠费；余额正常",
+    "expected": "主住所账户概况\n\n示例东宅电费余额：79.25元\n燃气费余额：71.78元\n水费余额：104.67元",
+    "presentation": {}
+  },
+  {
+    "id": "S063",
+    "ids": [
+      "utility.summary.primary.updates"
+    ],
+    "raw": "示例东宅电费余额记录更新时间：2031-12-03 08:00:10\n燃气数据抓取时间：2031-12-03 08:06:10\n水务余额抓取时间：2031-12-03 08:02:10\n账单抓取时间：2031-12-03 08:03:10。",
+    "expected": "主住所数据更新时间\n\n示例东宅电费余额更新时间：2031-12-03 08:00:10\n燃气更新时间：2031-12-03 08:06:10\n水费余额更新时间：2031-12-03 08:02:10\n水费账单更新时间：2031-12-03 08:03:10",
+    "presentation": {}
+  },
+  {
+    "id": "S064",
+    "ids": [
+      "utility.summary.all.balances_all",
+      "utility.summary.all.debts_all",
+      "utility.summary.all.low_all"
+    ],
+    "raw": "全部账户 · 账户概况\n\n示例东宅电费：79.25元\n当前无欠费（按余额判断）；余额正常\n\n示例西宅电费：93.35元\n当前无欠费（按余额判断）；余额正常\n\n燃气费：71.78元\n当前无欠费；余额正常\n\n水费：104.67元\n当前无欠费；余额正常",
+    "expected": "全部账户概况\n\n示例东宅电费余额：79.25元\n示例西宅电费余额：93.35元\n燃气费余额：71.78元\n水费余额：104.67元",
+    "presentation": {}
+  },
+  {
+    "id": "S065",
+    "ids": [
+      "utility.summary.all.updates_all"
+    ],
+    "raw": "示例东宅电费余额记录更新时间：2031-12-03 08:00:10\n示例西宅电费余额记录更新时间：2031-12-03 08:01:10\n燃气数据抓取时间：2031-12-03 08:06:10\n水务余额抓取时间：2031-12-03 08:02:10\n账单抓取时间：2031-12-03 08:03:10。",
+    "expected": "全部账户数据更新时间\n\n示例东宅电费余额更新时间：2031-12-03 08:00:10\n示例西宅电费余额更新时间：2031-12-03 08:01:10\n燃气更新时间：2031-12-03 08:06:10\n水费余额更新时间：2031-12-03 08:02:10\n水费账单更新时间：2031-12-03 08:03:10",
+    "presentation": {}
+  },
+  {
+    "id": "S066",
+    "ids": [
+      "lights.all.total",
+      "lights.all.list_on",
+      "lights.all.list_off",
+      "lights.abnormal.offline"
+    ],
+    "raw": "灯光 · 全屋照明概况\n\n灯具总数：15组\n已开启：0组\n已关闭：15组\n\n已关闭灯具：\n客厅吸顶灯、客厅射灯、客厅灯带\n餐厅风扇灯、餐边柜灯带、主卧吸顶灯\n次卧吸顶灯、儿童房吸顶灯、玄关筒灯\n鞋柜灯带、过道筒灯、厨房筒灯\n卫生间平板灯、浴霸灯、晾衣架灯\n\n离线检查：暂未检测到不可用灯具。",
+    "expected": "全屋照明概况\n\n15组灯具均已关闭\n未发现异常灯具",
+    "presentation": {}
+  },
+  {
+    "id": "S067",
+    "ids": [
+      "lights.rooms.ke_ting.total",
+      "lights.rooms.ke_ting.list_on",
+      "lights.rooms.ke_ting.list_off",
+      "lights.rooms.ke_ting.offline"
+    ],
+    "raw": "客厅 · 照明状态\n\n灯具总数：3组\n已开启：0组\n已关闭：3组（客厅吸顶灯、客厅射灯、客厅灯带）\n离线检查：暂未检测到不可用灯具。",
+    "expected": "客厅照明状态\n\n3组灯具均已关闭\n未发现异常灯具",
+    "presentation": {}
+  },
+  {
+    "id": "S068",
+    "ids": [
+      "lights.rooms.ke_ting.offline",
+      "lights.rooms.ke_ting.abnormal"
+    ],
+    "raw": "客厅 · 灯光异常\n\n灯光异常：暂未检测到不可用灯具，所有灯具状态正常。",
+    "expected": "客厅灯光异常\n\n未发现异常灯具",
+    "presentation": {}
+  },
+  {
+    "id": "S069",
+    "ids": [
+      "lights.rooms.can_ting.total",
+      "lights.rooms.can_ting.list_on",
+      "lights.rooms.can_ting.list_off",
+      "lights.rooms.can_ting.offline"
+    ],
+    "raw": "餐厅 · 照明状态\n\n灯具总数：2组\n已开启：0组\n已关闭：2组（餐厅风扇灯、餐边柜灯带）\n离线检查：暂未检测到不可用灯具。",
+    "expected": "餐厅照明状态\n\n2组灯具均已关闭\n未发现异常灯具",
+    "presentation": {}
+  },
+  {
+    "id": "S070",
+    "ids": [
+      "lights.rooms.can_ting.offline",
+      "lights.rooms.can_ting.abnormal"
+    ],
+    "raw": "餐厅 · 灯光异常\n\n灯光异常：暂未检测到不可用灯具，所有灯具状态正常。",
+    "expected": "餐厅灯光异常\n\n未发现异常灯具",
+    "presentation": {}
+  },
+  {
+    "id": "S071",
+    "ids": [
+      "lights.rooms.zhu_wo.total",
+      "lights.rooms.zhu_wo.list_on",
+      "lights.rooms.zhu_wo.list_off",
+      "lights.rooms.zhu_wo.offline"
+    ],
+    "raw": "主卧 · 照明状态\n\n灯具总数：1组\n已开启：0组\n已关闭：1组（主卧吸顶灯）\n离线检查：暂未检测到不可用灯具。",
+    "expected": "主卧照明状态\n\n主卧吸顶灯：已关闭",
+    "presentation": {}
+  },
+  {
+    "id": "S072",
+    "ids": [
+      "lights.rooms.zhu_wo.offline",
+      "lights.rooms.zhu_wo.abnormal"
+    ],
+    "raw": "主卧 · 灯光异常\n\n灯光异常：暂未检测到不可用灯具，所有灯具状态正常。",
+    "expected": "主卧灯光异常\n\n未发现异常灯具",
+    "presentation": {}
+  },
+  {
+    "id": "S073",
+    "ids": [
+      "lights.rooms.ci_wo.total",
+      "lights.rooms.ci_wo.list_on",
+      "lights.rooms.ci_wo.list_off",
+      "lights.rooms.ci_wo.offline"
+    ],
+    "raw": "次卧 · 照明状态\n\n灯具总数：1组\n已开启：0组\n已关闭：1组（次卧吸顶灯）\n离线检查：暂未检测到不可用灯具。",
+    "expected": "次卧照明状态\n\n次卧吸顶灯：已关闭",
+    "presentation": {}
+  },
+  {
+    "id": "S074",
+    "ids": [
+      "lights.rooms.ci_wo.offline",
+      "lights.rooms.ci_wo.abnormal"
+    ],
+    "raw": "次卧 · 灯光异常\n\n灯光异常：暂未检测到不可用灯具，所有灯具状态正常。",
+    "expected": "次卧灯光异常\n\n未发现异常灯具",
+    "presentation": {}
+  },
+  {
+    "id": "S075",
+    "ids": [
+      "lights.rooms.er_tong_fang.total",
+      "lights.rooms.er_tong_fang.list_on",
+      "lights.rooms.er_tong_fang.list_off",
+      "lights.rooms.er_tong_fang.offline"
+    ],
+    "raw": "儿童房 · 照明状态\n\n灯具总数：1组\n已开启：0组\n已关闭：1组（儿童房吸顶灯）\n离线检查：暂未检测到不可用灯具。",
+    "expected": "儿童房照明状态\n\n儿童房吸顶灯：已关闭",
+    "presentation": {}
+  },
+  {
+    "id": "S076",
+    "ids": [
+      "lights.rooms.er_tong_fang.offline",
+      "lights.rooms.er_tong_fang.abnormal"
+    ],
+    "raw": "儿童房 · 灯光异常\n\n灯光异常：暂未检测到不可用灯具，所有灯具状态正常。",
+    "expected": "儿童房灯光异常\n\n未发现异常灯具",
+    "presentation": {}
+  },
+  {
+    "id": "S077",
+    "ids": [
+      "lights.rooms.xuan_guan.total",
+      "lights.rooms.xuan_guan.list_on",
+      "lights.rooms.xuan_guan.list_off",
+      "lights.rooms.xuan_guan.offline"
+    ],
+    "raw": "玄关 · 照明状态\n\n灯具总数：2组\n已开启：0组\n已关闭：2组（玄关筒灯、鞋柜灯带）\n离线检查：暂未检测到不可用灯具。",
+    "expected": "玄关照明状态\n\n2组灯具均已关闭\n未发现异常灯具",
+    "presentation": {}
+  },
+  {
+    "id": "S078",
+    "ids": [
+      "lights.rooms.xuan_guan.offline",
+      "lights.rooms.xuan_guan.abnormal"
+    ],
+    "raw": "玄关 · 灯光异常\n\n灯光异常：暂未检测到不可用灯具，所有灯具状态正常。",
+    "expected": "玄关灯光异常\n\n未发现异常灯具",
+    "presentation": {}
+  },
+  {
+    "id": "S079",
+    "ids": [
+      "lights.rooms.guo_dao.total",
+      "lights.rooms.guo_dao.list_on",
+      "lights.rooms.guo_dao.list_off",
+      "lights.rooms.guo_dao.offline"
+    ],
+    "raw": "过道 · 照明状态\n\n灯具总数：1组\n已开启：0组\n已关闭：1组（过道筒灯）\n离线检查：暂未检测到不可用灯具。",
+    "expected": "过道照明状态\n\n过道筒灯：已关闭",
+    "presentation": {}
+  },
+  {
+    "id": "S080",
+    "ids": [
+      "lights.rooms.guo_dao.offline",
+      "lights.rooms.guo_dao.abnormal"
+    ],
+    "raw": "过道 · 灯光异常\n\n灯光异常：暂未检测到不可用灯具，所有灯具状态正常。",
+    "expected": "过道灯光异常\n\n未发现异常灯具",
+    "presentation": {}
+  },
+  {
+    "id": "S081",
+    "ids": [
+      "lights.rooms.chu_fang.total",
+      "lights.rooms.chu_fang.list_on",
+      "lights.rooms.chu_fang.list_off",
+      "lights.rooms.chu_fang.offline"
+    ],
+    "raw": "厨房 · 照明状态\n\n灯具总数：1组\n已开启：0组\n已关闭：1组（厨房筒灯）\n离线检查：暂未检测到不可用灯具。",
+    "expected": "厨房照明状态\n\n厨房筒灯：已关闭",
+    "presentation": {}
+  },
+  {
+    "id": "S082",
+    "ids": [
+      "lights.rooms.chu_fang.offline",
+      "lights.rooms.chu_fang.abnormal"
+    ],
+    "raw": "厨房 · 灯光异常\n\n灯光异常：暂未检测到不可用灯具，所有灯具状态正常。",
+    "expected": "厨房灯光异常\n\n未发现异常灯具",
+    "presentation": {}
+  },
+  {
+    "id": "S083",
+    "ids": [
+      "lights.rooms.wei_sheng_jian.total",
+      "lights.rooms.wei_sheng_jian.list_on",
+      "lights.rooms.wei_sheng_jian.list_off",
+      "lights.rooms.wei_sheng_jian.offline"
+    ],
+    "raw": "卫生间 · 照明状态\n\n灯具总数：2组\n已开启：0组\n已关闭：2组（卫生间平板灯、浴霸灯）\n离线检查：暂未检测到不可用灯具。",
+    "expected": "卫生间照明状态\n\n2组灯具均已关闭\n未发现异常灯具",
+    "presentation": {}
+  },
+  {
+    "id": "S084",
+    "ids": [
+      "lights.rooms.wei_sheng_jian.offline",
+      "lights.rooms.wei_sheng_jian.abnormal"
+    ],
+    "raw": "卫生间 · 灯光异常\n\n灯光异常：暂未检测到不可用灯具，所有灯具状态正常。",
+    "expected": "卫生间灯光异常\n\n未发现异常灯具",
+    "presentation": {}
+  },
+  {
+    "id": "S085",
+    "ids": [
+      "lights.rooms.yang_tai.total",
+      "lights.rooms.yang_tai.list_on",
+      "lights.rooms.yang_tai.list_off",
+      "lights.rooms.yang_tai.offline"
+    ],
+    "raw": "阳台 · 照明状态\n\n灯具总数：1组\n已开启：0组\n已关闭：1组（晾衣架灯）\n离线检查：暂未检测到不可用灯具。",
+    "expected": "阳台照明状态\n\n晾衣架灯：已关闭",
+    "presentation": {}
+  },
+  {
+    "id": "S086",
+    "ids": [
+      "lights.rooms.yang_tai.offline",
+      "lights.rooms.yang_tai.abnormal"
+    ],
+    "raw": "阳台 · 灯光异常\n\n灯光异常：暂未检测到不可用灯具，所有灯具状态正常。",
+    "expected": "阳台灯光异常\n\n未发现异常灯具",
+    "presentation": {}
+  },
+  {
+    "id": "S087",
+    "ids": [
+      "lights.fixtures.living_ceiling.single_state"
+    ],
+    "raw": "客厅吸顶灯\n\n状态：已关闭。",
+    "expected": "客厅吸顶灯：已关闭",
+    "presentation": {}
+  },
+  {
+    "id": "S088",
+    "ids": [
+      "lights.fixtures.living_spot.single_state"
+    ],
+    "raw": "客厅射灯\n\n状态：已关闭。",
+    "expected": "客厅射灯：已关闭",
+    "presentation": {}
+  },
+  {
+    "id": "S089",
+    "ids": [
+      "lights.fixtures.living_strip.single_state"
+    ],
+    "raw": "客厅灯带\n\n状态：已关闭。",
+    "expected": "客厅灯带：已关闭",
+    "presentation": {}
+  },
+  {
+    "id": "S090",
+    "ids": [
+      "lights.fixtures.dining_fan.single_state",
+      "lights.fixtures.dining_fan.brightness",
+      "lights.fixtures.dining_fan.temperature"
+    ],
+    "raw": "餐厅风扇灯\n\n状态：已关闭。\n实时亮度、色温：灯具已关闭，无法获取。",
+    "expected": "餐厅风扇灯：已关闭",
+    "presentation": {}
+  },
+  {
+    "id": "S091",
+    "ids": [
+      "lights.fixtures.dining_strip.single_state",
+      "lights.fixtures.dining_strip.brightness",
+      "lights.fixtures.dining_strip.temperature"
+    ],
+    "raw": "餐边柜灯带\n\n状态：已关闭。\n实时亮度、色温：灯具已关闭，无法获取。",
+    "expected": "餐边柜灯带：已关闭",
+    "presentation": {}
+  },
+  {
+    "id": "S092",
+    "ids": [
+      "lights.fixtures.master_ceiling.single_state"
+    ],
+    "raw": "主卧吸顶灯\n\n状态：已关闭。",
+    "expected": "主卧吸顶灯：已关闭",
+    "presentation": {}
+  },
+  {
+    "id": "S093",
+    "ids": [
+      "lights.fixtures.secondary_ceiling.single_state"
+    ],
+    "raw": "次卧吸顶灯\n\n状态：已关闭。",
+    "expected": "次卧吸顶灯：已关闭",
+    "presentation": {}
+  },
+  {
+    "id": "S094",
+    "ids": [
+      "lights.fixtures.child_ceiling.single_state"
+    ],
+    "raw": "儿童房吸顶灯\n\n状态：已关闭。",
+    "expected": "儿童房吸顶灯：已关闭",
+    "presentation": {}
+  },
+  {
+    "id": "S095",
+    "ids": [
+      "lights.fixtures.entry_downlight.single_state"
+    ],
+    "raw": "玄关筒灯\n\n状态：已关闭。",
+    "expected": "玄关筒灯：已关闭",
+    "presentation": {}
+  },
+  {
+    "id": "S096",
+    "ids": [
+      "lights.fixtures.shoe_strip.single_state",
+      "lights.fixtures.shoe_strip.brightness",
+      "lights.fixtures.shoe_strip.temperature"
+    ],
+    "raw": "鞋柜灯带\n\n状态：已关闭。\n实时亮度、色温：灯具已关闭，无法获取。",
+    "expected": "鞋柜灯带：已关闭",
+    "presentation": {}
+  },
+  {
+    "id": "S097",
+    "ids": [
+      "lights.fixtures.hall_downlight.single_state"
+    ],
+    "raw": "过道筒灯\n\n状态：已关闭。",
+    "expected": "过道筒灯：已关闭",
+    "presentation": {}
+  },
+  {
+    "id": "S098",
+    "ids": [
+      "lights.fixtures.kitchen_downlight.single_state"
+    ],
+    "raw": "厨房筒灯\n\n状态：已关闭。",
+    "expected": "厨房筒灯：已关闭",
+    "presentation": {}
+  },
+  {
+    "id": "S099",
+    "ids": [
+      "lights.fixtures.bath_panel.single_state",
+      "lights.fixtures.bath_panel.brightness"
+    ],
+    "raw": "卫生间平板灯\n\n状态：已关闭。\n实时亮度：灯具已关闭，无法获取。",
+    "expected": "卫生间平板灯：已关闭",
+    "presentation": {}
+  },
+  {
+    "id": "S100",
+    "ids": [
+      "lights.fixtures.bath_heater.single_state",
+      "lights.fixtures.bath_heater.brightness"
+    ],
+    "raw": "浴霸灯\n\n状态：已关闭。\n实时亮度：灯具已关闭，无法获取。",
+    "expected": "浴霸灯：已关闭",
+    "presentation": {}
+  },
+  {
+    "id": "S101",
+    "ids": [
+      "lights.fixtures.airer.single_state",
+      "lights.fixtures.airer.brightness"
+    ],
+    "raw": "晾衣架灯\n\n状态：已关闭。\n实时亮度：灯具已关闭，无法获取。",
+    "expected": "晾衣架灯：已关闭",
+    "presentation": {}
+  },
+  {
+    "id": "S102",
+    "ids": [
+      "lights.abnormal.offline",
+      "lights.abnormal.abnormal"
+    ],
+    "raw": "灯光 · 灯光异常\n\n灯光异常：暂未检测到不可用灯具，所有灯具状态正常。",
+    "expected": "全屋灯光异常\n\n未发现异常灯具",
+    "presentation": {}
+  },
+  {
+    "id": "S103",
+    "ids": [
+      "appliance.washer.status",
+      "appliance.washer.power"
+    ],
+    "raw": "海尔洗衣机 · 当前洗衣进度\n\n已关机。",
+    "expected": "海尔洗衣机：已关机",
+    "presentation": {}
+  },
+  {
+    "id": "S104",
+    "ids": [
+      "appliance.washer.temp",
+      "appliance.washer.spin",
+      "appliance.washer.rinse"
+    ],
+    "raw": "海尔洗衣机 · 洗涤参数\n\n已关机，无法确认当前数据。",
+    "expected": "海尔洗衣机：已关机\n洗涤参数暂不可用",
+    "presentation": {}
+  },
+  {
+    "id": "S105",
+    "ids": [
+      "appliance.washer.door",
+      "appliance.washer.lock",
+      "appliance.washer.child"
+    ],
+    "raw": "海尔洗衣机 · 筒门及锁状态\n\n已关机，无法确认当前数据。",
+    "expected": "海尔洗衣机：已关机\n筒门及锁状态暂无法确认",
+    "presentation": {}
+  },
+  {
+    "id": "S106",
+    "ids": [
+      "appliance.washer.detergent",
+      "appliance.washer.softener"
+    ],
+    "raw": "海尔洗衣机 · 洗涤剂余量\n\n已关机，无法确认当前数据。",
+    "expected": "海尔洗衣机：已关机\n洗涤剂、柔顺剂余量暂无法确认",
+    "presentation": {}
+  },
+  {
+    "id": "S107",
+    "ids": [
+      "appliance.washer.water",
+      "appliance.washer.energy",
+      "appliance.washer.totalwater",
+      "appliance.washer.totalenergy",
+      "appliance.washer.cycles"
+    ],
+    "raw": "海尔洗衣机 · 用水用电统计\n\n已关机，无法确认当前数据。\n设备报告累计用水：41574升。\n设备报告累计用电：216.72度。\n设备报告累计洗涤周期：653次。",
+    "expected": "海尔洗衣机用水用电统计\n\n已关机，本次周期数据暂不可用\n\n设备累计用水：41574升\n设备累计用电：216.72度\n累计洗涤周期：653次",
+    "presentation": {}
+  },
+  {
+    "id": "S108",
+    "ids": [
+      "appliance.washer.fault"
+    ],
+    "raw": "海尔洗衣机已关机，无法确认当前数据。",
+    "expected": "海尔洗衣机：已关机\n关机时无法确认故障状态",
+    "presentation": {}
+  },
+  {
+    "id": "S109",
+    "ids": [
+      "appliance.ac.all.status",
+      "appliance.ac.all.count",
+      "appliance.ac.all.temp",
+      "appliance.ac.all.target"
+    ],
+    "raw": "空调 · 全部空调\n\n家里已确认开启的空调有0台。\n\n主卧空调\n状态：已关闭\n设备报告室温：25.9℃\n\n次卧空调\n状态：已关闭\n设备报告室温：27℃\n\n空调关闭时无当前运行参数，设备报告室温可能未实时刷新。",
+    "expected": "全部空调\n\n2台空调均已关闭\n\n最近上报室温\n主卧：25.9℃\n次卧：27℃\n\n关闭时室温可能未实时刷新",
+    "presentation": {}
+  },
+  {
+    "id": "S110",
+    "ids": [
+      "appliance.ac.master.status",
+      "appliance.ac.master.temp"
+    ],
+    "raw": "主卧空调 · 运行状态\n\n已关闭。\n设备报告室温：25.9℃（空调已关闭，读数可能未实时刷新）。",
+    "expected": "主卧空调：已关闭\n最近上报室温：25.9℃（可能未实时刷新）",
+    "presentation": {}
+  },
+  {
+    "id": "S111",
+    "ids": [
+      "appliance.ac.master.status"
+    ],
+    "raw": "主卧空调 · 运行参数\n\n已关闭。",
+    "expected": "主卧空调：已关闭",
+    "presentation": {}
+  },
+  {
+    "id": "S112",
+    "ids": [
+      "appliance.ac.secondary.status",
+      "appliance.ac.secondary.temp"
+    ],
+    "raw": "次卧空调 · 运行状态\n\n已关闭。\n设备报告室温：27℃（空调已关闭，读数可能未实时刷新）。",
+    "expected": "次卧空调：已关闭\n最近上报室温：27℃（可能未实时刷新）",
+    "presentation": {}
+  },
+  {
+    "id": "S113",
+    "ids": [
+      "appliance.ac.secondary.status"
+    ],
+    "raw": "次卧空调 · 运行参数\n\n已关闭。",
+    "expected": "次卧空调：已关闭",
+    "presentation": {}
+  },
+  {
+    "id": "S114",
+    "ids": [
+      "appliance.bath.status",
+      "appliance.bath.mode"
+    ],
+    "raw": "米家浴霸 · 当前运行状态\n\n照明已关闭\n暖风已关闭\n换气已关闭\n吹风已关闭\n设备报告模式：待机。",
+    "expected": "米家浴霸：待机\n\n照明、暖风、换气、吹风均已关闭",
+    "presentation": {}
+  },
+  {
+    "id": "S115",
+    "ids": [
+      "appliance.bath.heat",
+      "appliance.bath.heatlevel",
+      "appliance.bath.temp",
+      "appliance.bath.target"
+    ],
+    "raw": "米家浴霸 · 取暖及温度\n\n暖风：已关闭。\n暖风档位：未运行。\n设备报告温度：22℃（非独立实时室温）。\n取暖设定温度：暖风未开启。\n\n覆盖限制适用于：浴霸当前温度是多少；浴霸设定温度是多少。\n仅反映当前可用的已绑定数据；未配置或不可用的项目不代表正常。",
+    "expected": "浴霸取暖及温度\n\n暖风：已关闭\n设备温度：22℃\n\n温度为浴霸上报值，非独立实时室温",
+    "presentation": {}
+  },
+  {
+    "id": "S116",
+    "ids": [
+      "appliance.bath.vent",
+      "appliance.bath.ventlevel",
+      "appliance.bath.blow",
+      "appliance.bath.blowlevel"
+    ],
+    "raw": "米家浴霸 · 通风及吹风\n\n换气：已关闭。\n换气档位：未运行。\n吹风：已关闭。\n吹风档位：未运行。\n仅反映当前可用的已绑定数据；未配置或不可用的项目不代表正常。",
+    "expected": "浴霸通风及吹风\n\n换气、吹风均已关闭",
+    "presentation": {}
+  },
+  {
+    "id": "S117",
+    "ids": [
+      "appliance.bath.sterilize",
+      "appliance.bath.steriletime"
+    ],
+    "raw": "米家浴霸 · 杀菌状态\n\n杀菌状态：待机。\n杀菌剩余时间：当前未在杀菌。",
+    "expected": "浴霸杀菌：待机",
+    "presentation": {}
+  },
+  {
+    "id": "S118",
+    "ids": [
+      "appliance.bath.lightremain",
+      "appliance.bath.heatremain"
+    ],
+    "raw": "米家浴霸 · 延时关闭\n\n照明延时关闭：未启用。\n浴霸延时关闭：未启用。",
+    "expected": "浴霸延时关闭\n\n照明、浴霸均未启用延时关闭",
+    "presentation": {}
+  },
+  {
+    "id": "S119",
+    "ids": [
+      "appliance.bath.fault"
+    ],
+    "raw": "米家浴霸故障：设备未报告故障。",
+    "expected": "米家浴霸：未报告故障",
+    "presentation": {}
+  },
+  {
+    "id": "S120",
+    "ids": [
+      "appliance.airer.status",
+      "appliance.airer.position",
+      "appliance.airer.limits",
+      "appliance.airer.light",
+      "appliance.airer.fault"
+    ],
+    "raw": "米家晾衣机\n\n已升至设置的上限位（10%），电机已停止。\n最近上报位置：10%。\n行程限位：上限位10%，下限位100%。\n照明：已关闭。\n故障：设备未报告故障。",
+    "expected": "米家晾衣机\n\n状态：已升至上限位\n电机：已停止\n最近上报位置：10%\n上限位：10%\n下限位：100%\n照明：已关闭\n未报告故障",
+    "presentation": {}
+  },
+  {
+    "id": "S121",
+    "ids": [
+      "appliance.fan.status",
+      "appliance.fan.light"
+    ],
+    "raw": "餐厅风扇\n\n已关闭。\n照明：已关闭。",
+    "expected": "餐厅风扇\n\n风扇：已关闭\n照明：已关闭",
+    "presentation": {}
+  },
+  {
+    "id": "S122",
+    "ids": [
+      "appliance.purifier.status",
+      "appliance.purifier.holiday",
+      "appliance.purifier.mode"
+    ],
+    "raw": "米家净水器 · 当前运行状态\n\n待机中。\n假期模式：已开启。\n出水模式：默认。",
+    "expected": "米家净水器：待机\n假期模式：已开启\n出水模式：默认",
+    "presentation": {}
+  },
+  {
+    "id": "S123",
+    "ids": [
+      "appliance.purifier.filters",
+      "appliance.purifier.days",
+      "appliance.purifier.replace"
+    ],
+    "raw": "米家净水器 · 滤芯健康\n\nPPC滤芯：剩余90%，设备估计剩余721天\n当前未达更换提醒阈值\n\nRO滤芯：剩余96%，设备估计剩余2494天\n当前未达更换提醒阈值",
+    "expected": "净水器滤芯健康\n\nPPC滤芯：剩余90%（预计721天）\n\nRO滤芯：剩余96%（预计2494天）",
+    "presentation": {}
+  },
+  {
+    "id": "S124",
+    "ids": [
+      "appliance.purifier.tds",
+      "appliance.purifier.temp"
+    ],
+    "raw": "米家净水器 · 水质及水温\n\n设备报告出水TDS：7.0（TDS不能单独判断饮水安全）。\n设备报告水温：20℃。",
+    "expected": "净水器水质及水温\n\n出水TDS：7.0\n水温：20℃\n（设备上报；TDS不能单独判断饮水安全）",
+    "presentation": {}
+  },
+  {
+    "id": "S125",
+    "ids": [
+      "appliance.purifier.volume",
+      "appliance.purifier.duration"
+    ],
+    "raw": "米家净水器 · 最近制水记录\n\n最近上报制水量：420毫升。\n最近上报制水时间：3秒。",
+    "expected": "净水器最近制水记录\n\n制水量：420毫升\n制水耗时：3秒\n（最近上报记录）",
+    "presentation": {}
+  },
+  {
+    "id": "S126",
+    "ids": [
+      "appliance.purifier.fault"
+    ],
+    "raw": "米家净水器故障：设备未报告故障。",
+    "expected": "米家净水器：未报告故障",
+    "presentation": {}
+  },
+  {
+    "id": "S127",
+    "ids": [
+      "home.overview.overview_all",
+      "home.overview.apps_on_all"
+    ],
+    "raw": "全屋概况\n\n家庭成员\n家庭Wi-Fi：1位成员的设备已连接：成员甲；1位未连接：成员乙；状态无法确认：成员丙；未配置：成员丁。Wi-Fi仅供在家判断参考。\n\n门锁\n入户门锁：状态无法确认；最近一次事件为上锁（历史记录，不代表当前状态）。\n\n灯光\n15组灯光均已关闭。\n\n家电\n已监测家电运行：无；热水器燃烧状态未统计。\n已确认开启或运行的项目：燃气热水器已开启（不代表燃烧中）；不含灯光、窗帘。\n\n室内环境\n3个有效监测区域平均温度：22.5℃。3个有效监测区域平均湿度：72.3%。\n\n安全及异常\n未确认到异常，但部分项目无法核实；数据不可用：入户门锁。未监测窗户、实时烟雾和燃气泄漏；洗衣机关机时不判断故障。\n仅反映当前可用的已绑定数据；未配置或不可用的项目不代表正常。",
+    "expected": "全屋概况\n\n家庭成员\n已连接（1人）：成员甲\n未连接（1人）：成员乙\n状态未知（1人）：成员丙\n未配置（1人）：成员丁\n以上为家庭 Wi-Fi 连接状态\n\n门锁\n当前状态：未知\n最近记录：上锁（不代表当前状态）\n\n灯光\n15组灯具均已关闭\n\n家电\n正在运行：未确认有设备运行\n已开启：燃气热水器（不代表燃烧中）\n不含灯光、窗帘；未统计热水器燃烧状态\n\n室内环境\n平均温度：22.5℃\n平均湿度：72.3%\n\n安全及异常\n暂未确认到异常\n无法确认：入户门锁\n未监测：窗户、实时烟雾、燃气泄漏\n洗衣机关机时不判断故障",
+    "presentation": {}
+  },
+  {
+    "id": "S128",
+    "ids": [
+      "home.family.family_all"
+    ],
+    "raw": "家庭Wi-Fi：1位成员的设备已连接：成员甲；1位未连接：成员乙；状态无法确认：成员丙；未配置：成员丁。Wi-Fi仅供在家判断参考。\n仅反映当前可用的已绑定数据；未配置或不可用的项目不代表正常。",
+    "expected": "家庭成员\n\n已连接（1人）：成员甲\n未连接（1人）：成员乙\n状态未知（1人）：成员丙\n未配置（1人）：成员丁\n\n以上为家庭 Wi-Fi 连接状态",
+    "presentation": {}
+  },
+  {
+    "id": "S129",
+    "ids": [
+      "home.env.env_all",
+      "home.env.temp_max_all",
+      "home.env.temp_min_all",
+      "home.env.hum_max_all",
+      "home.env.hum_min_all"
+    ],
+    "raw": "环境温湿度 · 全屋环境\n\n主卧：22.4℃ / 70%\n次卧：22.4℃ / 71%\n客餐厅：22.8℃ / 76%\n\n平均温度：22.5℃（3个有效监测区域）\n平均湿度：72.3%（3个有效监测区域）\n\n最高温度（有效区域）：客餐厅 22.8℃\n最低温度（有效区域）：主卧、次卧 22.4℃\n最高湿度（有效区域）：客餐厅 76%\n最低湿度（有效区域）：主卧 70%",
+    "expected": "全屋环境温湿度\n\n主卧：22.4℃ / 70%\n次卧：22.4℃ / 71%\n客餐厅：22.8℃ / 76%\n\n平均温度：22.5℃\n平均湿度：72.3%\n\n最高温度：客餐厅 22.8℃\n最低温度：主卧、次卧 22.4℃\n最高湿度：客餐厅 76%\n最低湿度：主卧 70%",
+    "presentation": {}
+  },
+  {
+    "id": "S130",
+    "ids": [
+      "home.env.master.room_env_master"
+    ],
+    "raw": "主卧温度：22.4℃，主卧湿度：70%。",
+    "expected": "主卧温湿度\n\n温度：22.4℃\n湿度：70%",
+    "presentation": {}
+  },
+  {
+    "id": "S131",
+    "ids": [
+      "home.env.secondary.room_env_secondary"
+    ],
+    "raw": "次卧温度：22.4℃，次卧湿度：71%。",
+    "expected": "次卧温湿度\n\n温度：22.4℃\n湿度：71%",
+    "presentation": {}
+  },
+  {
+    "id": "S132",
+    "ids": [
+      "home.env.living_dining.room_env_living_dining"
+    ],
+    "raw": "客餐厅温度：22.8℃，客餐厅湿度：76%。",
+    "expected": "客餐厅温湿度\n\n温度：22.8℃\n湿度：76%",
+    "presentation": {}
+  },
+  {
+    "id": "S133",
+    "ids": [
+      "home.env.bathroom.temp_bathroom"
+    ],
+    "raw": "卫生间浴霸报告温度：22℃（非独立实时室温）。",
+    "expected": "卫生间温度：22℃\n（浴霸上报，非独立实时室温）",
+    "presentation": {}
+  },
+  {
+    "id": "S134",
+    "ids": [
+      "home.presence.presence_all_all",
+      "home.presence.lux_all_all",
+      "home.presence.lux_max_all",
+      "home.presence.lux_min_all"
+    ],
+    "raw": "人体感应及光照 · 全屋感应概况\n\n玄关：未检测到人体 · 28 lx\n客厅：未检测到人体 · 626 lx\n阳台：检测到人体 · 1248 lx\n厨房：未检测到人体 · 20 lx\n卫生间：未检测到人体 · 54 lx\n\n最高光照（有效区域）：阳台 1248 lx\n最低光照（有效区域）：厨房 20 lx",
+    "expected": "全屋感应概况\n\n玄关：28 lx\n客厅：626 lx\n阳台：1248 lx · 有人\n厨房：20 lx\n卫生间：54 lx\n\n最高光照：阳台 1248 lx\n最低光照：厨房 20 lx",
+    "presentation": {}
+  },
+  {
+    "id": "S135",
+    "ids": [
+      "home.presence.entry.presence_entry",
+      "home.presence.entry.lux_entry",
+      "home.presence.entry.duration_entry"
+    ],
+    "raw": "人体感应及光照 · 玄关\n\n玄关：未检测到人体。\n玄关：未检测到人体，设备报告已持续11分钟。\n仅反映当前可用的已绑定数据；未配置或不可用的项目不代表正常。\n玄关光照度：28 lx。",
+    "expected": "玄关感应及光照\n\n光照度：28 lx\n人体感应：无人\n已持续：11分钟\n仅反映可用的已绑定数据",
+    "presentation": {}
+  },
+  {
+    "id": "S136",
+    "ids": [
+      "home.presence.living.presence_living",
+      "home.presence.living.lux_living"
+    ],
+    "raw": "人体感应及光照 · 客厅\n\n客厅：未检测到人体。\n客厅光照度：626 lx。",
+    "expected": "客厅感应及光照\n\n光照度：626 lx\n人体感应：无人",
+    "presentation": {}
+  },
+  {
+    "id": "S137",
+    "ids": [
+      "home.presence.balcony.presence_balcony",
+      "home.presence.balcony.lux_balcony",
+      "home.presence.balcony.duration_balcony"
+    ],
+    "raw": "人体感应及光照 · 阳台\n\n阳台：检测到人体。\n阳台：检测到人体，持续时间数据不可用。\n仅反映当前可用的已绑定数据；未配置或不可用的项目不代表正常。\n阳台光照度：1248 lx。",
+    "expected": "阳台感应及光照\n\n光照度：1248 lx\n人体感应：有人\n持续时间：暂不可用",
+    "presentation": {}
+  },
+  {
+    "id": "S138",
+    "ids": [
+      "home.presence.kitchen.presence_kitchen",
+      "home.presence.kitchen.lux_kitchen"
+    ],
+    "raw": "人体感应及光照 · 厨房\n\n厨房：未检测到人体。\n厨房光照度：20 lx。",
+    "expected": "厨房感应及光照\n\n光照度：20 lx\n人体感应：无人",
+    "presentation": {}
+  },
+  {
+    "id": "S139",
+    "ids": [
+      "home.presence.bathroom.presence_bathroom",
+      "home.presence.bathroom.lux_bathroom",
+      "home.presence.bathroom.duration_bathroom"
+    ],
+    "raw": "人体感应及光照 · 卫生间\n\n卫生间：未检测到人体，设备报告已持续197分钟。\n卫生间光照度：54 lx。",
+    "expected": "卫生间感应及光照\n\n光照度：54 lx\n人体感应：无人\n已持续：3小时17分钟",
+    "presentation": {}
+  },
+  {
+    "id": "S140",
+    "ids": [
+      "home.access.door.door_all",
+      "home.access.door.lock_all",
+      "home.access.door.deadbolt_all",
+      "home.access.door.childlock_all"
+    ],
+    "raw": "门锁及窗帘 · 入户门状态\n\n入户门：状态无法确认。\n入户门锁：状态无法确认；最近一次事件为上锁（历史记录，不代表当前状态）。\n门锁反锁：状态无法确认。\n门锁童锁：状态无法确认。\n\n仅反映当前可用的已绑定数据；未配置或不可用的项目不代表正常。",
+    "expected": "入户门状态\n\n入户门、门锁、反锁、童锁状态均未知\n\n最近门锁记录：上锁\n（不代表当前状态）",
+    "presentation": {}
+  },
+  {
+    "id": "S141",
+    "ids": [
+      "home.access.curtains.curtain_pos_master",
+      "home.access.curtains.curtain_pos_secondary",
+      "home.access.curtains.curtain_pos_living_dining"
+    ],
+    "raw": "门锁及窗帘 · 全屋窗帘\n\n主卧窗帘：打开，设备报告开合位置100%。\n次卧窗帘：打开，设备报告开合位置100%。\n客餐厅窗帘：打开，设备报告开合位置100%。",
+    "expected": "全屋窗帘\n\n3组窗帘均已打开（100%）",
+    "presentation": {}
+  },
+  {
+    "id": "S142",
+    "ids": [
+      "home.safety.alerts_all"
+    ],
+    "raw": "未确认到异常，但部分项目无法核实；数据不可用：入户门锁。未监测窗户、实时烟雾和燃气泄漏；洗衣机关机时不判断故障。\n仅反映当前可用的已绑定数据；未配置或不可用的项目不代表正常。",
+    "expected": "家庭异常概况\n\n暂未确认到异常\n\n无法确认：入户门锁\n未监测：窗户、实时烟雾、燃气泄漏\n洗衣机关机时不判断故障",
+    "presentation": {}
+  },
+  {
+    "id": "S143",
+    "ids": [
+      "home.safety.water_all_all"
+    ],
+    "raw": "厨房：未检测到浸水\n阳台：未检测到浸水。",
+    "expected": "水浸检测\n\n厨房、阳台均未检测到浸水",
+    "presentation": {}
+  },
+  {
+    "id": "S144",
+    "ids": [
+      "home.safety.safety_all"
+    ],
+    "raw": "未确认到异常，但部分项目无法核实；数据不可用：入户门锁。未监测窗户、实时烟雾和燃气泄漏；洗衣机关机时不判断故障。\n仅反映当前可用的已绑定数据；未配置或不可用的项目不代表正常。",
+    "expected": "安全报警\n\n暂未确认到异常\n\n无法确认：入户门锁\n未监测：窗户、实时烟雾、燃气泄漏\n洗衣机关机时不判断故障",
+    "presentation": {}
+  },
+  {
+    "id": "S145",
+    "ids": [
+      "home.safety.faults_all"
+    ],
+    "raw": "已监测设备未报告故障。洗衣机提示不代表完整故障诊断，关机时不判断故障。",
+    "expected": "设备故障\n\n已监测设备未报告故障\n洗衣机关机时不判断故障；设备提示不代表完整故障诊断",
+    "presentation": {}
+  },
+  {
+    "id": "S146",
+    "ids": [
+      "home.battery.battery_low_all"
+    ],
+    "raw": "暂无电量低于20%的智能家居设备。",
+    "expected": "低电量设备\n\n暂无电量低于20%的设备",
+    "presentation": {}
+  },
+  {
+    "id": "S147",
+    "ids": [
+      "home.battery.batteries_all"
+    ],
+    "raw": "玄关人体传感器：62%\n客厅人体传感器：100%\n阳台人体传感器：100%\n厨房人体传感器：100%\n厨房水浸卫士：51%\n阳台水浸传感器：95%\n马桶盖传感器：100%\n主卧温湿度计：100%\n次卧温湿度计：100%\n客餐厅温湿度计：100%\n门锁主电池：99%\n门锁猫眼电池：20%。",
+    "expected": "全部设备电量\n\n门锁电池\n主电池：99%\n猫眼电池：20%\n\n人体传感器\n玄关：62%\n客厅：100%\n阳台：100%\n厨房：100%\n\n温湿度计\n主卧：100%\n次卧：100%\n客餐厅：100%\n\n其他传感器\n厨房水浸卫士：51%\n阳台水浸传感器：95%\n马桶盖传感器：100%",
+    "presentation": {}
+  },
+  {
+    "id": "S148",
+    "ids": [
+      "home.devices.lid_all"
+    ],
+    "raw": "马桶盖：打开。",
+    "expected": "马桶盖：已打开",
+    "presentation": {}
+  },
+  {
+    "id": "S149",
+    "ids": [
+      "home.devices.heater_all"
+    ],
+    "raw": "燃气热水器：已开启（不代表燃烧中）。",
+    "expected": "燃气热水器：已开启（不代表燃烧中）",
+    "presentation": {}
+  },
+  {
+    "id": "F01",
+    "ids": [],
+    "query": "exit",
+    "raw": "已退出查询菜单。",
+    "expected": "已退出查询菜单。",
+    "presentation": {}
+  },
+  {
+    "id": "F02",
+    "ids": [
+      "utility.electric.j.basic.balance"
+    ],
+    "query": "示例东宅电费余额",
+    "raw": "示例东宅电费余额：79.25元。",
+    "expected": "示例东宅电费余额：79.25元\n更新时间：2031-12-03 08:00:10",
+    "presentation": {
+      "utility.electric.j.basic.balance": {
+        "balance_update": "2031-12-03 08:00:10"
+      }
+    }
+  },
+  {
+    "id": "F03",
+    "ids": [
+      "utility.electric.l.basic.balance"
+    ],
+    "query": "那示例西宅呢",
+    "raw": "示例西宅电费余额：93.35元。",
+    "expected": "示例西宅电费余额：93.35元\n更新时间：2031-12-03 08:01:10",
+    "presentation": {
+      "utility.electric.l.basic.balance": {
+        "balance_update": "2031-12-03 08:01:10"
+      }
+    }
+  },
+  {
+    "id": "F04",
+    "ids": [
+      "utility.electric.j.basic.balance"
+    ],
+    "query": "另一个账户呢",
+    "raw": "示例东宅电费余额：79.25元。",
+    "expected": "示例东宅电费余额：79.25元\n更新时间：2031-12-03 08:00:10",
+    "presentation": {
+      "utility.electric.j.basic.balance": {
+        "balance_update": "2031-12-03 08:00:10"
+      }
+    }
+  },
+  {
+    "id": "F05",
+    "ids": [
+      "utility.electric.l.basic.balance"
+    ],
+    "query": "示例西宅电费余额",
+    "raw": "示例西宅电费余额：93.35元。",
+    "expected": "示例西宅电费余额：93.35元\n更新时间：2031-12-03 08:01:10",
+    "presentation": {
+      "utility.electric.l.basic.balance": {
+        "balance_update": "2031-12-03 08:01:10"
+      }
+    }
+  },
+  {
+    "id": "F06",
+    "ids": [
+      "utility.electric.l.basic.balance"
+    ],
+    "query": "另一个账户呢",
+    "raw": "示例西宅电费余额：93.35元。",
+    "expected": "示例西宅电费余额：93.35元\n更新时间：2031-12-03 08:01:10",
+    "presentation": {
+      "utility.electric.l.basic.balance": {
+        "balance_update": "2031-12-03 08:01:10"
+      }
+    }
+  },
+  {
+    "id": "F07",
+    "ids": [
+      "utility.electric.j.basic.balance"
+    ],
+    "query": "另一个账户呢",
+    "raw": "示例东宅电费余额：79.25元。",
+    "expected": "示例东宅电费余额：79.25元\n更新时间：2031-12-03 08:00:10",
+    "presentation": {
+      "utility.electric.j.basic.balance": {
+        "balance_update": "2031-12-03 08:00:10"
+      }
+    }
+  },
+  {
+    "id": "F08",
+    "ids": [
+      "utility.electric.j.history.h_month_cost.h_month_cost_explicit"
+    ],
+    "query": "示例东宅2031年10月电费",
+    "raw": "示例东宅2031年10月电费：131.95元（月度账单）。",
+    "expected": "示例东宅2031年10月电费：131.95元",
+    "presentation": {}
+  },
+  {
+    "id": "F09",
+    "ids": [
+      "utility.electric.l.history.h_month_cost.h_month_cost_explicit"
+    ],
+    "query": "那示例西宅呢",
+    "raw": "示例西宅2031年10月电费：17.95元（月度账单）。",
+    "expected": "示例西宅2031年10月电费：17.95元",
+    "presentation": {}
+  },
+  {
+    "id": "F10",
+    "ids": [
+      "utility.electric.j.history.h_month_cost.h_month_cost_explicit"
+    ],
+    "query": "另一个账户呢",
+    "raw": "示例东宅2031年10月电费：131.95元（月度账单）。",
+    "expected": "示例东宅2031年10月电费：131.95元",
+    "presentation": {}
+  },
+  {
+    "id": "F11",
+    "ids": [
+      "utility.electric.j.history.h_month_cost.h_month_cost_explicit"
+    ],
+    "query": "那2031年11月呢",
+    "raw": "示例东宅2031年11月电费：123.34元（月度账单）。",
+    "expected": "示例东宅2031年11月电费：123.34元",
+    "presentation": {}
+  },
+  {
+    "id": "F12",
+    "ids": [
+      "utility.electric.l.history.h_month_cost.h_month_cost_explicit"
+    ],
+    "query": "那示例西宅呢",
+    "raw": "示例西宅2031年11月电费：17.95元（月度账单）。",
+    "expected": "示例西宅2031年11月电费：17.95元",
+    "presentation": {}
+  },
+  {
+    "id": "F13",
+    "ids": [
+      "utility.electric.l.history.h_month_usage.h_month_usage_explicit"
+    ],
+    "query": "那2031年10月用电量呢",
+    "raw": "示例西宅2031年10月用电量：24度（月度账单）。",
+    "expected": "示例西宅2031年10月用电量：24度",
+    "presentation": {}
+  },
+  {
+    "id": "F14",
+    "ids": [
+      "utility.electric.j.history.h_month_usage.h_month_usage_explicit"
+    ],
+    "query": "那示例东宅呢",
+    "raw": "示例东宅2031年10月用电量：420度（月度账单）。",
+    "expected": "示例东宅2031年10月用电量：420度",
+    "presentation": {}
+  },
+  {
+    "id": "F15",
+    "ids": [
+      "utility.electric.j.history.h_month_cost.h_month_cost_explicit"
+    ],
+    "query": "那电费呢",
+    "raw": "示例东宅2031年10月电费：131.95元（月度账单）。",
+    "expected": "示例东宅2031年10月电费：131.95元",
+    "presentation": {}
+  },
+  {
+    "id": "F16",
+    "ids": [],
+    "query": "那2031年11月呢",
+    "raw": "请补充查询对象或账期，当前没有足够的本地查询上下文。",
+    "expected": "请说明要查询的对象或账期。",
+    "presentation": {}
+  },
+  {
+    "id": "F17",
+    "ids": [],
+    "query": "那2031年13月呢",
+    "raw": "查询日期无效，请检查年月日。",
+    "expected": "月份无效，请重新输入。",
+    "presentation": {}
+  },
+  {
+    "id": "F18",
+    "ids": [],
+    "query": "那示例西宅呢",
+    "raw": "查询上下文已失效，请补充查询对象，或发送 help。",
+    "expected": "请重新说明要查询的内容，或发送 help 查看菜单。",
+    "presentation": {}
+  },
+  {
+    "id": "F19",
+    "ids": [],
+    "query": "exit",
+    "raw": "已退出查询菜单。",
+    "expected": "已退出查询菜单。",
+    "presentation": {}
+  },
+  {
+    "id": "F20",
+    "ids": [],
+    "query": "那示例西宅呢",
+    "raw": "查询上下文已失效，请补充查询对象，或发送 help。",
+    "expected": "请重新说明要查询的内容，或发送 help 查看菜单。",
+    "presentation": {}
+  },
+  {
+    "id": "F21",
+    "ids": [
+      "utility.electric.j.basic.year_usage"
+    ],
+    "query": "示例东宅年度用电量",
+    "raw": "示例东宅年度用电量：3792度（数据所属年份：2031）。",
+    "expected": "示例东宅2031年累计用电：3792度",
+    "presentation": {}
+  },
+  {
+    "id": "F22",
+    "ids": [
+      "utility.electric.j.basic.year_cost"
+    ],
+    "query": "示例东宅年度电费",
+    "raw": "示例东宅年度电费：1105.48元（数据所属年份：2031）。",
+    "expected": "示例东宅2031年累计电费：1105.48元",
+    "presentation": {}
+  },
+  {
+    "id": "F23",
+    "ids": [
+      "utility.electric.l.basic.year_usage"
+    ],
+    "query": "示例西宅年度用电量",
+    "raw": "示例西宅年度用电量：1386度（数据所属年份：2031）。",
+    "expected": "示例西宅2031年累计用电：1386度",
+    "presentation": {}
+  },
+  {
+    "id": "F24",
+    "ids": [
+      "utility.electric.l.basic.year_cost"
+    ],
+    "query": "示例西宅年度电费",
+    "raw": "示例西宅年度电费：402.55元（数据所属年份：2031）。",
+    "expected": "示例西宅2031年累计电费：402.55元",
+    "presentation": {}
+  },
+  {
+    "id": "F25",
+    "ids": [],
+    "query": "示例东宅近三个月电费",
+    "raw": "这条家庭实时查询尚未匹配已注册的查询能力，无法确认实际数据。请明确设备、账户和查询项目，或发送 help。",
+    "expected": "暂不支持该查询。\n发送 help 查看支持的查询项目。",
+    "presentation": {}
+  },
+  {
+    "id": "F26",
+    "ids": [],
+    "query": "电视使用次数",
+    "raw": "这条家庭实时查询尚未匹配已注册的查询能力，无法确认实际数据。请明确设备、账户和查询项目，或发送 help。",
+    "expected": "暂不支持该查询。\n发送 help 查看支持的查询项目。",
+    "presentation": {}
+  },
+  {
+    "id": "F27",
+    "ids": [],
+    "query": "打开虚构的Nexora验收设备",
+    "raw": "Nexora 仅支持只读查询，不执行设备控制。",
+    "expected": "Nexora 目前仅支持查询，暂不支持设备控制。",
+    "presentation": {}
+  },
+  {
+    "id": "F28",
+    "ids": [],
+    "query": "help",
+    "raw": "Nexora · 智能家庭助手\n\n1. ⚡ 水电气\n2. 💡 灯光\n3. 🔌 家电\n4. 🏠 全屋状态\n\n回复数字选择，help 返回主菜单，exit 退出菜单。",
+    "expected": "Nexora · 智能家庭助手\n\n1. ⚡ 水电气\n2. 💡 灯光\n3. 🤖 家电\n4. 🏠 全屋状态\n\n回复数字选择，help 返回主菜单，exit 退出菜单。",
+    "presentation": {}
+  },
+  {
+    "id": "F29",
+    "ids": [],
+    "query": "exit",
+    "raw": "已退出查询菜单。",
+    "expected": "已退出查询菜单。",
+    "presentation": {}
+  },
+  {
+    "id": "B01",
+    "ids": [
+      "utility.electric.j.history.h_month_cost.h_month_cost_explicit"
+    ],
+    "query": "示例东宅2031年1月电费",
+    "raw": "示例东宅2031年1月电费：87.70元（月度账单）。",
+    "expected": "示例东宅2031年1月电费：87.70元",
+    "presentation": {}
+  },
+  {
+    "id": "B02",
+    "ids": [
+      "utility.electric.l.history.h_month_cost.h_month_cost_explicit"
+    ],
+    "query": "示例西宅2031年1月电费",
+    "raw": "示例西宅2031年1月电费：159.55元（月度账单）。",
+    "expected": "示例西宅2031年1月电费：159.55元",
+    "presentation": {}
+  },
+  {
+    "id": "B03",
+    "ids": [
+      "utility.gas.history.h_month_cost.h_month_cost_explicit"
+    ],
+    "query": "2031年1月燃气费",
+    "raw": "华润燃气2031年1月燃气费：29.95元（月度账单）。",
+    "expected": "2031年1月燃气费：29.95元",
+    "presentation": {}
+  },
+  {
+    "id": "B04",
+    "ids": [
+      "utility.water.history.history_cost.history_cost_year"
+    ],
+    "query": "2031年1月水费",
+    "raw": "抚州公用水务2031年1月账单水费：18.35元。",
+    "expected": "2031年1月水费：18.35元",
+    "presentation": {}
+  }
+]

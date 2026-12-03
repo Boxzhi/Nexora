@@ -88,7 +88,7 @@ class IndependentAgent(ConversationRouter):
                     result=await super().async_process(u)
                 except SessionUnavailable:
                     result=self._reply(u,u.conversation_id or uuid4().hex,"独立查询配置暂不可用。")
-                return self._attach_evidence(result,evidence)
+                return self._attach_evidence(result,evidence,query=u.text)
         finally:
             self._evidence.reset(trace_token)
             self._session.reset(token)
@@ -102,7 +102,7 @@ class IndependentAgent(ConversationRouter):
         if evidence is not None:
             evidence["events"].append((route,status))
 
-    def _attach_evidence(self,result,evidence):
+    def _attach_evidence(self,result,evidence,*,query=""):
         """Per-response, non-persistent evidence. Never infer route from speech.
 
         Preserve metadata; polish only verified Native presentation. Only the built-in independent
@@ -145,7 +145,7 @@ class IndependentAgent(ConversationRouter):
             if polished!=raw:
                 value=format_query_text(cid,polished)
         elif route in {"guard","local_reply"}:
-            value=polish_local_reply(value)
+            value=polish_local_reply(value,query)
         response.async_set_speech(value,extra_data=metadata)
         return result
 

@@ -200,7 +200,7 @@ def _utility_style(value,ids,presentation,now):
             return render_section(m[1]+m[3]+"年用电统计",["累计用电："+m[2],"累计电费："+m[4]])
         m=re.fullmatch(r"([^：；。\n]+) · 月度账单查询 · 本月\n\n\1(\d{4}年\d{1,2}月)用电量：([^。\n]+?度)（截至(\d{4}-\d{2}-\d{2})，(\d+)天有效记录）。\n\1\2电费：暂无该月正式账单。",value)
         if m:
-            return render_section(m[1]+m[2]+"账单",["累计用电："+m[3],"统计截至"+m[4]+"，共"+m[5]+"天记录","","电费：账单未出"])
+            return render_section(m[1]+m[2]+"账单",["累计用电："+m[3],"统计截至"+str(int(m[4][5:7]))+"月"+str(int(m[4][8:]))+"日，共"+m[5]+"天记录","","电费：账单未出"])
     m=re.fullmatch(r"([^：；。\n]+) · 最新月度账单\n\n账单月份：(\d{4})-(\d{2})\n(用电量：[^\n]+)\n(电费：[^\n]+)",value)
     if m:
         return render_section(m[1]+m[2]+"年"+str(int(m[3]))+"月账单",[m[4],m[5]])
@@ -225,7 +225,8 @@ def _utility_style(value,ids,presentation,now):
     if m:
         body=m[4]
         body=re.sub(r"(?m)^本期(用水量|用气量|水费|表读数)：",r"\1：",body)
-        body=body.replace("本期燃气账单：","燃气费：").replace("最近抄表日期：","抄表日期：")
+        body=body.replace("本期燃气账单：","燃气费：").replace("最近抄表日期：","抄表日期：").replace("本年累计用气量：","本年累计用气：")
+        body=re.sub(r"（抄表日期：(\d{4}-\d{2}-\d{2})）",r"（\1抄表）",body)
         body=re.sub(r"(?m)^(燃气费：[^\n]+)\n本期结算状态：全部结清$",r"\1（已结清）",body)
         return render_section(_account_period_title(m[1],m[2]+"年"+str(int(m[3]))+"月"),[body])
     if value.startswith("华润燃气 · 最近缴费记录\n\n"):
@@ -234,7 +235,7 @@ def _utility_style(value,ids,presentation,now):
     elif value.startswith("华润燃气 · 年度缴费统计\n\n"):
         years={p.get("stat_year") for p in presentation.values() if p.get("stat_year") is not None}
         title=(str(next(iter(years)))+"年度燃气缴费") if len(years)==1 else "年度燃气缴费"
-        value=value.replace("华润燃气 · 年度缴费统计",title,1)
+        value=value.replace("华润燃气 · 年度缴费统计",title,1).replace("\n数据更新时间：","\n\n数据更新时间：")
     value=value.replace("数据更新时间：","更新时间：")
     m=re.fullmatch(r"华润燃气按最近阶梯数据处于第([123])阶梯；第一阶梯剩余(\d+(?:\.\d+)?)立方米，第二阶梯剩余(\d+(?:\.\d+)?)立方米。",value)
     if m:
@@ -243,7 +244,10 @@ def _utility_style(value,ids,presentation,now):
         value=value.replace("华润燃气 · 阶梯详情","燃气阶梯详情（最近数据）",1)
         value=re.sub(r"按最近阶梯数据处于第([123])阶梯。",lambda m:"当前阶梯："+("第一","第二","第三")[int(m[1])-1]+"阶梯",value)
         value=re.sub(r"(?m)^周期累计已用：(\d+(?:\.\d+)?)立方米\n剩余气量：(\d+(?:\.\d+)?)立方米\n总额度：(\d+(?:\.\d+)?)立方米$",r"周期已用：\1 / \3立方米\n剩余：\2立方米",value)
-        value=value.replace("气价：数据不可用","气价：暂不可用")
+        value=value.replace("气价：数据不可用","气价：暂不可用").replace("周期累计已用：","周期已用：")
+        footer="\n\n覆盖限制适用于：燃气第二阶梯气价；燃气第三阶梯气价。\n"+COVERAGE_NOTE
+        if value.endswith(footer) and value.count("气价：暂不可用")==2:
+            value=value.removesuffix(footer)
     value=re.sub(r"(?m)^(.*?用电量：)数据尚未获取（最新记录：(\d{4}-\d{2}-\d{2})）。$",r"\1暂无数据\n最新记录：\2",value)
     value=re.sub(r"(?m)^(.*?用电量：)超出每日历史覆盖范围（最早记录：(\d{4}-\d{2}-\d{2})）。$",r"\1超出历史记录范围\n最早记录：\2",value)
     value=re.sub(r"(?m)^([^。\n]+)年度(用电量|电费)：([^。\n]+)（数据所属年份：(\d{4})）。$",lambda m:m[1]+m[4]+"年累计"+("用电" if m[2]=="用电量" else "电费")+"："+m[3],value)
@@ -278,10 +282,12 @@ def _utility_style(value,ids,presentation,now):
                     updates="\n".join(x for x in rows if x!=coverage)
                     updates=updates.replace(label+"电费余额更新时间：","余额更新时间：").replace("水费余额更新时间：","余额更新时间：").replace("水费账单更新时间：","账单更新时间：").replace("燃气更新时间：","更新时间：")
                     updates=updates.replace("；","\n").replace("。","")
+                    if len(results)==1 and gaps:
+                        gaps=[gaps[0].replace("历史账单范围内","上述范围内",1)]
                     return render_section(title,[updates,"",*results,*gaps] if gaps else [updates,"",*results,"上述范围内记录完整"])
     if len(ids)==1 and any(i.startswith("utility.summary.") and ".updates" in i for i in ids):
         title="全部账户数据更新时间" if any(i.endswith("updates_all") for i in ids) else "主住所数据更新时间"
-        value=render_section(title,[value])
+        value=render_section(title,[value.removesuffix("。")])
     return value
 
 def _lights_style(value,ids):
@@ -455,7 +461,12 @@ def _presence_style(value,ids):
             else:
                 other.append(line)
         if states and len(set(states))==1 and len(lux)==1 and len(set(durations))<=1 and all(x in ("",COVERAGE_NOTE) for x in other):
-            return render_section(room+"感应及光照",lux+["人体感应："+states[0]]+list(dict.fromkeys(durations))+[x for x in other if x])
+            notes=[x for x in other if x]
+            if durations==["持续时间：暂不可用"] or set(durations)=={"持续时间：暂不可用"}:
+                notes=[]  # The exact missing duration is already shown.
+            elif notes:
+                notes=["仅反映可用的已绑定数据"]
+            return render_section(room+"感应及光照",lux+["人体感应："+states[0]]+list(dict.fromkeys(durations))+notes)
         value=room+"感应及光照"+sep+body
     value=value.replace("未检测到人体","无人").replace("已检测到人体","有人").replace("检测到人体","有人")
     value=re.sub(r"设备报告已持续(\d+)分钟",lambda m:"已持续"+_duration(m[1]),value)
@@ -468,6 +479,8 @@ def _home_style(value,ids):
         value=re.sub(r"家庭Wi-Fi：[^\n。]+(?:\n[^\n。]+)*。(?:\n)?Wi-Fi仅供在家判断参考。",
                      lambda m:_family_lines(m[0].replace("。\nWi-Fi","。Wi-Fi")),value)
         if "home.family.family_all" in ids and not value.startswith("家庭Wi-Fi："):
+            if "状态未知（" in value or "未配置（" in value:
+                value=value.removesuffix("\n"+COVERAGE_NOTE)
             value=render_section("家庭成员",[value])
     if "home.env.env_all" in ids and value.startswith("环境温湿度 · 全屋环境\n\n"):
         value=value.replace("环境温湿度 · 全屋环境","全屋环境温湿度",1)
@@ -513,6 +526,8 @@ def _home_style(value,ids):
             if title and not value.startswith(title+"\n"):
                 if ident.endswith("water_all_all") and value=="厨房：未检测到浸水\n阳台：未检测到浸水。":
                     value="厨房、阳台均未检测到浸水"
+                if title in ("家庭异常概况","安全报警") and value.startswith("暂未确认到异常\n\n无法确认：") and "未监测：" in value:
+                    value=value.removesuffix("\n"+COVERAGE_NOTE)
                 value=render_section(title,[value])
     if "home.overview.overview_all" in ids:
         value=value.replace("组灯光均已关闭。","组灯具均已关闭")
@@ -520,6 +535,8 @@ def _home_style(value,ids):
         value=value.replace("已监测家电运行：无；热水器燃烧状态未统计。","正在运行：未确认有设备运行\n热水器燃烧状态未统计")
         value=value.replace("已监测家电运行：","正在运行：")
         value=value.replace("已确认开启或运行的项目：","已开启或运行：")
+        if "\n安全及异常\n暂未确认到异常\n\n无法确认：" in value and "未监测：" in value:
+            value=value.replace("\n安全及异常\n暂未确认到异常\n\n无法确认：","\n安全及异常\n暂未确认到异常\n无法确认：").removesuffix("\n"+COVERAGE_NOTE)
         # The complete three-room aggregate includes both independent counts;
         # other coverage sizes remain explicit, including partial statistics.
         value=re.sub(r"(?m)^(平均湿度：[^\n]+)\n监测区域：3个$",r"\1",value)
@@ -554,8 +571,26 @@ def _appliance_style(value,ids):
     if all(i.startswith("appliance.washer.") for i in ids):
         if value=="海尔洗衣机已关机，无法确认当前数据。" and ids=={"appliance.washer.fault"}:
             return "海尔洗衣机：已关机\n关机时无法确认故障状态"
-        if head=="海尔洗衣机 · 当前洗衣进度" and body in ("已关机。","已开机。"):
-            return "海尔洗衣机："+body.removesuffix("。")
+        if head=="海尔洗衣机 · 当前洗衣进度":
+            if body in ("已关机。","已开机。","待机。"):
+                return "海尔洗衣机："+body.removesuffix("。")
+            # When present, derive phase and duration from matching source
+            # lines. Contradictory or abnormal data is left uncollapsed.
+            raw=body.splitlines()
+            a=re.fullmatch(r"(正在运行|已暂停|预约等待|已完成)(?:，程序：([^。\n]+))?。",raw[0]) if raw else None
+            if a:
+                status={"正在运行":"运行中","已暂停":"已暂停","预约等待":"预约等待中","已完成":"洗衣已完成"}[a[1]]
+                result=[];unknown=[]
+                if a[2]: result.append("洗衣程序："+a[2])
+                for line in raw[1:]:
+                    m=re.fullmatch(r"洗涤阶段：([^。\n]+)。",line)
+                    n=re.fullmatch(re.escape(a[1])+r"，(设备报告剩余时间|预约剩余时间)：([^。\n]+)。",line)
+                    if m: result.append("当前阶段："+m[1])
+                    elif n: result.append(("预约剩余：" if n[1]=="预约剩余时间" else "预计剩余：")+n[2])
+                    elif line in ("已开机。",a[1]+"。"): continue
+                    else: unknown.append(line)
+                if not unknown:
+                    return render_section("海尔洗衣机："+status,result) if result else "海尔洗衣机："+status
         labels={"洗涤参数":"洗涤参数暂不可用","筒门及锁状态":"筒门及锁状态暂无法确认","洗涤剂余量":"洗涤剂、柔顺剂余量暂无法确认"}
         if head.startswith("海尔洗衣机 · ") and body=="已关机，无法确认当前数据。":
             label=labels.get(head.split(" · ",1)[1])
@@ -579,6 +614,12 @@ def _appliance_style(value,ids):
         if m:
             return m[1]+"：已关闭"
     if all(i.startswith("appliance.bath.") for i in ids):
+        if head=="米家浴霸 · 取暖及温度":
+            m=re.fullmatch(r"暖风：已关闭。\n暖风档位：未运行。\n设备报告温度：(-?\d+(?:\.\d+)?℃)（非独立实时室温）。\n取暖设定温度：暖风未开启。\n\n覆盖限制适用于：浴霸当前温度是多少；浴霸设定温度是多少。\n"+re.escape(COVERAGE_NOTE),body)
+            if m:
+                return render_section("浴霸取暖及温度",["暖风：已关闭","设备温度："+m[1],"","温度为浴霸上报值，非独立实时室温"])
+        if head=="米家浴霸 · 通风及吹风" and body=="换气：已关闭。\n换气档位：未运行。\n吹风：已关闭。\n吹风档位：未运行。\n"+COVERAGE_NOTE:
+            return render_section("浴霸通风及吹风",["换气、吹风均已关闭"])
         if head=="米家浴霸 · 当前运行状态" and body=="照明已关闭\n暖风已关闭\n换气已关闭\n吹风已关闭\n设备报告模式：待机。":
             return render_section("米家浴霸：待机",["照明、暖风、换气、吹风均已关闭"])
         for label in ("暖风","换气","吹风"):
@@ -642,9 +683,13 @@ def polish_native_reply(value,capability_ids,*,presentation=None,now=None):
     return value
 
 
-def polish_local_reply(value):
+def polish_local_reply(value,query=""):
     # Exact local messages only. Never rewrite AI replies, errors, menus,
     # parameter protocols, or attempt to classify an unmatched query here.
+    if value=="查询日期无效，请检查年月日。":
+        m=re.search(r"\d{4}年(\d{1,2})月",query or "")
+        if m and not 1<=int(m[1])<=12:
+            return "月份无效，请重新输入。"
     return {
         "查询上下文已失效，请补充查询对象，或发送 help。":"请重新说明要查询的内容，或发送 help 查看菜单。",
         "请补充查询对象或账期，当前没有足够的本地查询上下文。":"请说明要查询的对象或账期。",
