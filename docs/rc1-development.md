@@ -28,10 +28,10 @@ that local fallback protection provides authorization.
 | 4 | Natural language and menu | Inventory contracts, collision and date/follow-up tests; preserve information and equivalent execution |
 | 5 | Configuration and UI | Preserve fields, binding persistence and selectors; improve wording, order, diagnostics; validate actual HA form contracts |
 | 6 | Installation and lifecycle | Fresh install, Beta.2 upgrade, reload/unload/remove and reinstall; distinguish mocked tests from live evidence |
-| 7 | Docs and HACS readiness | Review current upstream submission requirements; public-safe docs and brand assets, license, manifest and HACS metadata; prepare application separately |
+| 7 | Docs and release readiness | Public-safe docs, custom repository installation, license, manifest, HACS metadata and release structure; no default-catalog or Brands submission |
 | 8 | Versioned candidate and CI | Set RC.1 versions and probes, review exact release SHA, complete unchanged or stronger CI; no relaxed acceptance |
 | 9 | RC.1 pre-release and live acceptance | Verify tag/manifest/CI and pre-release metadata; real HA and WeChat tests, no unverified live claims |
-| 10 | Stable release assessment | Review blockers, fresh installation and Beta.2/RC upgrade compatibility, security and documentation; separate decision to publish stable and submit HACS application |
+| 10 | Stable release assessment | Review blockers, fresh installation and Beta.2/RC upgrade compatibility, security and documentation; separate decision to publish stable via GitHub Release only |
 
 Each code phase requires an explicit diff review, relevant focused tests and
 full CI on the exact branch head before proceeding. Failed CI blocks the
@@ -673,3 +673,22 @@ Keep candidate-unpublished warning and historical docs unchanged.
 Review relative link targets and bilingual section/table parity.
 No production code, version bump, HACS submission or main update.
 Full CI pending before phase 7C.
+
+### Phase 7B acceptance and 7C distribution preflight
+
+CI #47030542783 passed at b40907c: 787 Python, 16 JS, HACS/Hassfest.
+Maintainer decision: do not submit Nexora to HACS default catalog or
+Marketplace; retain custom repository installation and validation only.
+Revise phases 7 and 10 to remove official submission gates. Preserve
+existing local brand icons without external submission or redesign.
+Review actual repository tree, metadata, published Beta.2 tag/release,
+previous isolated publisher and current HACS installation layout.
+Record the phase 7D, 8 and 9 release checks in
+[distribution and release preflight](rc1-distribution-preflight.md).
+Current manifest and Beta.2 probes intentionally stay Beta.2 pending
+phase 8; no candidate version bump or release workflow execution now.
+HACS emitted a nonblocking categories warning and checkout emitted a
+Node.js runtime warning; all 10 HACS checks passed. No assertion of
+live download/upgrade or official catalog compliance.
+Docs only; no runtime, metadata, workflow, brand or main changes.
+Full CI pending before 7D.

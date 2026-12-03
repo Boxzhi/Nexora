@@ -6,7 +6,7 @@
 
 ## 1. 安装前准备
 
-- 准备 Home Assistant 及 HACS。Nexora 是集成，不是加载项（Add-on）。
+- 准备 Home Assistant 及 HACS。Nexora 是集成，不是加载项（Add-on）。仅通过 GitHub Release 及 HACS 自定义仓库分发，不提交官方默认目录收录申请。
 - 先接入需要查询的设备及相关数据源集成。Nexora 读取这些实体，不负责安装其他集成、配对设备或直接采集供应商账单。
 - 准备一个已加载的备用对话代理。可使用 Home Assistant 原生代理，不要求外部 AI 服务。
 - 升级前备份 HA。账户选择值、实体 ID 及备份请妥善保管。

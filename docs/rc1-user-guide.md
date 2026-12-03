@@ -6,7 +6,7 @@
 
 ## 1. Before installation
 
-- Have Home Assistant and HACS available. Nexora is an integration, not an add-on.
+- Have Home Assistant and HACS available. Nexora is an integration, not an add-on. Distribution is via GitHub Releases and HACS custom repositories only, without default-catalog submission.
 - Set up the source integrations and devices you want to query. Nexora reads their entities; it does not install integrations, pair devices or collect supplier bills itself.
 - Select a loaded conversation agent as fallback. Home Assistant's own conversation agent is sufficient; an external AI service is not required.
 - Back up Home Assistant before upgrading. Keep account selectors, entity IDs and backups private.

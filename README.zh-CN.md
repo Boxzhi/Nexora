@@ -44,7 +44,7 @@ Nexora 自身只读。未匹配的普通对话可委托给已选择的备用对�
 
 ## 安装
 
-1. HACS → 自定义仓库 → 添加 [Boxzhi/Nexora](https://github.com/Boxzhi/Nexora)，类型选择 Integration。下载已发布的兼容版本并重启 HA。目前不宣称已收录至 HACS 默认目录。
+1. HACS → 自定义仓库 → 添加 [Boxzhi/Nexora](https://github.com/Boxzhi/Nexora)，类型选择 Integration。下载已发布的兼容版本并重启 HA。Nexora 仅通过 GitHub Release 和 HACS 自定义仓库方式分发，不提交 HACS 官方默认目录收录申请。
 2. 设置 → 设备与服务 → 添加 Nexora，选择可用的备用对话代理（支持 Home Assistant 原生代理），填写主电费账户名称，按需填写第二账户名称及别名。仅支持一个 Nexora 配置条目。
 3. Nexora → 配置 → 设备绑定 → 批量确认发现的候选。逐一核实候选后明确确认，未配置角色可单独确认候选或手动绑定，不相关角色可排除。
 4. 需要历史电费或燃气查询时，按需配置历史数据源，核对数据源可用性及账户对应关系后确认。

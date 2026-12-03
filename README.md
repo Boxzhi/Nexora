@@ -44,7 +44,7 @@ Nexora itself is read-only. Unmatched general conversation may be delegated to t
 
 ## Installation
 
-1. In HACS, add [Boxzhi/Nexora](https://github.com/Boxzhi/Nexora) as a custom repository of type Integration. Download a published compatible version and restart Home Assistant. HACS default-catalog inclusion is not claimed.
+1. In HACS, add [Boxzhi/Nexora](https://github.com/Boxzhi/Nexora) as a custom repository of type Integration. Download a published compatible version and restart Home Assistant. Nexora is distributed through GitHub Releases and HACS custom repository installation only; no HACS default-catalog submission is planned.
 2. In Settings > Devices & services, add Nexora. Select an available fallback conversation agent (Home Assistant is supported), enter the primary electricity account label, and optionally configure the secondary account label and alias. Only one Nexora config entry is supported.
 3. Open Nexora > Configure > Device bindings > Review discovered candidates. Review and explicitly confirm eligible mappings. Use individual candidate confirmation or manual binding for unresolved roles, and exclude irrelevant groups.
 4. Configure optional History sources if historical electricity or gas queries are needed. Verify source availability and account correspondence before confirming.
