@@ -440,6 +440,27 @@ def _presence_style(value,ids):
             if COVERAGE_NOTE not in value:
                 value=value.replace("光照（有效区域）：","光照：")
             return value
+        states={}
+        lux={}
+        remainder=[]
+        for line in lines:
+            a=re.fullmatch(r"([^：；。\n]+)：(未检测到人体|已检测到人体|检测到人体|状态无法确认)。?",line)
+            b=re.fullmatch(r"([^：；。\n]+)：(\d+(?:\.\d+)? lx|数据不可用)。?",line)
+            if a and a[1] not in states:
+                states[a[1]]=a[2]
+            elif b and b[1] not in lux:
+                lux[b[1]]=b[2]
+            else:
+                remainder.append(line)
+        if states and states.keys()==lux.keys() and not any(
+                re.match(r"[^：；。\n]+：(未检测到人体|已检测到人体|检测到人体|状态无法确认|\d+(?:\.\d+)? lx|数据不可用)。?$",line)
+                for line in remainder):
+            output=[]
+            for room,state in states.items():
+                light=lux[room].replace("数据不可用","光照暂不可用")
+                suffix=" · 状态未知" if state=="状态无法确认" else "" if state=="未检测到人体" else " · 有人"
+                output.append(room+"："+light+suffix)
+            return render_section("全屋感应概况",output+[""]+[line for line in remainder if line])
     if head.startswith("人体感应及光照 · ") and sep and head!="人体感应及光照 · 全屋感应概况":
         room=head.split(" · ",1)[1]
         # Match one named room only; keep a footer if source assessment
@@ -448,10 +469,10 @@ def _presence_style(value,ids):
         raw=body.splitlines()
         states=[];durations=[];lux=[];other=[]
         for line in raw:
-            m=re.fullmatch(p+r"：(未检测到人体|已检测到人体|检测到人体)(?:，设备报告已持续(\d+)分钟|，持续时间数据不可用)?。",line)
+            m=re.fullmatch(p+r"：(未检测到人体|已检测到人体|检测到人体|状态无法确认)(?:，设备报告已持续(\d+)分钟|，持续时间数据不可用)?。",line)
             l=re.fullmatch(p+r"光照度：(\d+(?:\.\d+)? lx|数据不可用)。",line)
             if m:
-                states.append("无人" if m[1]=="未检测到人体" else "有人")
+                states.append("状态未知" if m[1]=="状态无法确认" else "无人" if m[1]=="未检测到人体" else "有人")
                 if m[2] is not None:
                     durations.append("已持续："+_duration(m[2]))
                 elif "持续时间数据不可用" in line:
@@ -544,6 +565,22 @@ def _home_style(value,ids):
     if any(i.startswith("home.battery.") for i in ids):
         if value=="暂无电量低于20%的智能家居设备。":
             return render_section("低电量设备",["暂无电量低于20%的设备"])
+        if "home.battery.battery_low_all" in ids:
+            m=re.fullmatch(r"(低电量：([^；。\n]+)|暂无确认的低电量设备)(?:[；\n]数据不可用：([^。\n]+))。?(?:\n"+re.escape(COVERAGE_NOTE)+r")?",value)
+            if m:
+                rows=[]
+                if m[2]:
+                    for item in m[2].split("、"):
+                        part=re.fullmatch(r"([^\d：；。\n]+)(\d+(?:\.\d+)?%)",item)
+                        if not part:
+                            break
+                        rows.append(part[1]+"："+part[2]+"（低电量）")
+                    else:
+                        if m[3]:
+                            rows+=["电量暂不可用："+m[3]]
+                        return render_section("低电量设备",rows)
+                elif m[3]:
+                    return render_section("低电量设备",["暂无确认的低电量设备","电量暂不可用："+m[3]])
         if "home.battery.batteries_all" in ids:
             rows=[re.fullmatch(r"([^：；。\n]+)：(\d+(?:\.\d+)?%|数据不可用)。?",line) for line in value.splitlines()]
             if rows and all(rows) and len({m[1] for m in rows})==len(rows):
