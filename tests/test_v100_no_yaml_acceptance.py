@@ -136,7 +136,7 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
         calls=[]
         async def track(session,cap,reply,*args,**kw):
             result=await original(session,cap,reply,*args,**kw)
-            calls.append((cap["id"],result.error))
+            calls.append((cap["id"],tuple(sorted(reply.slots.items())),result.error))
             return result
         self.runtime.execute=track
         async def ask(text,cid):
@@ -144,49 +144,71 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
                  language="zh-CN",extra_system_prompt=None)
             response=(await agent.async_process(u)).response
             evidence=response.as_dict()["speech"]["plain"]["extra_data"]["nexora_execution"]
-            if calls and text not in ("help","exit") and all(err is None for _,err in calls):
+            if calls and text not in ("help","exit") and all(err is None for _,_,err in calls):
                 self.assertEqual(evidence["route"],"native",text)
-                self.assertEqual(sorted(c["id"] for c in evidence["capabilities"]),sorted(k for k,_ in calls))
+                self.assertEqual(sorted(c["id"] for c in evidence["capabilities"]),sorted(k for k,_,_ in calls))
                 self.assertTrue(all(c["status"]=="completed" for c in evidence["capabilities"]))
             return response.speech
-        errors=[];completed=0;hidden=0
+        errors=[];completed=0;hidden=0;alias_count=0;hidden_alias_count=0
         for sid,scene in menu.scenes.items():
+            phrases=sorted(q for q,target in menu.scene_language.exact.items() if target==sid)
+            self.assertTrue(phrases,sid)
             if not menu._available(sid,visible):
                 hidden+=1
+                for phrase in phrases:
+                    await ask("exit","natural")
+                    calls.clear()
+                    response=await ask(phrase,"natural")
+                    self.assertFalse(calls,(sid,phrase,response))
+                    self.assertTrue(response.strip(),(sid,phrase))
+                    hidden_alias_count+=1
                 continue
             cap=menu._parameter_cap(sid)
             params=self.params(cap)
-            phrases=[q for q,target in menu.scene_language.exact.items() if target==sid]
-            self.assertTrue(phrases,sid)
             await ask("help","numeric")
             calls.clear()
             numeric=await ask(path_for(menu,sid,"scene",visible),"numeric")
             if cap.get("parameter"):
                 numeric=await ask(INPUTS[cap["parameter"]],"numeric")
             numeric_calls=tuple(calls)
-            await ask("exit","natural")
-            calls.clear()
-            natural=await ask(phrases[0],"natural")
-            if cap.get("parameter"):
-                natural=await ask(INPUTS[cap["parameter"]],"natural")
-            natural_calls=tuple(calls)
+            # Every registered, unambiguous scene phrase must execute the
+            # same ordered capabilities and exact slots as numeric navigation.
+            # Keep fresh conversation focus between alternatives.
             if sid=="scene.home.overview":
                 for heading in ("家庭成员","门锁","灯光","家电","室内环境","安全及异常"):
                     self.assertIn("\n\n"+heading+"\n",numeric)
                 self.assertIn("Wi-Fi仅供在家判断参考",numeric)
                 self.assertIn("未监测窗户、实时烟雾和燃气泄漏",numeric)
-            if (not numeric_calls or any(err for _,err in numeric_calls+natural_calls)
-                or numeric_calls!=natural_calls or numeric!=natural
-                or not set(k for k,_ in numeric_calls)<=set(scene.members)):
-                errors.append({"scene":sid,"numeric":numeric_calls,"natural":natural_calls,
-                               "same_reply":numeric==natural,"natural_prompt":phrases[0]})
-            else:
+            self.assertTrue(numeric_calls,sid)
+            self.assertTrue(all(err is None for _,_,err in numeric_calls),sid)
+            self.assertTrue(set(k for k,_,_ in numeric_calls)<=set(scene.members),sid)
+            for cid,slots,_ in numeric_calls:
+                self.assertEqual(dict(slots),menu._query(cid,params).slots,(sid,cid))
+            good=True
+            for phrase in phrases:
+                await ask("exit","natural")
+                calls.clear()
+                natural=await ask(phrase,"natural")
+                if cap.get("parameter"):
+                    self.assertFalse(calls,(sid,phrase))
+                    self.assertIn("请输入",natural,(sid,phrase))
+                    natural=await ask(INPUTS[cap["parameter"]],"natural")
+                natural_calls=tuple(calls)
+                alias_count+=1
+                if numeric_calls!=natural_calls or numeric!=natural:
+                    errors.append({"scene":sid,"numeric":numeric_calls,"natural":natural_calls,
+                                   "same_reply":numeric==natural,"natural_prompt":phrase})
+                    good=False
+            if good:
                 completed+=1
         self.assertEqual(errors,[])
+        self.assertEqual(alias_count+hidden_alias_count,len(menu.scene_language.exact))
+        self.assertGreater(alias_count,149)
         self.assertEqual((completed,hidden),(149,1))
         it.async_handle.assert_not_awaited()
         conv.async_converse.assert_not_awaited()
         print("V100_NO_YAML_SCENES="+json.dumps({"numeric":completed,"natural":completed,"hidden":hidden}))
+        print("RC1_SCENE_ALIAS_MATRIX="+json.dumps({"visible_phrases":alias_count,"hidden_phrases":hidden_alias_count,"total":alias_count+hidden_alias_count,"exact_slots":True}))
 
     async def test_empty_bindings_no_reads_and_configured_history_only(self):
         self.editor.storage.snapshot=BindingSnapshot(2,())

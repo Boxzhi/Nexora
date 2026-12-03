@@ -61,6 +61,25 @@ class CompleteMenuTests(unittest.TestCase):
         self.assertEqual(counts,{"scene":150,"root":443})
         self.assertEqual(self.menu.capabilities,self.original)
         print("V053_MENU_PATHS="+json.dumps({"scene":counts["scene"],"detail":counts["root"],"planned_members":dispatches,"elapsed_ms":round((perf_counter()-started)*1000,2)}))
+    def test_rc1_scene_catalog_coverage_inventory(self):
+        # Not every precise metric needs its own menu entry. Inventory the
+        # difference instead of expanding the public menu or discarding it.
+        caps=Counter(cid.split(".",1)[0] for cid in self.menu.capabilities)
+        scenes=Counter(sid.split(".")[1] for sid in self.menu.scenes)
+        members={cid for spec in self.menu.scenes.values() for cid in spec.members}
+        self.assertEqual(len(self.menu.capabilities),443)
+        self.assertEqual(scenes,{"utility":65,"lights":37,"appliance":24,"home":24})
+        self.assertTrue(members<=set(self.menu.capabilities))
+        missing=set(self.menu.capabilities)-members
+        rows={}
+        for family,total in sorted(caps.items()):
+            covered=sorted(cid for cid in members if cid.startswith(family+"."))
+            direct=sorted(cid for cid in missing if cid.startswith(family+"."))
+            self.assertEqual(len(covered)+len(direct),total)
+            rows[family]={"registered":total,"scenes":scenes[family],
+                          "scene_members":len(covered),"not_scene_members":direct}
+        print("RC1_SCENE_CATALOG_INVENTORY="+json.dumps(rows,ensure_ascii=False,sort_keys=True))
+
     def test_visibility_previous_real_profile(self):
         hidden={"home.family.person_grandfather","home.access.door.windows_all"}
         for f in ("living_ceiling","living_spot","living_strip","master_ceiling","secondary_ceiling","child_ceiling","entry_downlight","hall_downlight","kitchen_downlight"):

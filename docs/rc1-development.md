@@ -299,3 +299,22 @@ claim follows solely from file-size reduction. Static import checks are
 not a proof against arbitrary dynamic imports. Final CI on this acceptance
 commit must pass before phase 4. No release, main update or external
 repository changes in this phase.
+
+## Phase 4 — natural language and menu review
+
+Phase 3F CI #47010552814 passed at e5dca1e. Architecture phase closed.
+Phase 4A: freeze the existing 443 capabilities/150 scenes and inventory
+scene membership by family, including registered individual metrics not
+directly listed in scene members (not a claim of lost information).
+Strengthen the existing no-YAML actual-agent scene matrix: every unique
+registered scene phrase, not only the first phrase per visible scene, must
+produce the same ordered executed IDs, exact slots and response as numeric
+navigation, including parameter prompts. Hidden scene phrases must not
+execute. Log exact visible/hidden phrase counts and per-family membership.
+Existing individual Native dispatch and registered-template coverage remain.
+No production modifications in 4A. CI pending; failures are evidence for
+scoped correction, not grounds to weaken equivalence checks.
+Next: 4B scoped ambiguity and alias collision audit (including configured
+account/fixture labels); 4C date/period and follow-up review; 4D integrated
+reply completeness and final scene parity review. Keep the menu size and
+providers frozen unless a demonstrated issue requires explicit review.
