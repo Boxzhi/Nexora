@@ -1,0 +1,73 @@
+name: Publish verified Nexora RC.2
+on:
+  push:
+    branches: ['release/v1.0.0-rc.2-publish']
+    paths: ['.github/workflows/publish-rc2.yaml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    if: github.repository == 'Boxzhi/Nexora'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: Boxzhi/Nexora
+      TARGET: '4267cb5ff9a53c4056b27fe1c93c73dbe7faab0d'
+      VALIDATION: '47059863536'
+      TAG: 'v1.0.0-rc.2'
+    steps:
+      - name: Verify exact validation result and frozen target
+        shell: bash
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 45); do
+            validation="$(gh api "repos/$GH_REPO/actions/runs/$VALIDATION")"
+            test "$(jq -r .head_sha <<< "$validation")" = "$TARGET"
+            test "$(jq -r .name <<< "$validation")" = "Nexora validation"
+            if [ "$(jq -r .status <<< "$validation")" = completed ]; then
+              break
+            fi
+            sleep 5
+          done
+          test "$(jq -r .status <<< "$validation")" = completed
+          test "$(jq -r .conclusion <<< "$validation")" = success
+          gh api "repos/$GH_REPO/actions/runs/$VALIDATION/jobs" --jq '.jobs | map({name, conclusion})' > "$RUNNER_TEMP/jobs.json"
+          jq -e 'length == 3 and all(.[]; .conclusion == "success") and (map(.name) | sort) == ["hacs","hassfest","tests"]' "$RUNNER_TEMP/jobs.json"
+          test "$(gh api "repos/$GH_REPO/commits/dev%2Fv1.0.0-rc.2" --jq .sha)" = "$TARGET"
+          test "$(gh api "repos/$GH_REPO/contents/custom_components/nexora/manifest.json?ref=$TARGET" --jq .content | base64 -d | jq -r .version)" = "1.0.0-rc.2"
+          test "$(gh api "repos/$GH_REPO/commits/v1.0.0-rc.1" --jq .sha)" = "b4837414726a9f6293f652206893a888fecbd131"
+          refs="$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq "[.[] | select(.ref == \"refs/tags/$TAG\")] | length")"
+          if [ "$refs" != 0 ]; then
+            test "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" = "$TARGET"
+          fi
+      - name: Publish validated pre-release
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/actions/runs/$VALIDATION" --jq '.head_sha + ":" + .conclusion')" = "$TARGET:success"
+          test "$(gh api "repos/$GH_REPO/commits/dev%2Fv1.0.0-rc.2" --jq .sha)" = "$TARGET"
+          cat > "$RUNNER_TEMP/rc2-notes.md" <<'NOTES'
+          ## Nexora v1.0.0-rc.2
+
+          - 优化四大模块、连续追问与交互回复；家电菜单图标改为 🤖。
+          - 按实际状态展示余额、欠费、账期、设备及传感器读数；保留未知、不可用及数据覆盖限制。单账户余额显示数据源更新时间。
+          - 新增 182 项合成回复契约回归、特殊状态边界测试及 RC.2 专用实机验收脚本。
+          - 保持 443 项注册能力定义、150 个设计场景、83 个角色组、存储 Schema 1、只读查询边界和历史数据源。
+
+          ### 自动化验收
+          Python、JavaScript、HACS、Hassfest、110 个安装文件归档检查通过。
+          [固定提交](https://github.com/Boxzhi/Nexora/commit/4267cb5ff9a53c4056b27fe1c93c73dbe7faab0d) · [验证 CI #47059863536](https://github.com/Boxzhi/Nexora/actions/runs/47059863536)
+
+          ### 安装与升级
+          最低 HA Core 2026.11.3。备份后通过 HACS 自定义仓库选择 v1.0.0-rc.2，下载并重启 HA。保留现有配置与绑定。实际设备、微信回复与实机验收尚待确认，本版本不是稳定版。
+
+          [中文发布说明](https://github.com/Boxzhi/Nexora/blob/4267cb5ff9a53c4056b27fe1c93c73dbe7faab0d/docs/rc2-release-notes.zh-CN.md) · [文案规范](https://github.com/Boxzhi/Nexora/blob/4267cb5ff9a53c4056b27fe1c93c73dbe7faab0d/docs/rc2-reply-spec.zh-CN.md) · [实机验收](https://github.com/Boxzhi/Nexora/blob/4267cb5ff9a53c4056b27fe1c93c73dbe7faab0d/docs/rc2-release-acceptance.md)
+          NOTES
+          if ! gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$GH_REPO" --target "$TARGET" --title "Nexora $TAG" --prerelease --latest=false --notes-file "$RUNNER_TEMP/rc2-notes.md"
+          fi
+          test "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" = "$TARGET"
+          test "$(gh api "repos/$GH_REPO/releases/tags/$TAG" --jq '.prerelease and (.draft | not)')" = true
+          gh release view "$TAG" --repo "$GH_REPO" --json url,tagName,isPrerelease,isDraft
