@@ -99,7 +99,7 @@ async def evaluate(req,bindings,reader):
         raise ValueError("Empty Home reply")
     return Evaluation(speech,r)
 
-async def evaluate_overview(req,bindings,reader,appliances):
+async def evaluate_overview(req,bindings,reader,appliances,*,member_lines=None):
     """One identity-checked snapshot; optional duration roles reuse the washer binding."""
     from types import MappingProxyType
     from .bindings import Bindings
@@ -132,4 +132,4 @@ async def evaluate_overview(req,bindings,reader,appliances):
             remaining={}
     selected=Bindings(d,MappingProxyType(refs))
     r=await read(reader,selected,[*ids,*remaining.values()],attrs=ATTRS|{"temperature"})
-    return Evaluation(summary.overview(d,r,remaining),r)
+    return Evaluation(summary.overview(d,r,remaining,member_lines=member_lines),r)

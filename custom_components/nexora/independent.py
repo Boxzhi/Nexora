@@ -11,7 +11,8 @@ from .discovery.provider_profiles import catalog,availability,coverage_note
 from .providers.utilities.history_sources import HistorySources
 from .providers.utilities.history_audit import config_from_options
 from .providers.utilities import contract as uc,provider as up
-from .providers.home import contract as hc,provider as hp
+from .providers.home import contract as hc,provider as hp,family as hf
+from .providers.home.presence_backend import PresenceBackend
 from .providers.lights.contract import request_for as light_request
 from .providers.lights.render import render as light_render
 from .providers.appliances.provider import request_for as app_request
@@ -54,7 +55,7 @@ class Session:
     now:datetime
 
 class IndependentRuntime:
-    def __init__(self,editor,settings,options,sources,contracts,utility_contracts,home_contracts,recognizer_factory=RegisteredRecognizer,*,index_executor=None):
+    def __init__(self,editor,settings,options,sources,contracts,utility_contracts,home_contracts,recognizer_factory=RegisteredRecognizer,*,index_executor=None,presence_backend=None):
         self.editor=editor
         self.settings=dict(settings)
         self.config=config_from_options(options)
@@ -72,11 +73,13 @@ class IndependentRuntime:
         self.last_assessments=None
         self.last_assessed_revision=None
         self.closed=False
+        self.presence_backend=presence_backend
 
     @classmethod
     def from_hass(cls,hass,entry,editor,settings):
         config=config_from_options(entry.options)
-        return cls(editor,settings,entry.options,HistorySources.from_hass(hass,config),catalog(),uc.registry(),hc.registry(),index_executor=hass.async_add_executor_job)
+        return cls(editor,settings,entry.options,HistorySources.from_hass(hass,config),catalog(),uc.registry(),hc.registry(),index_executor=hass.async_add_executor_job,
+                   presence_backend=PresenceBackend.from_hass(hass))
 
     async def session(self,now):
         if self.closed:
@@ -154,6 +157,7 @@ class IndependentRuntime:
                 return ExecutionResult(error=coverage_note(result))
             p=session.profile
             presentation=None
+            member_rendered=False
             async with asyncio.timeout(5):
                 if cap["intent"]=="LuxeUtilityQuery":
                     req=uc.request_for(cap,reply,self.utility_contracts,session.now.date())
@@ -162,9 +166,23 @@ class IndependentRuntime:
                     presentation=evaluation.presentation
                 elif cap["intent"]=="LuxeHomeQuery":
                     req=hc.request_for(cap,reply,self.home_contracts)
-                    evaluation=(await hp.evaluate_overview(req,p.home,reader,p.appliances)
-                                if req.query=="overview" else await hp.evaluate(req,p.home,reader))
-                    text=evaluation.speech
+                    if self.presence_backend is not None and req.query in ("overview","family","family_count","person"):
+                        refs={n:tuple(p.home.refs.get(e) for e in ids)
+                              for n,ids in p.home.data["family"].items()}
+                        members=await self.presence_backend.snapshot(reader,refs,session.now,p.revision)
+                        if not valid():
+                            raise QuerySuperseded()
+                        member_rendered=True
+                        if req.query=="overview":
+                            evaluation=await hp.evaluate_overview(req,p.home,reader,p.appliances,
+                                member_lines=hf.member_lines(members,session.now))
+                            text=evaluation.speech
+                        else:
+                            text=hf.render_snapshot(req,members,session.now)
+                    else:
+                        evaluation=(await hp.evaluate_overview(req,p.home,reader,p.appliances)
+                                    if req.query=="overview" else await hp.evaluate(req,p.home,reader))
+                        text=evaluation.speech
                 elif cap["intent"] in ("LuxeLightQuery","LuxeApplianceQuery"):
                     light=cap["intent"]=="LuxeLightQuery"
                     provider=p.lights.provider if light else ApplianceProvider()
@@ -194,7 +212,7 @@ class IndependentRuntime:
             # The new overview explicitly reports each selected role's missing
             # data, partial light/environment scope and unconfigured members.
             # Retain generic coverage notices for all other capabilities.
-            note="" if cap["id"]=="home.overview.overview_all" else coverage_note(result)
+            note="" if member_rendered or cap["id"]=="home.overview.overview_all" else coverage_note(result)
             response=response_factory(language=language)
             response.async_set_speech(text+("\n"+note if note else ""))
             return ExecutionResult(response=response,presentation=presentation)

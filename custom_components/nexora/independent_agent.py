@@ -42,6 +42,9 @@ class IndependentAgent(ConversationRouter):
         indefinitely and never accept a late result from the closed runtime.
         """
         self.runtime.closed=True
+        backend=getattr(self.runtime,"presence_backend",None)
+        if backend is not None:
+            backend.close()
         self.menu.sessions.clear()
         self.menu.followups.contexts.clear()
         self.menu.followups.clarifications.clear()

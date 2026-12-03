@@ -71,4 +71,7 @@ class HAEntityReader:
                 return None
             return getattr(entry,"platform",None)
 
-        return resolve_sources(refs,self._read,self.reference,platform,known_router)
+        def read(ref):
+            return self._read(ref,frozenset(("device_trackers","source_type")))
+
+        return resolve_sources(refs,read,self.reference,platform,known_router)

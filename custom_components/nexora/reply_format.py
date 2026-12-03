@@ -497,6 +497,9 @@ def _home_style(value,ids):
     # RC.3 overview is already composed from verified role readings.
     if "home.overview.overview_all" in ids and value.startswith("全屋概况\n\n👨‍👩‍👧‍👦 家庭成员（Wi-Fi）\n"):
         return value
+    if ("home.family.family_all" in ids and value.startswith("家庭成员（Wi-Fi）\n\n")) or (
+            "home.family.family_count_all" in ids and value.startswith("家庭 Wi-Fi 连接人数\n\n")):
+        return value
     if any(i.startswith("home.presence.") for i in ids):
         return _presence_style(value,ids)
     if "home.family.family_all" in ids or "home.overview.overview_all" in ids:

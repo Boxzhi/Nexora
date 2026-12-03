@@ -221,7 +221,7 @@ def _overview_apps(d,r,remaining):
         lines.append("无法确认："+"、".join(unknown))
     return lines
 
-def overview(d,r,remaining):
+def overview(d,r,remaining,*,member_lines=None):
     from .safety import alert_items
     # Preserve partial climate coverage and distinguish independent metrics.
     env=[]
@@ -232,7 +232,7 @@ def overview(d,r,remaining):
     lights=light_summary(d,r).replace("组灯光均已关闭。","组灯具均已关闭")
     if lights.endswith("。"):
         lights=lights[:-1]
-    sections=[("👨‍👩‍👧‍👦 家庭成员（Wi-Fi）",_overview_family(d,r)),
+    sections=[("👨‍👩‍👧‍👦 家庭成员（Wi-Fi）",_overview_family(d,r) if member_lines is None else member_lines),
               ("🔒 门锁及开合状态",_overview_access(d,r)),
               ("💡 灯光",[lights]),
               ("🤖 家电",_overview_apps(d,r,remaining)),
