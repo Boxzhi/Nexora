@@ -22,8 +22,9 @@ async def async_setup_entry(hass, entry):
         raise ConfigEntryError("Invalid Nexora account or fallback settings") from err
     from .independent_agent import IndependentAgent
     from .independent import IndependentRuntime
-    from .discovery.provider_editor import get_editor
+    from .discovery.provider_editor import get_editor,async_release_editor
     from .scene_layout import build_layout
+    editor=None
     try:
         settings["secondary"]=settings.get("secondary") or settings.get("secondary_label") or "第二账户"
         catalogs=await hass.async_add_executor_job(load_catalogs)
@@ -33,6 +34,8 @@ async def async_setup_entry(hass, entry):
         runtime=await hass.async_add_executor_job(IndependentRuntime.from_hass,hass,entry,editor,settings)
         agent=IndependentAgent(hass,entry.entry_id,menu,settings["fallback_agent"],runtime)
     except (ValueError,TypeError,KeyError,OSError) as err:
+        if editor is not None:
+            await async_release_editor(hass,entry.entry_id)
         raise ConfigEntryNotReady("Invalid independent Nexora configuration") from err
     # Setup must not rewrite persisted configuration or binding choices.
     conversation.async_set_agent(hass,entry,agent)
@@ -49,5 +52,7 @@ async def async_unload_entry(hass, entry):
         agent=None
     if agent is not None:
         await agent.async_close()
+    from .discovery.provider_editor import async_release_editor
+    await async_release_editor(hass,entry.entry_id)
     conversation.async_unset_agent(hass, entry)
     return True

@@ -16,6 +16,7 @@ class EditorView:
     snapshot:BindingSnapshot
     inventory:object
     preview:object
+    owner:object=None
 
 @dataclass(frozen=True,slots=True)
 class ImportIssue:
@@ -251,9 +252,23 @@ class ProviderEditor:
         self._lock=asyncio.Lock()
         self._loaded=False
         self._profiles=None
+        self._owner=object()
+        self._closed=False
+
+    def _require_open(self):
+        if self._closed:
+            raise RuntimeError("Binding editor closed")
+
+    async def async_close(self):
+        # Reject new work immediately, then serialize with a write that
+        # was already admitted. Never delete or rewrite saved bindings.
+        self._closed=True
+        async with self._lock:
+            self._profiles=None
 
     async def async_open(self):
         async with self._lock:
+            self._require_open()
             if not self._loaded:
                 await self.storage.async_load()
                 self._loaded=True
@@ -264,7 +279,8 @@ class ProviderEditor:
                 saved=await self.storage.async_load()
             inventory=self._scan()
             preview=await self._sources(inventory)
-            return EditorView(saved,inventory,preview)
+            self._require_open()
+            return EditorView(saved,inventory,preview,self._owner)
 
     async def async_profiles(self,*,history_config=None):
         """Refresh independent projections from the same confirmed storage.
@@ -274,9 +290,11 @@ class ProviderEditor:
         """
         from .provider_profiles import project
         async with self._lock:
+            self._require_open()
             if not self._loaded:
                 await self.storage.async_load()
                 self._loaded=True
+            self._require_open()
             current=self.storage.snapshot
             with phase('registry_scan'):
                 inventory=self._scan()
@@ -286,12 +304,16 @@ class ProviderEditor:
             return profile
 
     def _current(self,view):
+        self._require_open()
+        if not isinstance(view,EditorView) or view.owner is not self._owner:
+            raise ValueError("Stale binding editor")
         current=self.storage.snapshot
-        if not isinstance(view,EditorView) or view.snapshot!=current:
+        if view.snapshot!=current:
             raise ValueError("Stale binding revision")
         return current
 
     async def _commit(self,current,bindings,inventory):
+        self._require_open()
         check_collisions(bindings,inventory)
         if tuple(bindings)==current.bindings:
             return current
@@ -338,6 +360,7 @@ class ProviderEditor:
             reviewed=plan_discovery(view)
             inventory=self._scan()
             fresh=await self._sources(inventory)
+            self._require_open()
             if original!=discovery_candidates(fresh) or view.preview.issues!=fresh.issues:
                 raise ImportPreviewChanged("Discovery preview changed")
             inventory=self._scan()
@@ -360,3 +383,13 @@ def get_editor(hass,entry_id):
 
         editors[entry_id]=ProviderEditor(create_storage(hass,entry_id),lambda:async_scan(hass),sources)
     return editors[entry_id]
+
+
+async def async_release_editor(hass,entry_id):
+    """Retire one editor generation; retain its private storage on disk."""
+    editors=getattr(hass,"data",{}).get("nexora_provider_editors",{})
+    editor=editors.get(entry_id)
+    if editor is not None:
+        await editor.async_close()
+        if editors.get(entry_id) is editor:
+            editors.pop(entry_id)

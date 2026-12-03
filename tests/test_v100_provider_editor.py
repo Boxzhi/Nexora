@@ -265,3 +265,72 @@ class EditorTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ImportPreviewChanged):
             await self.editor.async_confirm_discovery(view)
         self.assertEqual(self.backend.writes,0)
+
+    async def test_rc1_closed_editor_rejects_old_views_after_reopen_even_at_same_revision(self):
+        view=await self.editor.async_open()
+        choice=manual_proposal(view,CID,{"light":["light.a"]})
+        await self.editor.async_profiles()
+        self.assertIsNotNone(self.editor._profiles)
+        await self.editor.async_close()
+        self.assertIsNone(self.editor._profiles)
+        for call in (self.editor.async_open,self.editor.async_profiles,
+                     lambda:self.editor.async_save(view,choice)):
+            with self.assertRaises(RuntimeError):
+                await call()
+        restarted=ProviderEditor(BindingStorage(self.backend),lambda:self.inv,self.sources)
+        fresh=await restarted.async_open()
+        self.assertEqual(fresh.snapshot,view.snapshot)
+        for call in (lambda:restarted.async_save(view,choice),
+                     lambda:restarted.async_exclude(view,CID),
+                     lambda:restarted.async_clear(view,CID),
+                     lambda:restarted.async_confirm_discovery(view)):
+            with self.assertRaises(ValueError):
+                await call()
+        self.assertEqual(self.backend.writes,0)
+        await restarted.async_save(fresh,manual_proposal(fresh,CID,{"light":["light.a"]}))
+        self.assertEqual(self.backend.writes,1)
+
+    async def test_rc1_close_waits_for_admitted_write_but_rejects_queued_work(self):
+        view=await self.editor.async_open()
+        started=asyncio.Event()
+        release=asyncio.Event()
+        original=self.backend.async_save
+        async def blocked(data):
+            started.set()
+            await release.wait()
+            await original(data)
+        self.backend.async_save=blocked
+        pending=asyncio.create_task(self.editor.async_save(view,manual_proposal(view,CID,{"light":["light.a"]})))
+        await asyncio.wait_for(started.wait(),5)
+        queued=asyncio.create_task(self.editor.async_exclude(view,CID))
+        closing=asyncio.create_task(self.editor.async_close())
+        await asyncio.sleep(0)
+        self.assertFalse(closing.done())
+        self.assertEqual(self.backend.writes,0)
+        release.set()
+        saved=await asyncio.wait_for(pending,5)
+        await asyncio.wait_for(closing,5)
+        with self.assertRaises(RuntimeError):
+            await queued
+        self.assertEqual(self.backend.writes,1)
+        restarted=ProviderEditor(BindingStorage(self.backend),lambda:self.inv,self.sources)
+        self.assertEqual((await restarted.async_open()).snapshot,saved)
+
+    async def test_rc1_close_discards_inflight_discovery_before_commit(self):
+        view=await self.editor.async_open()
+        started=asyncio.Event()
+        release=asyncio.Event()
+        async def blocked(inv):
+            started.set()
+            await release.wait()
+            return await self.sources(inv)
+        self.editor._sources=blocked
+        pending=asyncio.create_task(self.editor.async_confirm_discovery(view))
+        await asyncio.wait_for(started.wait(),5)
+        closing=asyncio.create_task(self.editor.async_close())
+        await asyncio.sleep(0)
+        release.set()
+        with self.assertRaises(RuntimeError):
+            await asyncio.wait_for(pending,5)
+        await asyncio.wait_for(closing,5)
+        self.assertEqual(self.backend.writes,0)

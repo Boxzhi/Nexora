@@ -559,7 +559,6 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
         backends={"beta2":Backend(deepcopy(raw)),"fresh":Backend(),"invalid":Backend()}
         for backend in backends.values():
             backend.async_load=AsyncMock(wraps=backend.async_load)
-        stores={eid:BindingStorage(backend) for eid,backend in backends.items()}
         a,conv,it,module=load_independent()
         name="nexora_menu_test.rc1_entry_lifecycle"
         spec=importlib.util.spec_from_file_location(name,BASE/"__init__.py")
@@ -601,7 +600,7 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
         with patch.dict(sys.modules,{"homeassistant":ha,"homeassistant.components":components,
             "homeassistant.exceptions":exceptions,"nexora_menu_test.agent":a,
             "nexora_menu_test.independent_agent":module,name:integration}), \
-             patch.object(storage,"create_storage",side_effect=lambda hass,eid:stores[eid]), \
+             patch.object(storage,"create_storage",side_effect=lambda hass,eid:BindingStorage(backends[eid])), \
              patch.object(scanner,"async_scan",return_value=self.inventory), \
              patch.object(history_sources,"read_sgcc",side_effect=read_sgcc):
             spec.loader.exec_module(integration)
@@ -644,10 +643,43 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
                         self.assertIn("12.34",response.speech)
                         self.assertEqual(source_reads[-1],("/synthetic-config",suffix))
                     self.assertEqual(len(source_reads),2)
+                old_editor=agent.runtime.editor
+                old_view=await old_editor.async_open()
                 self.assertTrue(await integration.async_unload_entry(hass,e))
                 self.assertTrue(agent.runtime.closed)
                 self.assertNotIn(e.entry_id,installed)
-        self.assertEqual([eid for eid,_ in listeners],["fresh","beta2"])
+                self.assertNotIn(e.entry_id,hass.data["nexora_provider_editors"])
+                self.assertTrue(old_editor._closed)
+                self.assertIsNone(old_editor._profiles)
+                if e is beta:
+                    # Re-enable the same entry after temporary unload.
+                    self.assertTrue(await integration.async_setup_entry(hass,e))
+                    enabled=installed[e.entry_id]
+                    self.assertIsNot(enabled,agent)
+                    self.assertIsNot(enabled.runtime.editor,old_editor)
+                    self.assertFalse(enabled.performance_snapshot()["stages"])
+                    self.assertFalse(enabled.menu.sessions)
+                    self.assertEqual((await enabled.runtime.editor.async_open()).snapshot,saved)
+                    with self.assertRaises(ValueError):
+                        await enabled.runtime.editor.async_clear(old_view,"lights.living_ceiling")
+                    # Exercise the registered configuration-update listener
+                    # using HA reload boundary doubles and real unload/setup.
+                    async def reload(eid):
+                        self.assertEqual(eid,e.entry_id)
+                        await integration.async_unload_entry(hass,e)
+                        return await integration.async_setup_entry(hass,e)
+                    hass.config_entries.async_reload=AsyncMock(side_effect=reload)
+                    await listeners[-1][1](hass,e)
+                    hass.config_entries.async_reload.assert_awaited_once_with(e.entry_id)
+                    reloaded=installed[e.entry_id]
+                    self.assertTrue(enabled.runtime.closed)
+                    self.assertIsNot(reloaded.runtime.editor,enabled.runtime.editor)
+                    self.assertEqual((await reloaded.runtime.editor.async_open()).snapshot,saved)
+                    self.assertFalse(reloaded.performance_snapshot()["stages"])
+                    await integration.async_unload_entry(hass,e)
+            self.assertFalse(hass.data["nexora_provider_editors"])
+            self.assertFalse(installed)
+        self.assertEqual([eid for eid,_ in listeners],["fresh","beta2","beta2","beta2"])
         self.assertEqual(backends["beta2"].data,raw)
         self.assertIsNone(backends["fresh"].data)
         self.assertIsNone(backends["invalid"].data)

@@ -578,3 +578,27 @@ No production change. This is not an actual private Beta.2 store
 export or HA upgrade; gas source execution is covered by existing
 provider tests, not by this setup matrix. Editor eviction and
 permanent deletion are separate subsequent steps. Full CI pending.
+
+### Phase 6A acceptance and 6B temporary unload/reload lifecycle
+
+CI #47027209718 passed at 774d21d, all jobs successful. 6B addresses
+the retained editor in hass.data on temporary unload. Retire the
+editor generation, clear its cached projection, then evict the exact
+entry editor; no binding disk deletion or rewrite. An editor instance
+owns an opaque in-memory review token; every mutation checks it as
+well as the saved revision. Old forms cannot submit to either a
+closed editor or a replacement editor even at the same revision.
+Closing marks the editor closed immediately and waits for its existing
+lock: an already-admitted storage write is allowed to settle, queued
+mutations and an in-flight discovery preview that has not committed
+are rejected. This deliberately favors storage consistency over a
+strict unload deadline for editor I/O. Existing agent request
+cancellation/late-reply protection remains unchanged. On setup
+configuration failure after editor acquisition, retire that editor.
+Test cross-generation form rejection, admitted-write serialization,
+in-flight discovery rejection, and extend actual entry setup test
+with disable/re-enable and update-listener reload, preserved exact
+snapshot, fresh diagnostics and editor identity, no writes.
+Private file removal and options-flow access after permanent removal
+are phase 6C. External executor/AI cancellation is not guaranteed.
+Full CI pending before 6C; no live HA disable or reload performed.
