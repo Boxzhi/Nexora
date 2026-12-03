@@ -260,13 +260,20 @@ class IndependentAgent(ConversationRouter):
 
     async def _execute_registered(self,cap,reply,u,get_state,started,*,current=None):
         session=self._session.get()
+        evidence=self._evidence.get()
+        item=None
+        if evidence is not None and cap.get("id") in self.runtime.contracts:
+            # Record the actual dispatch order, not completion order: parallel
+            # reads (including Recorder) may finish in a different sequence.
+            # Fail closed until the registered executor reports success.
+            item={"id":cap["id"],"status":"error"}
+            evidence["capabilities"].append(item)
         with phase("native_execute"):
             result=await self.runtime.execute(session,cap,reply,self.reader_factory(self.hass),intent.IntentResponse,u.language,current=current or (lambda:True))
         route={"LuxeLightQuery":"native_lights","LuxeApplianceQuery":"native_appliances","LuxeUtilityQuery":"native_utilities","LuxeHomeQuery":"native_home"}.get(cap.get("intent"),"independent")
         status="completed" if result.error is None else "error"
-        evidence=self._evidence.get()
-        if evidence is not None and cap.get("id") in self.runtime.contracts:
-            evidence["capabilities"].append({"id":cap["id"],"status":status})
+        if item is not None:
+            item["status"]=status
             if status=="completed" and getattr(result,"presentation",None):
                 evidence.setdefault("presentation",{})[cap["id"]]=result.presentation
         self._record(route,status,started)
