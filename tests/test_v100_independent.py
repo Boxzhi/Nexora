@@ -78,6 +78,16 @@ class IndependentTests(unittest.IsolatedAsyncioTestCase):
         self.gas.assert_not_awaited()
         self.assertEqual(len(session.assessments),443)
 
+    async def test_rc3_overview_routes_through_new_native_summary(self):
+        result=await self.dispatch("home.overview.overview_all")
+        self.assertIsNone(result.error)
+        speech=result.response.speech
+        self.assertTrue(speech.startswith("全屋概况\n\n👨‍👩‍👧‍👦 家庭成员（Wi-Fi）"))
+        for field in ("主卧窗帘：状态未知","次卧窗帘：状态未知","客餐厅窗帘：状态未知","马桶盖：状态未知","21.5℃","安全及异常"):
+            self.assertIn(field,speech)
+        self.assertNotIn("燃气热水器",speech)
+        self.assertNotIn("暂未确认到异常",speech)
+
     async def test_untrusted_capability_slots_and_stale_revision(self):
         session=await self.runtime.session(NOW)
         cid="utility.water.balance"
