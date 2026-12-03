@@ -261,20 +261,50 @@ def _utility_style(value,ids,presentation,now):
     return value
 
 def _lights_style(value,ids):
-    # All-on/off summaries are safe to shorten only when the opposite
-    # zero count, total, complete names and no unavailable lights agree.
-    if any(i.endswith(".total") for i in ids) and any(i.endswith(".list_on") for i in ids) and any(i.endswith(".list_off") for i in ids):
-        head,sep,body=value.partition("\n\n")
-        if sep:
-            m=re.fullmatch(r"灯具总数：(\d+)组\n已开启：0组\n已关闭：\1组(?:（([^（）\n]+)）|\n\n已关闭灯具：\n([^。]+?)\n)\n离线检查：暂未检测到不可用灯具。",body)
+    head,sep,body=value.partition("\n\n")
+    title=head.replace("灯光 · 全屋照明概况","全屋照明概况").replace("灯光 · 灯光异常","全屋灯光异常")
+    if sep and re.fullmatch(r"[^：；。\n]+ · (?:照明状态|灯光异常)",title):
+        title=title.replace(" · ","")
+    # Only compress complete lists in a confirmed normal overview. Names,
+    # counts and both lists must agree. No assumption about absent devices.
+    if (sep and all(any(i.endswith("."+m) for i in ids)
+                     for m in ("total","list_on","list_off","offline"))
+            and body.endswith("\n离线检查：暂未检测到不可用灯具。")):
+        data=body.removesuffix("\n离线检查：暂未检测到不可用灯具。")
+        total=re.match(r"灯具总数：(\d+)组\n",data)
+        if total:
+            parts=data[total.end():]
+            pattern=(r"已开启：(\d+)组(?:（([^（）\n]+)）|\n\n已开启灯具：\n([^。]+?))?\n+"
+                     r"已关闭：(\d+)组(?:（([^（）\n]+)）|\n\n已关闭灯具：\n([^。]+?))?")
+            m=re.fullmatch(pattern,parts)
             if m:
-                names=re.split(r"[、\n]",m[2] or m[3])
-                if len(names)==int(m[1]) and len(set(names))==len(names) and all(names):
-                    return render_section(head,[m[1]+"组灯具均已关闭","未发现不可用灯具"])
-    value=value.replace("灯光异常：暂未检测到不可用灯具，所有灯具状态正常。","灯具状态正常，未发现不可用灯具。")
-    value=value.replace("离线检查：暂未检测到不可用灯具。","未发现不可用灯具。")
-    value=re.sub(r"(?m)^状态：已关闭。\n实时(亮度、色温|亮度|色温)：灯具已关闭，无法获取。$",
-                 r"已关闭\n实时\1暂不可用",value)
+                a,b=int(m[1]),int(m[4])
+                def names(n,x,y):
+                    raw=x or y
+                    return re.split(r"[、\n]",raw) if raw else []
+                on,off=names(a,m[2],m[3]),names(b,m[5],m[6])
+                n=int(total[1])
+                if n>0 and a+b==n and len(on)==a and len(off)==b and len(set(on+off))==n and all(on+off):
+                    if n==1:
+                        return render_section(title,[(on or off)[0]+"："+("已开启" if a else "已关闭")])
+                    if a==n or b==n:
+                        return render_section(title,[str(n)+"组灯具均已"+("开启" if a else "关闭"),"未发现异常灯具"])
+                    return render_section(title,["灯具总数："+str(n)+"组","已开启："+str(a)+"组","已关闭："+str(b)+"组","","已开启灯具："+"、".join(on),"","未发现异常灯具"])
+    if sep and any(i.startswith("lights.fixtures.") and i.endswith(".single_state") for i in ids):
+        m=re.fullmatch(r"状态：已关闭。(?:\n实时(?:亮度、色温|亮度|色温)：灯具已关闭，无法获取。)?",body)
+        if m:
+            return title+"：已关闭"
+        if body=="状态：已开启。":
+            return title+"：已开启"
+    if body=="灯光异常：暂未检测到不可用灯具，所有灯具状态正常。":
+        return render_section(title,["未发现异常灯具"])
+    # Unknown/partial lists keep their source text; never hide unknowns
+    # merely because an offline query reported zero unavailable fixtures.
+    if sep and title!=head:
+        value=title+sep+body
+    value=re.sub(r"(?m)^([^：；。\n]+)当前(已开启|已关闭)。$",r"\1：\2",value)
+    value=value.replace("当前不可用，暂时无法确认。","：不可用").replace("当前状态未知，暂时无法确认。","：状态未知")
+    value=re.sub(r"(?m)^([^。\n]+)当前已关闭，无法获取实时(亮度|色温)。$",r"\1已关闭，无法获取实时\2",value)
     return value
 
 def _family_lines(value):
@@ -288,62 +318,230 @@ def _family_lines(value):
     b=re.fullmatch(r"(\d+)位未连接(?:：([^；。]+))?",parts[1])
     if not a or not b:
         return value
-    def item(label,m):
+    result=[]
+    all_names=[]
+    for label,m in (("已连接",a),("未连接",b)):
         n=int(m[1])
-        names=m[2]
-        if (names is None)!=(n==0) or (names and len(names.split("、"))!=n):
-            return None
-        return label+"："+(names+"（"+str(n)+"人）" if names else "无")
-    on,off=item("Wi-Fi 已连接",a),item("未连接",b)
-    if on is None or off is None:
+        names=m[2].split("、") if m[2] else []
+        if len(names)!=n or not all(names):
+            return value
+        if names:
+            result.append(label+"（"+str(n)+"人）："+"、".join(names))
+            all_names+=names
+    for p in parts[2:]:
+        m=re.fullmatch(r"(状态无法确认|未配置)：([^；。]+)",p)
+        if not m:
+            return value
+        names=m[2].split("、")
+        if not all(names):
+            return value
+        all_names+=names
+        result.append(m[1].replace("状态无法确认","状态未知")+"（"+str(len(names))+"人）："+m[2])
+    if not result or len(set(all_names))!=len(all_names):
         return value
-    if not all(re.fullmatch(r"(?:状态无法确认|未配置)：[^；。]+",p) for p in parts[2:]):
-        return value
-    return "\n".join((on,off,*parts[2:],"Wi-Fi仅供在家判断参考。"))
+    return "\n".join((*result,"以上为家庭 Wi-Fi 连接状态"))
+
+def _duration(minutes):
+    h,n=divmod(int(minutes),60)
+    return str(h)+"小时"+(str(n)+"分钟" if n else "") if h else str(n)+"分钟"
+
+def _presence_style(value,ids):
+    head,sep,body=value.partition("\n\n")
+    if head=="人体感应及光照 · 全屋感应概况" and sep:
+        value="全屋感应概况"+sep+body
+        # The complete merged presence/lux contract is emitted only when
+        # the provider confirms both lists. Missing states are never hidden.
+        lines=body.splitlines()
+        pattern=r"([^：；。\n]+)：(未检测到人体|已检测到人体|检测到人体) · (\d+(?:\.\d+)? lx)"
+        rooms=[re.fullmatch(pattern,l) for l in lines if l and not l.startswith(("最高光照","最低光照"))]
+        if rooms and all(rooms) and len({m[1] for m in rooms})==len(rooms):
+            value=re.sub("(?m)^"+pattern+"$",lambda m:m[1]+"："+m[3]+(" · 有人" if m[2]!="未检测到人体" else ""),value)
+            if COVERAGE_NOTE not in value:
+                value=value.replace("光照（有效区域）：","光照：")
+            return value
+    if head.startswith("人体感应及光照 · ") and sep and head!="人体感应及光照 · 全屋感应概况":
+        room=head.split(" · ",1)[1]
+        # Match one named room only; keep a footer if source assessment
+        # explicitly reports a limitation. Never merge contradictory readings.
+        p=re.escape(room)
+        raw=body.splitlines()
+        states=[];durations=[];lux=[];other=[]
+        for line in raw:
+            m=re.fullmatch(p+r"：(未检测到人体|已检测到人体|检测到人体)(?:，设备报告已持续(\d+)分钟|，持续时间数据不可用)?。",line)
+            l=re.fullmatch(p+r"光照度：(\d+(?:\.\d+)? lx|数据不可用)。",line)
+            if m:
+                states.append("无人" if m[1]=="未检测到人体" else "有人")
+                if m[2] is not None:
+                    durations.append("已持续："+_duration(m[2]))
+                elif "持续时间数据不可用" in line:
+                    durations.append("持续时间：暂不可用")
+            elif l:
+                lux.append("光照度："+l[1].replace("数据不可用","暂不可用"))
+            else:
+                other.append(line)
+        if states and len(set(states))==1 and len(lux)==1 and len(set(durations))<=1 and all(x in ("",COVERAGE_NOTE) for x in other):
+            return render_section(room+"感应及光照",lux+["人体感应："+states[0]]+list(dict.fromkeys(durations))+[x for x in other if x])
+        value=room+"感应及光照"+sep+body
+    value=value.replace("未检测到人体","无人").replace("已检测到人体","有人").replace("检测到人体","有人")
+    value=re.sub(r"设备报告已持续(\d+)分钟",lambda m:"已持续"+_duration(m[1]),value)
+    return value
 
 def _home_style(value,ids):
-    # Format the known family paragraph whether standalone or in overview.
-    value=re.sub(r"家庭Wi-Fi：[^\n。]+(?:\n[^\n。]+)*。(?:\n)?Wi-Fi仅供在家判断参考。",
-                 lambda m:_family_lines(m[0].replace("。\nWi-Fi","。Wi-Fi")),value)
-    value=re.sub(r"入户门锁：状态无法确认；最近一次事件为([^。\n]+)（历史记录，不代表当前状态）。",
-                 r"入户门锁：状态未知\n最近一次记录：\1（不代表当前状态）",value)
-    value=re.sub(r"(\d+)个有效监测区域平均温度：(-?\d+(?:\.\d+)?℃)。\1个有效监测区域平均湿度：(\d+(?:\.\d+)?%)。",
-                 r"平均温度：\2\n平均湿度：\3\n监测区域：\1个",value)
-    value=re.sub(r"平均温度：(-?\d+(?:\.\d+)?℃)（(\d+)个有效监测区域）\n平均湿度：(\d+(?:\.\d+)?%)（\2个有效监测区域）",
-                 r"平均温度：\1\n平均湿度：\3\n监测区域：\2个",value)
-    # Keep measured presence distinct from actual human occupancy.
     if any(i.startswith("home.presence.") for i in ids):
-        value=value.replace("未检测到人体","未检测到人员").replace("检测到人体","检测到人员")
-        def duration(m):
-            minutes=int(m[1])
-            h,n=divmod(minutes,60)
-            return "已持续"+(str(h)+"小时"+(str(n)+"分钟" if n else "") if h else str(n)+"分钟")
-        value=re.sub(r"设备报告已持续(\d+)分钟",duration,value)
-    value=value.replace("未确认到异常，但部分项目无法核实；数据不可用：",
-                        "暂未确认到异常，部分项目无法核实\n数据不可用：")
-    value=value.replace("未监测窗户、实时烟雾和燃气泄漏；洗衣机关机时不判断故障。",
-                        "未监测窗户、实时烟雾和燃气泄漏。\n洗衣机关机时不判断故障。")
+        return _presence_style(value,ids)
+    if "home.family.family_all" in ids or "home.overview.overview_all" in ids:
+        value=re.sub(r"家庭Wi-Fi：[^\n。]+(?:\n[^\n。]+)*。(?:\n)?Wi-Fi仅供在家判断参考。",
+                     lambda m:_family_lines(m[0].replace("。\nWi-Fi","。Wi-Fi")),value)
+        if "home.family.family_all" in ids and not value.startswith("家庭Wi-Fi："):
+            value=render_section("家庭成员",[value])
+    if "home.env.env_all" in ids and value.startswith("环境温湿度 · 全屋环境\n\n"):
+        value=value.replace("环境温湿度 · 全屋环境","全屋环境温湿度",1)
+        rooms=re.findall(r"(?m)^[^：\n]+：-?\d+(?:\.\d+)?℃ / \d+(?:\.\d+)?%$",value)
+        a=re.search(r"平均温度：(-?\d+(?:\.\d+)?℃)（(\d+)个有效监测区域）",value)
+        b=re.search(r"平均湿度：(\d+(?:\.\d+)?%)（(\d+)个有效监测区域）",value)
+        if a and b and len(rooms)==int(a[2])==int(b[2]) and COVERAGE_NOTE not in value and "数据不可用" not in value:
+            value=value.replace(a[0],"平均温度："+a[1]).replace(b[0],"平均湿度："+b[1]).replace("（有效区域）：","：")
+    m=re.fullmatch(r"([^：；。\n]+)温度：(-?\d+(?:\.\d+)?℃)，\1湿度：(\d+(?:\.\d+)?%)。",value)
+    if m and any(".room_env_" in i for i in ids):
+        return render_section(m[1]+"温湿度",["温度："+m[2],"湿度："+m[3]])
+    m=re.fullmatch(r"卫生间浴霸报告温度：([^。\n]+)（非独立实时室温）。",value)
+    if m:
+        return "卫生间温度："+m[1]+"\n（浴霸上报，非独立实时室温）"
+    value=re.sub(r"入户门锁：状态无法确认；最近一次事件为([^。\n]+)（历史记录，不代表当前状态）。",
+                 r"当前状态：未知\n最近记录：\1（不代表当前状态）",value)
+    if value.startswith("门锁及窗帘 · 入户门状态\n\n"):
+        value=value.replace("门锁及窗帘 · 入户门状态","入户门状态",1)
+        m=re.fullmatch(r"入户门状态\n\n入户门：状态无法确认。\n当前状态：未知\n最近记录：([^。\n]+)（不代表当前状态）\n门锁反锁：状态无法确认。\n门锁童锁：状态无法确认。(?:\n\n"+re.escape(COVERAGE_NOTE)+")?",value)
+        if m:
+            return render_section("入户门状态",["入户门、门锁、反锁、童锁状态均未知","","最近门锁记录："+m[1],"（不代表当前状态）"])
+        value=value.replace("当前状态：未知","门锁：状态未知").replace("门锁反锁：","反锁：").replace("门锁童锁：","童锁：")
+    if value.startswith("门锁及窗帘 · 全屋窗帘\n\n"):
+        head,sep,body=value.partition("\n\n")
+        raw=body.splitlines()
+        rows=[re.fullmatch(r"([^：；。\n]+)窗帘：(打开|关闭|正在打开|正在关闭)，设备报告开合位置(\d+(?:\.\d+)?%)。",line) for line in raw]
+        if rows and all(rows) and len(set(m[1] for m in rows))==len(rows):
+            states={m[2] for m in rows};positions={m[3] for m in rows}
+            if len(rows)==3 and ((states=={"打开"} and positions=={"100%"}) or (states=={"关闭"} and positions=={"0%"})):
+                return render_section("全屋窗帘",["3组窗帘均已"+rows[0][2]+"（"+rows[0][3]+"）"])
+            return render_section("全屋窗帘",[m[1]+"："+("已" if m[2] in ("打开","关闭") else "")+m[2]+"（"+m[3]+"）" for m in rows]+["（位置为设备上报值）"])
+        value=value.replace(head,"全屋窗帘",1)
+    if any(i.startswith("home.safety.") for i in ids) or "home.overview.overview_all" in ids:
+        value=value.replace("未确认到异常，但部分项目无法核实；数据不可用：","暂未确认到异常\n\n无法确认：")
+        value=value.replace("未监测窗户、实时烟雾和燃气泄漏；洗衣机关机时不判断故障。",
+                            "未监测：窗户、实时烟雾、燃气泄漏\n洗衣机关机时不判断故障")
+        value=value.replace("。未监测：","。\n未监测：")
+        value=value.replace("已监测设备未报告故障。洗衣机提示不代表完整故障诊断，关机时不判断故障。",
+                            "已监测设备未报告故障\n洗衣机关机时不判断故障；设备提示不代表完整故障诊断")
+        if "home.overview.overview_all" not in ids and len(ids)==1:
+            ident=next(iter(ids))
+            title={"home.safety.alerts_all":"家庭异常概况","home.safety.safety_all":"安全报警","home.safety.faults_all":"设备故障","home.safety.water_all_all":"水浸检测"}.get(ident)
+            if title and not value.startswith(title+"\n"):
+                if ident.endswith("water_all_all") and value=="厨房：未检测到浸水\n阳台：未检测到浸水。":
+                    value="厨房、阳台均未检测到浸水"
+                value=render_section(title,[value])
     if "home.overview.overview_all" in ids:
-        value=value.replace("已监测家电运行：","已确认正在运行：")
-        value=value.replace("已确认开启或运行的项目：","已确认开启或运行：")
-        value=value.replace("；热水器燃烧状态未统计。","\n热水器燃烧状态未统计。")
+        value=value.replace("组灯光均已关闭。","组灯具均已关闭")
+        value=re.sub(r"(\d+)个有效监测区域平均温度：(-?\d+(?:\.\d+)?℃)。\1个有效监测区域平均湿度：(\d+(?:\.\d+)?%)。",r"平均温度：\2\n平均湿度：\3\n监测区域：\1个",value)
+        value=value.replace("已监测家电运行：无；热水器燃烧状态未统计。","正在运行：未确认有设备运行\n热水器燃烧状态未统计")
+        value=value.replace("已监测家电运行：","正在运行：")
+        value=value.replace("已确认开启或运行的项目：","已开启或运行：")
+    if any(i.startswith("home.battery.") for i in ids):
+        if value=="暂无电量低于20%的智能家居设备。":
+            return render_section("低电量设备",["暂无电量低于20%的设备"])
+        if "home.battery.batteries_all" in ids:
+            rows=[re.fullmatch(r"([^：；。\n]+)：(\d+(?:\.\d+)?%|数据不可用)。?",line) for line in value.splitlines()]
+            if rows and all(rows) and len({m[1] for m in rows})==len(rows):
+                groups={k:[] for k in ("门锁电池","人体传感器","温湿度计","其他传感器")}
+                for m in rows:
+                    name,amount=m[1],m[2]
+                    group="其他传感器"
+                    if name.startswith("门锁") and name.endswith("电池"):
+                        group="门锁电池";name=name.removeprefix("门锁")
+                    elif name.endswith("人体传感器"):
+                        group="人体传感器";name=name.removesuffix("人体传感器")
+                    elif name.endswith("温湿度计"):
+                        group="温湿度计";name=name.removesuffix("温湿度计")
+                    hint="（低电量）" if amount.endswith("%") and float(amount[:-1])<20 else ""
+                    groups[group].append(name+"："+amount.replace("数据不可用","暂不可用")+hint)
+                lines=["\n".join([group,*items]) for group,items in groups.items() if items]
+                return render_section("全部设备电量",["\n\n".join(lines)])
+    value=re.sub(r"^马桶盖：(打开|关闭)。$",r"马桶盖：已\1",value)
+    if value=="燃气热水器：已开启（不代表燃烧中）。":
+        return value.removesuffix("。")
     return value
 
 def _appliance_style(value,ids):
-    if all(i.startswith("appliance.purifier.") for i in ids):
-        value=value.replace("最近上报制水量：","最近制水量（设备上报）：")
-        value=value.replace("最近上报制水时间：","制水耗时（设备上报）：")
-        value=value.replace("当前未达更换提醒阈值","暂未达到更换阈值")
-        value=re.sub(r"(?m)^(PPC|RO)滤芯：剩余(\d+(?:\.\d+)?)%，设备估计剩余(\d+)天$",
-                     r"\1滤芯：\2%（预计剩余\3天）",value)
+    head,sep,body=value.partition("\n\n")
+    if all(i.startswith("appliance.washer.") for i in ids):
+        if value=="海尔洗衣机已关机，无法确认当前数据。" and ids=={"appliance.washer.fault"}:
+            return "海尔洗衣机：已关机\n关机时无法确认故障状态"
+        if head=="海尔洗衣机 · 当前洗衣进度" and body in ("已关机。","已开机。"):
+            return "海尔洗衣机："+body.removesuffix("。")
+        labels={"洗涤参数":"洗涤参数暂不可用","筒门及锁状态":"筒门及锁状态暂无法确认","洗涤剂余量":"洗涤剂、柔顺剂余量暂无法确认"}
+        if head.startswith("海尔洗衣机 · ") and body=="已关机，无法确认当前数据。":
+            label=labels.get(head.split(" · ",1)[1])
+            if label:
+                return "海尔洗衣机：已关机\n"+label
+        if head=="海尔洗衣机 · 用水用电统计":
+            m=re.fullmatch(r"已关机，无法确认当前数据。\n设备报告累计用水：([^。\n]+)。\n设备报告累计用电：([^。\n]+)。\n设备报告累计洗涤周期：([^。\n]+)。",body)
+            if m:
+                return render_section("海尔洗衣机用水用电统计",["已关机，本次周期数据暂不可用","","设备累计用水："+m[1],"设备累计用电："+m[2],"累计洗涤周期："+m[3]])
+        m=re.fullmatch(r"海尔洗衣机正在运行([^。；，\n]+)程序，目前处于([^。；，\n]+)阶段，设备报告剩余([^。\n]+)。",value)
+        if m:
+            return render_section("海尔洗衣机：运行中",["洗衣程序："+m[1],"当前阶段："+m[2],"预计剩余："+m[3]])
     if all(i.startswith("appliance.ac.") for i in ids):
-        value=value.replace("空调关闭时无当前运行参数，设备报告室温可能未实时刷新。",
-                            "空调已关闭，无实时运行参数；室温为最近上报值。")
+        m=re.fullmatch(r"空调 · 全部空调\n\n家里已确认开启的空调有0台。\n\n主卧空调\n状态：已关闭\n设备报告室温：(-?\d+(?:\.\d+)?℃)\n\n次卧空调\n状态：已关闭\n设备报告室温：(-?\d+(?:\.\d+)?℃)\n\n空调关闭时无当前运行参数，设备报告室温可能未实时刷新。",value)
+        if m:
+            return render_section("全部空调",["2台空调均已关闭","","最近上报室温","主卧："+m[1],"次卧："+m[2],"","关闭时室温可能未实时刷新"])
+        m=re.fullmatch(r"(主卧空调|次卧空调) · 运行状态\n\n已关闭。\n设备报告室温：([^。\n]+)（空调已关闭，读数可能未实时刷新）。",value)
+        if m:
+            return m[1]+"：已关闭\n最近上报室温："+m[2]+"（可能未实时刷新）"
+        m=re.fullmatch(r"(主卧空调|次卧空调) · 运行参数\n\n已关闭。",value)
+        if m:
+            return m[1]+"：已关闭"
     if all(i.startswith("appliance.bath.") for i in ids):
-        # Only collapse a confirmed off + not-running pair, preserving
-        # an independent temperature reading and all missing data.
+        if head=="米家浴霸 · 当前运行状态" and body=="照明已关闭\n暖风已关闭\n换气已关闭\n吹风已关闭\n设备报告模式：待机。":
+            return render_section("米家浴霸：待机",["照明、暖风、换气、吹风均已关闭"])
         for label in ("暖风","换气","吹风"):
             value=value.replace(label+"：已关闭。\n"+label+"档位：未运行。",label+"：已关闭。")
+        if head=="米家浴霸 · 取暖及温度":
+            value=value.replace(head,"浴霸取暖及温度",1).replace("取暖设定温度：暖风未开启。","")
+            value=value.replace("设备报告温度：","设备温度：").replace("（非独立实时室温）。","（浴霸上报，非独立实时室温）")
+        if head=="米家浴霸 · 通风及吹风":
+            value=value.replace(head,"浴霸通风及吹风",1).replace("换气：已关闭。\n吹风：已关闭。","换气、吹风均已关闭")
+        if value=="米家浴霸 · 杀菌状态\n\n杀菌状态：待机。\n杀菌剩余时间：当前未在杀菌。":
+            return "浴霸杀菌：待机"
+        if value=="米家浴霸 · 延时关闭\n\n照明延时关闭：未启用。\n浴霸延时关闭：未启用。":
+            return render_section("浴霸延时关闭",["照明、浴霸均未启用延时关闭"])
+    if all(i.startswith("appliance.airer.") for i in ids):
+        m=re.fullmatch(r"米家晾衣机\n\n已升至设置的上限位（(\d+(?:\.\d+)?%)），电机已停止。\n最近上报位置：(\d+(?:\.\d+)?%)。\n行程限位：上限位(\d+(?:\.\d+)?%)，下限位(\d+(?:\.\d+)?%)。\n照明：(已关闭|已开启)。\n故障：设备未报告故障。",value)
+        if m and m[1]==m[2]==m[3]:
+            return render_section("米家晾衣机",["状态：已升至上限位","电机：已停止","最近上报位置："+m[2],"上限位："+m[3],"下限位："+m[4],"照明："+m[5],"未报告故障"])
+    if all(i.startswith("appliance.fan.") for i in ids):
+        m=re.fullmatch(r"餐厅风扇\n\n(已关闭|已开启)。\n照明：(已关闭|已开启)。",value)
+        if m:
+            return render_section("餐厅风扇",["风扇："+m[1],"照明："+m[2]])
+    if all(i.startswith("appliance.purifier.") for i in ids):
+        if head=="米家净水器 · 当前运行状态" and body.startswith("待机中。\n"):
+            return "米家净水器：待机\n"+body.removeprefix("待机中。\n").replace("。","")
+        if head=="米家净水器 · 滤芯健康":
+            value=value.replace(head,"净水器滤芯健康",1)
+            value=re.sub(r"(?m)^(PPC|RO)滤芯：剩余(\d+(?:\.\d+)?)%，设备估计剩余(\d+)天$",r"\1滤芯：剩余\2%（预计\3天）",value)
+            # A threshold conclusion is redundant only next to the exact
+            # measured lifespan. Never drop a warning or an unknown state.
+            value=re.sub(r"(?m)^(PPC|RO)(滤芯：剩余\d+(?:\.\d+)?%（预计\d+天）)\n当前未达更换提醒阈值$",r"\1\2",value)
+        if head=="米家净水器 · 最近制水记录":
+            m=re.fullmatch(r"最近上报制水量：([^。\n]+)。\n最近上报制水时间：([^。\n]+)。",body)
+            if m:
+                return render_section("净水器最近制水记录",["制水量："+m[1],"制水耗时："+m[2],"（最近上报记录）"])
+        if head=="米家净水器 · 水质及水温":
+            m=re.fullmatch(r"设备报告出水TDS：([^。\n]+)（TDS不能单独判断饮水安全）。\n设备报告水温：([^。\n]+)。",body)
+            if m:
+                return render_section("净水器水质及水温",["出水TDS："+m[1],"水温："+m[2],"（设备上报；TDS不能单独判断饮水安全）"])
+    if len(ids)==1 and next(iter(ids)).endswith(".fault"):
+        m=re.fullmatch(r"(米家浴霸|米家净水器|米家晾衣机|海尔洗衣机)故障：设备未报告故障。",value)
+        if m:
+            return m[1]+"：未报告故障"
     return value
 
 def polish_native_reply(value,capability_ids,*,presentation=None,now=None):

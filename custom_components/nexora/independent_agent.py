@@ -264,7 +264,7 @@ class IndependentAgent(ConversationRouter):
         evidence=self._evidence.get()
         if evidence is not None and cap.get("id") in self.runtime.contracts:
             evidence["capabilities"].append({"id":cap["id"],"status":status})
-            if status=="completed" and result.presentation:
+            if status=="completed" and getattr(result,"presentation",None):
                 evidence.setdefault("presentation",{})[cap["id"]]=result.presentation
         self._record(route,status,started)
         return result
