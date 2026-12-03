@@ -14,6 +14,8 @@ from .independent import alias_options
 from .natural_language import surface
 from .followup import OTHER_ACCOUNT
 from .performance import Performance,collect,phase,measured,failure
+from .reply_format import polish_native_reply
+from .transport_format import format_query_text
 
 class SessionUnavailable(Exception):
     pass
@@ -103,7 +105,7 @@ class IndependentAgent(ConversationRouter):
     def _attach_evidence(self,result,evidence):
         """Per-response, non-persistent evidence. Never infer route from speech.
 
-        Preserve response metadata and text. Only the built-in independent
+        Preserve metadata; polish only verified Native presentation. Only the built-in independent
         dispatch may claim Native execution; a delegated reply cannot supply
         Nexora's evidence. Unsupported response metadata stays unverified.
         """
@@ -132,7 +134,14 @@ class IndependentAgent(ConversationRouter):
         metadata=dict(extra or {})
         metadata["nexora_execution"]={"schema":1,"mode":"independent_native","route":route,
                                       "capabilities":list(caps)}
-        response.async_set_speech(plain["speech"],extra_data=metadata)
+        value=plain["speech"]
+        if route=="native" and data.get("response_type")=="action_done":
+            cid=result.conversation_id
+            raw=value.replace("\u2028","\n") if isinstance(cid,str) and cid.startswith("wechat:") else value
+            polished=polish_native_reply(raw,[c["id"] for c in caps])
+            if polished!=raw:
+                value=format_query_text(cid,polished)
+        response.async_set_speech(value,extra_data=metadata)
         return result
 
     async def _request_environment(self,u):

@@ -407,10 +407,10 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([c["id"] for c in evidence["capabilities"]],
                          ["home.overview.overview_all","home.overview.apps_on_all"])
         self.assertEqual(numeric.count("全屋概况"),1)
-        self.assertIn("已监测家电运行：无",numeric)
-        self.assertIn("已确认开启或运行的项目：洗衣机已开机、主卧空调、燃气热水器已开启（不代表燃烧中）",numeric)
+        self.assertIn("已确认正在运行：无",numeric)
+        self.assertIn("已确认开启或运行：洗衣机已开机、主卧空调、燃气热水器已开启（不代表燃烧中）",numeric)
         self.assertIn("热水器燃烧状态未统计",numeric)
-        self.assertLess(numeric.index("已确认开启或运行的项目"),numeric.index("室内环境"))
+        self.assertLess(numeric.index("已确认开启或运行"),numeric.index("室内环境"))
         for phrase in ("全屋概况","家里现在什么情况"):
             natural,trace=await ask(phrase,phrase)
             self.assertEqual(natural,numeric)
@@ -498,8 +498,8 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
         cases=(
             ("scene.lights.all",("4组","1组灯具开启","1组灯具关闭","1组灯具不可用","1组灯具状态未知",COVERAGE_NOTE)),
             ("scene.home.env.whole",("主卧温度：0℃","主卧湿度：数据不可用","次卧温度：数据不可用","次卧湿度：55%","客餐厅","平均温度：0℃",COVERAGE_NOTE)),
-            ("scene.home.presence.entry",("检测到人体","0 lx","已持续0分钟")),
-            ("scene.home.family",("1位成员的设备已连接","爸爸","状态无法确认：妈妈","未配置：爷爷、奶奶","Wi-Fi仅供在家判断参考")),
+            ("scene.home.presence.entry",("检测到人员","0 lx","已持续0分钟")),
+            ("scene.home.family",("Wi-Fi 已连接：爸爸（1人）","状态无法确认：妈妈","未配置：爷爷、奶奶","Wi-Fi仅供在家判断参考")),
             ("scene.home.battery.all",("门锁主电池：0%","门锁猫眼电池：数据不可用",COVERAGE_NOTE)),
             ("scene.home.safety.water_all_all",("厨房：检测到浸水","阳台：状态无法确认",COVERAGE_NOTE)),
             ("scene.home.access.curtains",("主卧窗帘：关闭","设备报告开合位置0%")),
