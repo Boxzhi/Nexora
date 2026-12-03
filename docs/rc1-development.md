@@ -479,3 +479,22 @@ outcomes, zero counters and input immutability. The HA stock form's
 submit-button caption is frontend-controlled; do not add a fake custom
 button or claim it was changed to Done. Read-only abort completion remains
 the existing behavior. Full CI pending before 5B.
+
+### Phase 5A acceptance and 5B basic/history settings
+
+CI #47023381621 passed at e63c4b0 (774 Python expected, all CI jobs
+successful). Basic form previously created options even if effective
+values were unchanged. End unchanged valid submissions with a read-only
+abort reason; preserve options exactly, including inert legacy markers.
+Compare effective settings as well as options at submit, so entry data
+changes cannot be silently overwritten by an already-open form. History
+captures effective labels/settings at open, uses them in the review,
+and rejects a changed options/settings snapshot before saving. Add a
+specific bilingual stale-settings message and unchanged-basic completion
+message; no new fields or options. Keep explicit source confirmation,
+advisory candidate discovery, saved selector defaults, and the existing
+ability to explicitly save sources after an unsuccessful verification.
+No provider or storage changes. Three new tests cover unchanged basics,
+stale entry data, frozen history labels/reopen/save; adjust existing
+stale-options assertions to the specific message. HA-free form doubles
+do not verify stock frontend rendering. Full CI pending before 5C.

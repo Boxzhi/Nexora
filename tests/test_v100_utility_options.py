@@ -120,7 +120,7 @@ class NativeOptions(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(bad["errors"]["base"],"invalid_label")
         flow.config_entry.options["other"]="changed"
         bad=await flow.async_step_basic(values)
-        self.assertEqual(bad["errors"]["base"],"binding_save_failed")
+        self.assertEqual(bad["errors"]["base"],"settings_changed")
         await flow.async_step_basic()
         saved=await flow.async_step_basic(values)
         self.assertEqual(saved["data"],{**values,"history_sgcc_primary":"1234","other":"changed"})
@@ -219,3 +219,32 @@ class NativeOptions(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(flow.config_entry.options,{"other":"keep"})
             self.assertEqual(flow.config_entry.data,{"primary_label":"Test"})
         self.assertEqual(snapshot,before)
+
+    async def test_rc1_basic_unchanged_does_not_create_options_or_remove_markers(self):
+        flow=load_flow()()
+        values={"fallback_agent":"conversation.home_assistant","primary_label":"Home",
+                "secondary_label":"Second","secondary":""}
+        flow.config_entry=NS(entry_id="entry",data=dict(values),
+            options={"history_sgcc_primary":"1234","native_lights":True,"other":"keep"})
+        before=dict(flow.config_entry.options)
+        await flow.async_step_basic()
+        result=await flow.async_step_basic(values)
+        self.assertEqual(result,{"reason":"basic_unchanged"})
+        self.assertEqual(flow.config_entry.options,before)
+        self.assertEqual(flow.config_entry.data,values)
+
+    async def test_rc1_basic_stale_entry_data_requires_reopen(self):
+        flow=load_flow()()
+        values={"fallback_agent":"conversation.home_assistant","primary_label":"Home",
+                "secondary_label":"Second","secondary":""}
+        flow.config_entry=NS(entry_id="entry",data=dict(values),options={"other":"keep"})
+        await flow.async_step_basic()
+        flow.config_entry.data["primary_label"]="Updated elsewhere"
+        result=await flow.async_step_basic({**values,"primary_label":"Stale form"})
+        self.assertEqual(result["errors"]["base"],"settings_changed")
+        self.assertNotIn("data",result)
+        self.assertEqual(flow.config_entry.data["primary_label"],"Updated elsewhere")
+        self.assertEqual(flow.config_entry.options,{"other":"keep"})
+        await flow.async_step_basic()
+        result=await flow.async_step_basic({**values,"primary_label":"Updated elsewhere"})
+        self.assertEqual(result,{"reason":"basic_unchanged"})

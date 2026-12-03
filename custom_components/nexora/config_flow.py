@@ -131,6 +131,7 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
         except (ValueError,TypeError,RuntimeError,OSError):
             return self.async_abort(reason="binding_unavailable")
         self._history_base=dict(self.config_entry.options)
+        self._history_settings=effective_settings(self.config_entry)
         self._history_discovered=await self._history_candidates()
         return await self.async_step_history_config()
 
@@ -140,6 +141,7 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
         settings=effective_settings(self.config_entry)
         if user_input is None:
             self._basic_base=dict(self.config_entry.options)
+            self._basic_settings=settings
         errors={}
         if user_input is not None:
             try:
@@ -156,8 +158,10 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
                 errors["fallback_agent"]="invalid_agent"
             elif not data["primary_label"] or any(len(data[k])>40 for k in BASIC_KEYS[1:]):
                 errors["base"]="invalid_label"
-            elif dict(self.config_entry.options)!=self._basic_base:
-                errors["base"]="binding_save_failed"
+            elif (dict(self.config_entry.options)!=self._basic_base or settings!=self._basic_settings):
+                errors["base"]="settings_changed"
+            elif data=={k:self._basic_settings.get(k,defaults[k]) for k in BASIC_KEYS}:
+                return self.async_abort(reason="basic_unchanged")
             else:
                 return self.async_create_entry(title="",data=native_options({**self._basic_base,**data}))
         values={k:settings.get(k,defaults[k]) for k in BASIC_KEYS}
@@ -433,7 +437,7 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
         candidates=" · ".join(self._history_discovered[:32]) or ("暂无可识别候选，可手动填写" if zh else "No identified candidates; manual entry available")
         if len(self._history_discovered)>32:
             candidates+=(" · 仅显示前32项" if zh else " · first 32 shown")
-        settings=effective_settings(self.config_entry)
+        settings=self._history_settings
         return self.async_show_form(step_id="history_config",data_schema=vol.Schema({
             vol.Optional(keys[0],default=values[keys[0]]):str,
             vol.Optional(keys[1],default=values[keys[1]]):str,
@@ -451,12 +455,13 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
         if user_input is not None:
             if user_input.get("confirm") is not True:
                 errors["base"]="binding_confirm_required"
-            elif dict(self.config_entry.options)!=self._history_base:
-                errors["base"]="binding_save_failed"
+            elif (dict(self.config_entry.options)!=self._history_base or
+                  effective_settings(self.config_entry)!=self._history_settings):
+                errors["base"]="settings_changed"
             else:
                 options={**self._history_base,**self._history_selected}
                 return self.async_create_entry(title="",data=native_options(options))
-        report=format_reports(self._history_reports,effective_settings(self.config_entry),
+        report=format_reports(self._history_reports,self._history_settings,
                               chinese(self.hass),failed=self._history_preview_failed)
         return self.async_show_form(step_id="history_confirm",data_schema=vol.Schema({
             vol.Required("confirm",default=False):bool
@@ -471,7 +476,7 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
             # Abort completes a read-only options flow without updating the
             # config entry or invoking its reload listener.
             return self.async_abort(reason="history_unchanged")
-        report=format_reports(self._history_reports,effective_settings(self.config_entry),
+        report=format_reports(self._history_reports,self._history_settings,
                               chinese(self.hass),failed=self._history_preview_failed)
         return self.async_show_form(step_id="history_result",data_schema=vol.Schema({}),
             description_placeholders={"report":report})

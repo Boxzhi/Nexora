@@ -234,6 +234,7 @@
       "binding_confirm_required": "需要明确确认",
       "binding_preview_changed": "预检后的映射或实体校验结果已变化，本次未保存。请关闭并重新打开配置，查看新预检后再确认。",
       "binding_save_failed": "保存失败：请检查角色、实体身份或配置版本，必要时关闭并重新打开配置。",
+      "settings_changed": "配置在表单打开后已变化，本次未保存。请关闭并重新打开配置。",
       "history_invalid": "数据源配置无效，检查数字后缀及账户是否重叠。",
       "invalid_agent": "找不到指定的备用对话代理，或不能选择 Nexora 自身。",
       "invalid_label": "主账户名称不能为空，账户名称或别名不得超过40个字符。"
@@ -242,6 +243,7 @@
       "binding_unavailable": "绑定存储或设备扫描暂不可用",
       "binding_no_candidates": "本组暂无可确认的候选，请使用手动绑定。",
       "history_unchanged": "核验结束，未保存配置。",
+      "basic_unchanged": "配置未变化，未保存配置。",
       "diagnostics_finished": "诊断结束，未保存配置。",
       "diagnostics_unavailable": "运行诊断暂不可用。"
     }

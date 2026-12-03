@@ -37,7 +37,7 @@ class HistoryOptionsTests(unittest.IsolatedAsyncioTestCase):
         await self.flow.async_step_history_config({"history_sgcc_primary":"1234"})
         self.flow.config_entry.options["other"]="changed"
         bad=await self.flow.async_step_history_confirm({"confirm":True})
-        self.assertEqual(bad["errors"]["base"],"binding_save_failed")
+        self.assertEqual(bad["errors"]["base"],"settings_changed")
 
     async def test_preview_failure_is_explicit_not_cutover(self):
         async def failed(config):
@@ -55,7 +55,7 @@ class HistoryOptionsTests(unittest.IsolatedAsyncioTestCase):
         async def preview(config):
             return (inspect_direct("h.j",direct(D,M)),)
         self.flow._history_preview=preview
-        self.flow._history_base=dict(self.flow.config_entry.options)
+        await self.flow.async_step_history()
         f=await self.flow.async_step_history_config({"history_sgcc_primary":"1234"})
         report=f["description_placeholders"]["report"]
         self.assertIn("数据源可用",report)
@@ -101,3 +101,25 @@ class HistoryOptionsTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("old-only",report)
         self.assertNotIn("h.j",report)
         self.assertNotIn("source_ready",report)
+
+    async def test_rc1_history_confirmation_keeps_review_labels_and_rejects_stale_data(self):
+        self.flow.config_entry.data.update(primary_label="House A",secondary_label="House B")
+        self.flow.config_entry.options={"history_sgcc_primary":"1234","other":"keep"}
+        await self.flow.async_step_history()
+        form=await self.flow.async_step_history_config({"history_sgcc_primary":"5678"})
+        self.assertEqual(form["step_id"],"history_confirm")
+        self.assertIn("House A",form["description_placeholders"]["report"])
+        self.flow.config_entry.data["primary_label"]="Changed elsewhere"
+        result=await self.flow.async_step_history_confirm({"confirm":True})
+        self.assertEqual(result["errors"]["base"],"settings_changed")
+        self.assertIn("House A",result["description_placeholders"]["report"])
+        self.assertNotIn("Changed elsewhere",result["description_placeholders"]["report"])
+        self.assertNotIn("data",result)
+        self.assertEqual(self.flow.config_entry.options,{"history_sgcc_primary":"1234","other":"keep"})
+        self.assertEqual(self.flow.config_entry.data["primary_label"],"Changed elsewhere")
+        await self.flow.async_step_history()
+        form=await self.flow.async_step_history_config({"history_sgcc_primary":"5678"})
+        self.assertIn("Changed elsewhere",form["description_placeholders"]["report"])
+        saved=await self.flow.async_step_history_confirm({"confirm":True})
+        self.assertEqual(saved["data"],{"history_sgcc_primary":"5678","history_sgcc_secondary":"",
+                                       "history_crcgas":False,"other":"keep"})

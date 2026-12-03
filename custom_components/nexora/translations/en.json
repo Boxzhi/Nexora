@@ -234,6 +234,7 @@
       "binding_confirm_required": "Explicit confirmation required",
       "binding_preview_changed": "Legacy mappings or validation results changed. Nothing was saved. Reopen the editor and review a new preview before confirming.",
       "binding_save_failed": "Save failed: check role, entity identity or revision; reopen the editor if needed.",
+      "settings_changed": "Settings changed after this form was opened. Nothing was saved. Close and reopen settings.",
       "history_invalid": "Invalid source configuration or overlapping account selectors.",
       "invalid_agent": "Fallback agent not found, or Nexora was selected as its own fallback.",
       "invalid_label": "The primary account name must not be blank; account names and aliases must be at most 40 characters."
@@ -242,6 +243,7 @@
       "binding_unavailable": "Binding storage or inventory unavailable",
       "binding_no_candidates": "No reviewable candidates; use manual binding.",
       "history_unchanged": "Verification finished. Configuration was not saved.",
+      "basic_unchanged": "Settings unchanged. No configuration saved.",
       "diagnostics_finished": "Diagnostics finished; no configuration saved.",
       "diagnostics_unavailable": "Runtime diagnostics unavailable."
     }
