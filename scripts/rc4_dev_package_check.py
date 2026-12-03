@@ -17,8 +17,8 @@ PREFIX = "custom_components/nexora/"
 VERSION = "1.0.0-rc.3"
 MIN_HA = "2026.11.3"
 CATALOGS = {"utility": 136, "lights": 144, "appliance": 78, "home": 85}
-EXTENSIONS = {"py":101,"png":2,"json":9}
-EXPECTED_FILES = 112
+EXTENSIONS = {"py":102,"png":2,"json":9}
+EXPECTED_FILES = 113
 DOCS = (
     "README.md", "README.zh-CN.md", "CHANGELOG.md",
     "docs/rc1-user-guide.md", "docs/rc1-user-guide.zh-CN.md",
@@ -111,7 +111,8 @@ def main():
     require(files["LICENSE"].startswith(b"MIT License"), "MIT license missing")
     for p in ("__init__.py", "config_flow.py", "independent_agent.py",
               "discovery/storage.py", "providers/utilities/history_sources.py",
-              "providers/home/presence_history.py", "providers/home/presence_sources.py"):
+              "providers/home/presence_history.py", "providers/home/presence_sources.py",
+              "providers/home/presence_backend.py"):
         require(p in runtime, f"Required entrypoint missing: {p}")
     require(re.search(rb"(?m)^SCHEMA\s*=\s*1\s*$", runtime["discovery/storage.py"]),
             "Binding storage schema changed")
