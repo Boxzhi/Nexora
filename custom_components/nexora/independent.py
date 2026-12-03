@@ -153,10 +153,13 @@ class IndependentRuntime:
                 failure('native_unavailable')
                 return ExecutionResult(error=coverage_note(result))
             p=session.profile
+            presentation=None
             async with asyncio.timeout(5):
                 if cap["intent"]=="LuxeUtilityQuery":
                     req=uc.request_for(cap,reply,self.utility_contracts,session.now.date())
-                    text=(await up.evaluate(req,p.utilities,reader,session.now,history_session=session.history)).speech
+                    evaluation=await up.evaluate(req,p.utilities,reader,session.now,history_session=session.history,presentation=True)
+                    text=evaluation.speech
+                    presentation=evaluation.presentation
                 elif cap["intent"]=="LuxeHomeQuery":
                     req=hc.request_for(cap,reply,self.home_contracts)
                     text=(await hp.evaluate(req,p.home,reader)).speech
@@ -189,7 +192,7 @@ class IndependentRuntime:
             note=coverage_note(result)
             response=response_factory(language=language)
             response.async_set_speech(text+("\n"+note if note else ""))
-            return ExecutionResult(response=response)
+            return ExecutionResult(response=response,presentation=presentation)
         except QuerySuperseded:
             failure('native_superseded')
             return ExecutionResult(error="查询会话或设备绑定已更新，请重新发送。")

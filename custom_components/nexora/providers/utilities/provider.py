@@ -7,6 +7,7 @@ from .readings import read_roles
 class Evaluation:
     speech:str
     readings:object
+    presentation:object=None
 
 def select(req,bindings):
     if req.metric.startswith("h_"):
@@ -28,12 +29,16 @@ def direct_history_role(req):
         return "h.g"
     return None
 
-async def evaluate(req,bindings,reader,now,*,history_session=None):
+async def evaluate(req,bindings,reader,now,*,history_session=None,presentation=False):
     if now.tzinfo is None or now.utcoffset() is None:
         raise ValueError("HA local time required")
     if req.kind in ("g","w") and req.property!="j":
         raise ValueError("Unconfigured utility account")
     module,roles=select(req,bindings)
+    # A balance reply may display the existing source freshness field. This
+    # is optional presentation metadata, never an additional required role.
+    if presentation and req.kind=="g" and req.metric=="balance" and "g.update" in bindings.refs:
+        roles=(*roles,"g.update")
     direct=direct_history_role(req) if history_session is not None else None
     if direct is not None:
         readings=await history_session.async_read(direct)
@@ -45,4 +50,13 @@ async def evaluate(req,bindings,reader,now,*,history_session=None):
         text=module.evaluate(req,bindings,readings,now)
     if not isinstance(text,str) or not text.strip():
         raise ValueError("Empty utility reply")
-    return Evaluation(text,readings)
+    display={}
+    if presentation and req.metric=="balance" and req.kind in {"e","w","g"}:
+        from .readings import stamp
+        raw=(readings.safe_attr("e."+req.property+".balance","last_reset") if req.kind=="e" else
+             readings.safe_attr("w.balance","last_successful_fetch") if req.kind=="w" else readings.state("g.update"))
+        display["balance_update"]=stamp(raw,now)
+    if presentation and req.kind=="g" and req.metric in {"year_pay","year_pay_count"}:
+        # These registered metrics are the supplier's current-year payment statistics.
+        display["stat_year"]=req.year
+    return Evaluation(text,readings,display)

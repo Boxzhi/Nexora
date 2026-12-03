@@ -6,3 +6,4 @@ from typing import Any
 class ExecutionResult:
     response: Any = None
     error: str | None = None
+    presentation: Any = None

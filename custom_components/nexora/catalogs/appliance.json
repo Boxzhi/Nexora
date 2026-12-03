@@ -3,7 +3,7 @@
   "module": {
     "id": "appliance",
     "name": "家电",
-    "icon": "🔌",
+    "icon": "🤖",
     "order": 300,
     "version": "1.0.0"
   },

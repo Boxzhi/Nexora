@@ -14,7 +14,7 @@ from .independent import alias_options
 from .natural_language import surface
 from .followup import OTHER_ACCOUNT
 from .performance import Performance,collect,phase,measured,failure
-from .reply_format import polish_native_reply
+from .reply_format import polish_native_reply, polish_local_reply
 from .transport_format import format_query_text
 
 class SessionUnavailable(Exception):
@@ -80,7 +80,7 @@ class IndependentAgent(ConversationRouter):
         # Begin the parent conversation generation before awaiting profile
         # loading. A slow earlier request must never supersede a later one.
         token=self._session.set(None)
-        evidence={"events":[],"capabilities":[]}
+        evidence={"events":[],"capabilities":[],"presentation":{}}
         trace_token=self._evidence.set(evidence)
         try:
             with collect(self.performance),phase("request"):
@@ -138,9 +138,14 @@ class IndependentAgent(ConversationRouter):
         if route=="native" and data.get("response_type")=="action_done":
             cid=result.conversation_id
             raw=value.replace("\u2028","\n") if isinstance(cid,str) and cid.startswith("wechat:") else value
-            polished=polish_native_reply(raw,[c["id"] for c in caps])
+            session=self._session.get(None)
+            polished=polish_native_reply(raw,[c["id"] for c in caps],
+                                         presentation=evidence.get("presentation",{}),
+                                         now=session.now if session is not None else None)
             if polished!=raw:
                 value=format_query_text(cid,polished)
+        elif route in {"guard","local_reply"}:
+            value=polish_local_reply(value)
         response.async_set_speech(value,extra_data=metadata)
         return result
 
@@ -259,6 +264,8 @@ class IndependentAgent(ConversationRouter):
         evidence=self._evidence.get()
         if evidence is not None and cap.get("id") in self.runtime.contracts:
             evidence["capabilities"].append({"id":cap["id"],"status":status})
+            if status=="completed" and result.presentation:
+                evidence.setdefault("presentation",{})[cap["id"]]=result.presentation
         self._record(route,status,started)
         return result
 
