@@ -1,0 +1,58 @@
+name: Publish verified Nexora RC.1
+on:
+  push:
+    branches: ['release/v1.0.0-rc.1-publish']
+    paths: ['.github/workflows/publish-rc1.yaml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    if: github.repository == 'Boxzhi/Nexora'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: Boxzhi/Nexora
+      TARGET: 'b4837414726a9f6293f652206893a888fecbd131'
+      TAG: 'v1.0.0-rc.1'
+    steps:
+      - name: Verify frozen target
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/commits/dev%2Fv1.0.0-rc.1" --jq .sha)" = "$TARGET"
+          test "$(gh api "repos/$GH_REPO/actions/runs/47045168249" --jq '.head_sha + ":" + .conclusion')" = "$TARGET:success"
+          test "$(gh api "repos/$GH_REPO/contents/custom_components/nexora/manifest.json?ref=$TARGET" --jq .content | base64 -d | jq -r .version)" = "1.0.0-rc.1"
+          test "$(gh api "repos/$GH_REPO/commits/v1.0.0-beta.2" --jq .sha)" = "4907d457dafc47c026cac1f0d1e5d4d1dad232e5"
+          refs="$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq "[.[] | select(.ref == \"refs/tags/$TAG\")] | length")"
+          if [ "$refs" != 0 ]; then
+            test "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" = "$TARGET"
+          fi
+      - name: Publish validated pre-release
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/rc1-notes.md" <<'NOTES'
+          ## Nexora v1.0.0-rc.1
+
+          - 精简为单一 Native 运行架构，清理历史兼容逻辑。
+          - 修复跨期追问保护，优化全屋概况、配置、绑定、诊断及生命周期。
+          - 保持 443 项能力、150 个场景、83 个角色组、存储 Schema 1 及 Native 业务计算。
+          - 新增 RC.1 专属实机验收脚本及归档校验。
+
+          ### 自动化验收
+          787 项 Python、25 项 JavaScript、HACS、Hassfest、110 个安装文件归档检查全部通过。
+          [最终 CI #47045168249](https://github.com/Boxzhi/Nexora/actions/runs/47045168249) · [固定提交](https://github.com/Boxzhi/Nexora/commit/b4837414726a9f6293f652206893a888fecbd131)
+
+          ### 安装与升级
+          最低 HA Core 2026.11.3。备份后通过 HACS 自定义仓库选择 v1.0.0-rc.1，下载并重启 HA；不要删除现有 Beta.2 配置条目。实际升级及查询验收尚待完成，本版本为预发行版。
+
+          [中文发布说明](https://github.com/Boxzhi/Nexora/blob/b4837414726a9f6293f652206893a888fecbd131/docs/rc1-release-notes.zh-CN.md) · [实机验收指南](https://github.com/Boxzhi/Nexora/blob/b4837414726a9f6293f652206893a888fecbd131/docs/rc1-release-acceptance.md)
+          NOTES
+          if ! gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$GH_REPO" --target "$TARGET" --title "Nexora $TAG" --prerelease --latest=false --notes-file "$RUNNER_TEMP/rc1-notes.md"
+          fi
+          test "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" = "$TARGET"
+          test "$(gh api "repos/$GH_REPO/releases/tags/$TAG" --jq '.prerelease and (.draft | not)')" = true
+          gh release view "$TAG" --repo "$GH_REPO" --json url,tagName,isPrerelease,isDraft
