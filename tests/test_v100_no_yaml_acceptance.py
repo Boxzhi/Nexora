@@ -175,10 +175,13 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
             # same ordered capabilities and exact slots as numeric navigation.
             # Keep fresh conversation focus between alternatives.
             if sid=="scene.home.overview":
-                for heading in ("家庭成员","门锁","灯光","家电","室内环境","安全及异常"):
+                for heading in ("👨‍👩‍👧‍👦 家庭成员（Wi-Fi）","🔒 门锁及开合状态","💡 灯光","🤖 家电","🌡️ 室内环境"):
                     self.assertIn("\n\n"+heading+"\n",numeric)
-                self.assertIn("以上为家庭 Wi-Fi 连接状态",numeric)
-                self.assertIn("未监测：窗户、实时烟雾、燃气泄漏",numeric)
+                for fact in ("已连接：爸爸、奶奶","未配置：爷爷","主卧窗帘：已关闭","次卧窗帘：已关闭",
+                             "客餐厅窗帘：已关闭","马桶盖：已关闭","暂无家电运行"):
+                    self.assertIn(fact,numeric)
+                for unwanted in ("安全及异常","以上为家庭 Wi-Fi 连接状态","未监测：","燃气热水器","（2人）"):
+                    self.assertNotIn(unwanted,numeric)
             self.assertTrue(numeric_calls,sid)
             self.assertTrue(all(err is None for _,_,err in numeric_calls),sid)
             self.assertTrue(set(k for k,_,_ in numeric_calls)<=set(scene.members),sid)
@@ -372,11 +375,11 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
         self.assertIn("lights.living_ceiling",updated.profile.groups)
         self.assertTrue(any(a.status!="hidden" for cid,a in updated.assessments.items() if cid.startswith("lights.")))
 
-    async def test_rc1_overview_distinguishes_powered_on_and_running(self):
+    async def test_rc3_overview_distinguishes_activity_from_powered_on(self):
         session=await self.runtime.session(NOW)
         d=session.profile.home.data
-        # An idle AC, paused washer, and powered heater must not be reported
-        # as running, yet must be visible in the powered-on summary.
+        # The overview shows paused activity, not idle or merely powered-on
+        # devices. The independent powered-on query still retains its scope.
         self.reader.values.update(home_profile(d,"normal"))
         a=d["app"]
         self.reader.values.update({
@@ -385,6 +388,7 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
             a["w"]["phase"]:("洗涤",{}),
             a["w"]["cycle"]:("on",{}),
             a["w"]["mode"]:("暂停",{}),
+            a["w"]["message"]:("无",{}),
             d["heater"]:("on",{}),
         })
         _,conv,it,module=load_independent()
@@ -407,10 +411,12 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([c["id"] for c in evidence["capabilities"]],
                          ["home.overview.overview_all","home.overview.apps_on_all"])
         self.assertEqual(numeric.count("全屋概况"),1)
-        self.assertIn("正在运行：未确认有设备运行",numeric)
-        self.assertIn("已开启或运行：洗衣机已开机、主卧空调、燃气热水器已开启（不代表燃烧中）",numeric)
-        self.assertIn("热水器燃烧状态未统计",numeric)
-        self.assertLess(numeric.index("已开启或运行"),numeric.index("室内环境"))
+        self.assertIn("洗衣机：已暂停（洗涤）",numeric)
+        self.assertNotIn("主卧空调",numeric)
+        self.assertNotIn("燃气热水器",numeric)
+        self.assertNotIn("安全及异常",numeric)
+        self.assertNotIn("暂未确认到异常",numeric)
+        self.assertLess(numeric.index("洗衣机：已暂停"),numeric.index("室内环境"))
         for phrase in ("全屋概况","家里现在什么情况"):
             natural,trace=await ask(phrase,phrase)
             self.assertEqual(natural,numeric)

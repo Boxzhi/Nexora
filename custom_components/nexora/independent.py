@@ -191,7 +191,10 @@ class IndependentRuntime:
                     raise ValueError("Unknown provider")
             if not valid():
                 raise QuerySuperseded()
-            note=coverage_note(result)
+            # The new overview explicitly reports each selected role's missing
+            # data, partial light/environment scope and unconfigured members.
+            # Retain generic coverage notices for all other capabilities.
+            note="" if cap["id"]=="home.overview.overview_all" else coverage_note(result)
             response=response_factory(language=language)
             response.async_set_speech(text+("\n"+note if note else ""))
             return ExecutionResult(response=response,presentation=presentation)
