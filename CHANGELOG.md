@@ -9,7 +9,7 @@
 - 保持 443 项注册能力、150 个设计场景、83 个角色组、Schema 1、Native 业务计算、历史源及只读调用边界；无新增运行依赖。
 - 仅支持全新安装与 Beta.2 原位升级的本轮验收路径；GitHub Release + HACS 自定义仓库分发，不提交官方收录。
 
-[发布说明](docs/rc1-release-notes.zh-CN.md) · [Release notes](docs/rc1-release-notes.md) · [用户指南](docs/rc1-user-guide.zh-CN.md) · [打包前验收](docs/rc1-prepackaging-acceptance.md)
+[发布说明](docs/rc1-release-notes.zh-CN.md) · [Release notes](docs/rc1-release-notes.md) · [用户指南](docs/rc1-user-guide.zh-CN.md) · [打包前验收](docs/rc1-prepackaging-acceptance.md) · [实机验收](docs/rc1-release-acceptance.md)
 
 ## v1.0.0-beta.2 — pre-release candidate
 

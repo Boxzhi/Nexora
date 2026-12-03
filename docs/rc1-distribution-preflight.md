@@ -57,6 +57,8 @@ See [phase 7D acceptance evidence](rc1-prepackaging-acceptance.md).
 
 ## Phase 8 — versioned candidate checklist
 
+See [phase 8C archive gate](rc1-package-review.md).
+
 - Set manifest version to 1.0.0-rc.1, keep HA minimum 2026.11.3.
 - Prepare RC-specific release notes, changelog, README status and probes.
   The existing full_probe.js and beta2_followup_probe.js must not be

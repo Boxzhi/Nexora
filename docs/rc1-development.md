@@ -754,3 +754,16 @@ value/visibility review, RC-specific changes and actual transport checks.
 No production code or manifest changes, no main, tag or release changes.
 Full CI pending; no running HA was used. Do not treat visible-scene
 traversal as exhaustive live atomic capability or alias coverage.
+
+### Phase 8B acceptance and phase 8C distribution archive gate
+
+CI #47043967506 passed at fa15a83: 787 Python, 25 JS, HACS/Hassfest.
+Review the complete tracked component inventory (110 files, 1,255,492
+bytes), metadata, 4 catalogs, bundled grammar, translations, brand
+icons, historical probe isolation and current document/version links.
+Add an explicit Git archive HEAD check to existing CI; no published
+ZIP, runtime file or external dependency change. Update both README
+files and release notes with the versioned 8B evidence and link the
+live acceptance guide. See [package review](rc1-package-review.md).
+The new archive gate and full CI must pass at this commit before 8D.
+Main, existing tags and Release remain unchanged; no actual HA install.

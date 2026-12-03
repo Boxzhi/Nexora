@@ -75,8 +75,7 @@ numeric and 149 natural scenes (1 expected hidden), 777 scene phrases,
 40 civil-period requests, 166 bilingual group forms and lifecycle
 isolation. These are offline baseline results, not final RC.1 evidence.
 
-The versioned candidate must pass its own full CI and version-specific
-probe checks before publication. Real HA upgrade, frontend forms,
+Versioned phase 8B [CI #47043967506](https://github.com/Boxzhi/Nexora/actions/runs/47043967506) passed 787 Python, 25 JavaScript, HACS and Hassfest at `fa15a83`, including RC.1 probe regression. The final candidate must still pass full CI and the archive gate before publication. See [live acceptance](rc1-release-acceptance.md). Real HA upgrade, frontend forms,
 device/source values and calling-channel behavior remain for live
 acceptance. No measured performance improvement is claimed.
 
