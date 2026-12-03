@@ -1,6 +1,7 @@
 """Verify historical discovery stays outside the installed runtime."""
 import ast
 import importlib.util
+import json
 from pathlib import Path
 import unittest
 
@@ -62,3 +63,24 @@ class ProductionBoundaryTests(unittest.TestCase):
         self.assertFalse(any(isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef)) for n in executor.body))
         self.assertFalse(any(isinstance(n,ast.ClassDef) for n in capability.body))
         self.assertEqual({n.name for n in capability.body if isinstance(n,ast.FunctionDef)},{"validate_requirements"})
+
+    def test_runtime_has_no_retired_ha_intent_entrypoints(self):
+        manifest=json.loads((BASE/"manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["dependencies"],["conversation"])
+        self.assertEqual(manifest["after_dependencies"],["recorder"])
+        self.assertEqual(manifest["requirements"],[])
+        for path in BASE.rglob("*.py"):
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+                if isinstance(node,ast.Import):
+                    names=[a.name for a in node.names]
+                elif isinstance(node,ast.ImportFrom):
+                    source=node.module or ""
+                    names=[source,*[source+"."+a.name for a in node.names]]
+                else:
+                    names=[]
+                self.assertFalse(any(n=="homeassistant.components.intent_script" or
+                                     n.startswith("homeassistant.components.intent_script.")
+                                     for n in names),str(path.relative_to(BASE)))
+                if isinstance(node,ast.Call) and isinstance(node.func,ast.Attribute):
+                    self.assertNotIn(node.func.attr,{"async_recognize_intent","async_handle"},
+                                     (str(path.relative_to(BASE)),node.lineno))

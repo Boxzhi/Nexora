@@ -253,3 +253,49 @@ them merely due to old names. Keep historical option values inert and
 preserve existing explicit-save filtering, as agreed in phase 3A.
 Full CI pending; stage 3F will review complete diff and runtime dependency
 boundary, rather than claim all possible dead code was removed.
+
+## Phase 3F — cumulative architecture acceptance
+
+Baseline: published Beta.2 `4907d457dafc47c026cac1f0d1e5d4d1dad232e5`.
+Reviewed implementation head: `ce29ace9d758dd857024254440b085c308a563dd`.
+CI [#46863920166](https://github.com/Boxzhi/Nexora/actions/runs/46863920166)
+completed successfully: tests, HACS, Hassfest. Actual log counts: 757 Python,
+16 JavaScript (all passed); 441 simulated Native executions, 2 hidden;
+149 numeric and 149 natural-language visible scenes, 1 hidden. Visibility
+in a real HA installation depends on current bindings and device support.
+
+Cumulative compare: 13 commits ahead, 0 behind, exact Beta.2 merge base;
+53 changed paths reported by GitHub, complete recursive trees verified.
+Production files 116 -> 110; Python files 105 -> 99; total Python source
+bytes 707865 -> 630959 (76906 fewer bytes, about 10.86%). All four catalog
+blobs unchanged. Binding storage/schema, scanner and identity resolver,
+core and data access modules, Native runtime, menu, scene layout and
+language, query context, registered recognition and shared router match the
+baseline by blob SHA. Of 68 audited files across these groups and providers,
+only three differ: appliance contract (shared APP_FIELDS relocated),
+utility bindings (historical parser removed), history audit (direct-source
+health only). Provider calculation files and actual history-source readers
+are unchanged. The validation workflow and hacs.json are unchanged.
+Manifest dependencies: conversation; after_dependencies: recorder;
+requirements: empty. Manifest version stays Beta.2 until phase 8.
+Main remains at the exact published Beta.2 SHA.
+
+Scope of intentional production changes: single Native setup, removal of
+legacy import and cache retirement options, current-only history source
+verification, cancellation/clearing of agent-owned requests and sessions,
+and archival of unused historical discovery and execution code. No
+migration or automatic deletion of stored bindings. Existing explicit
+option-save filtering stays unchanged. Historical parity tests remain.
+Retain shared routing hooks and serialized origin values rather than
+pursue cosmetic deletion. Extend AST boundary coverage to reject direct
+legacy HA intent registration imports and old recognition/dispatch calls,
+and assert the runtime manifest dependency boundary.
+
+Limitations: automated tests use HA doubles and fixtures; this does not
+establish real RC.1 installation/reload or WeChat acceptance. Cancellation
+cannot guarantee external AI/executor thread termination. Permanent
+entry deletion/storage cleanup remains phase 6. No performance improvement
+claim follows solely from file-size reduction. Static import checks are
+not a proof against arbitrary dynamic imports. Final CI on this acceptance
+commit must pass before phase 4. No release, main update or external
+repository changes in this phase.
