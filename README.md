@@ -4,7 +4,10 @@ A local, read-only household query and conversation engine for Home Assistant.
 
 [简体中文](README.zh-CN.md) · [Releases](https://github.com/Boxzhi/Nexora/releases) · [Changelog](CHANGELOG.md) · [User guide](docs/rc1-user-guide.md) · [RC.1 release notes](docs/rc1-release-notes.md) · [Live acceptance](docs/rc1-release-acceptance.md)
 
-> **v1.0.0-rc.1 — release candidate (pre-release).** Minimum and target HA Core: 2026.11.3. Check [GitHub Releases](https://github.com/Boxzhi/Nexora/releases) for publication status and install a published compatible version, not the development branch. RC.1 is not a stable release.
+> **v1.0.0-rc.2 — release candidate (pre-release).** Refined household reply presentation; minimum HA Core 2026.11.3. Publication status is on GitHub Releases; this is not a stable release.
+
+
+[RC.2 release notes (Chinese)](docs/rc2-release-notes.zh-CN.md) · [RC.2 live acceptance](docs/rc2-release-acceptance.md)
 
 ## What Nexora does
 
@@ -52,7 +55,7 @@ Nexora itself is read-only. Unmatched general conversation may be delegated to t
 
 See the [detailed user guide](docs/rc1-user-guide.md) for binding operations, history verification, upgrade and troubleshooting.
 
-Install RC.1 only after its pre-release is available on GitHub Releases.
+Install RC.2 only after its pre-release is available on GitHub Releases.
 
 ## Configuration and data
 

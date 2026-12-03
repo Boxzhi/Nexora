@@ -42,7 +42,7 @@ class RC2ReplyStyleTests(unittest.TestCase):
         self.assertEqual(polish_native_reply(value,ids),"示例甲2026年12月账单\n\n暂无该月正式账单")
         partial=value.replace("用电量：暂无该月正式账单","用电量：5.69度（截至2026-12-01，1天有效记录）")
         self.assertIn("5.69度",polish_native_reply(partial,ids))
-        self.assertIn("暂无该月正式账单",polish_native_reply(partial,ids))
+        self.assertIn("电费：账单未出",polish_native_reply(partial,ids))
     def test_all_off_only_when_complete(self):
         ids={"lights.rooms.ke_ting."+m for m in ("total","list_on","list_off","offline")}
         value="客厅 · 照明状态\n\n灯具总数：3组\n已开启：0组\n已关闭：3组（灯A、灯B、灯C）\n离线检查：暂未检测到不可用灯具。"
@@ -57,8 +57,8 @@ class RC2ReplyStyleTests(unittest.TestCase):
                "\n\n安全及异常\n未确认到异常，但部分项目无法核实；数据不可用：入户门锁。未监测窗户、实时烟雾和燃气泄漏；洗衣机关机时不判断故障。")
         got=polish_native_reply(value,{"home.overview.overview_all","home.overview.apps_on_all"})
         for fact in ("已连接（1人）：成员甲","状态未知（1人）：成员丙","未配置（1人）：成员丁",
-                     "以上为家庭 Wi-Fi 连接状态","当前状态","正在运行：未确认有设备运行","燃气热水器已开启（不代表燃烧中）",
-                     "热水器燃烧状态未统计","平均温度：21.4℃","平均湿度：67.7%",
+                     "以上为家庭 Wi-Fi 连接状态","当前状态","正在运行：未确认有设备运行","已开启：燃气热水器（不代表燃烧中）",
+                     "未统计热水器燃烧状态","平均温度：21.4℃","平均湿度：67.7%",
                      "无法确认：入户门锁","未监测：窗户、实时烟雾、燃气泄漏","洗衣机关机时不判断故障"):
             self.assertIn(fact,got)
     def test_presence_duration_without_rounding_or_presence_inference(self):

@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.0.0-rc.2 — release candidate (pre-release)
+
+- 按最终文案规范优化四大模块、连续追问及本地交互提示，家电菜单图标改为 🤖。
+- 保留业务数据、限制、零值、未知状态、历史范围及查询证据；单账户余额展示数据源更新时间。
+- 新增 182 项合成文案契约回归及 RC.2 版本化实机验收脚本；实机核验仍需实际安装。
+- 保持 443 项注册能力、150 个设计场景、83 个角色组、只读权限及历史数据源。
+
+[发布说明](docs/rc2-release-notes.zh-CN.md) · [文案规范](docs/rc2-reply-spec.zh-CN.md) · [实机验收](docs/rc2-release-acceptance.md)
+
 ## v1.0.0-rc.1 — release candidate (pre-release)
 
 - 收敛为单一 Native 运行架构，移除旧切换门槛、Intent Script 映射导入及缓存对照维护；保留历史参考测试。

@@ -4,7 +4,10 @@
 
 [English](README.md) · [版本发布](https://github.com/Boxzhi/Nexora/releases) · [更新日志](CHANGELOG.md) · [用户指南](docs/rc1-user-guide.zh-CN.md) · [RC.1 发布说明](docs/rc1-release-notes.zh-CN.md) · [实机验收](docs/rc1-release-acceptance.md)
 
-> **v1.0.0-rc.1 — 候选版本（Pre-release）。** 目标及最低 HA Core：2026.11.3。实际发布状态以 [GitHub Releases](https://github.com/Boxzhi/Nexora/releases) 为准，日常安装请选择已发布的兼容版本，不直接安装开发分支。RC.1 不是稳定版。
+> **v1.0.0-rc.2 — 候选版本（Pre-release）。** 回复文案及交互提示优化；最低 HA Core 2026.11.3。发布状态以 GitHub Releases 为准；RC.2 不是稳定版。
+
+
+[RC.2 文案规范](docs/rc2-reply-spec.zh-CN.md) · [发布说明](docs/rc2-release-notes.zh-CN.md) · [实机验收](docs/rc2-release-acceptance.md)
 
 ## 核心功能
 
@@ -52,7 +55,7 @@ Nexora 自身只读。未匹配的普通对话可委托给已选择的备用对�
 
 具体绑定操作、历史核验、升级及故障排查参见 [完整用户指南](docs/rc1-user-guide.zh-CN.md)。
 
-仅在 GitHub Releases 已提供 RC.1 预发行版后安装该版本。
+仅在 GitHub Releases 已提供 RC.2 预发行版后安装该版本。
 
 ## 配置与数据管理
 

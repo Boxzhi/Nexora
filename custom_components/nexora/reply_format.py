@@ -225,7 +225,7 @@ def _utility_style(value,ids,presentation,now):
     if m:
         body=m[4]
         body=re.sub(r"(?m)^本期(用水量|用气量|水费|表读数)：",r"\1：",body)
-        body=body.replace("本期燃气账单：","燃气费：").replace("最近抄表日期：","抄表日期：").replace("本年累计用气量：","本年累计用气：")
+        body=body.replace("\n\n上期用气量：","\n上期用气量：").replace("本期燃气账单：","燃气费：").replace("最近抄表日期：","抄表日期：").replace("本年累计用气量：","本年累计用气：")
         body=re.sub(r"（抄表日期：(\d{4}-\d{2}-\d{2})）",r"（\1抄表）",body)
         body=re.sub(r"(?m)^(燃气费：[^\n]+)\n本期结算状态：全部结清$",r"\1（已结清）",body)
         return render_section(_account_period_title(m[1],m[2]+"年"+str(int(m[3]))+"月"),[body])
@@ -241,7 +241,7 @@ def _utility_style(value,ids,presentation,now):
     if m:
         return render_section("当前用气阶梯",["当前阶梯："+("第一","第二","第三")[int(m[1])-1]+"阶梯","第一阶梯剩余："+m[2]+"立方米","第二阶梯剩余："+m[3]+"立方米"])
     if value.startswith("华润燃气 · 阶梯详情\n\n"):
-        value=value.replace("华润燃气 · 阶梯详情","燃气阶梯详情（最近数据）",1)
+        value=value.replace("华润燃气 · 阶梯详情\n\n","燃气阶梯详情（最近数据）\n",1)
         value=re.sub(r"按最近阶梯数据处于第([123])阶梯。",lambda m:"当前阶梯："+("第一","第二","第三")[int(m[1])-1]+"阶梯",value)
         value=re.sub(r"(?m)^周期累计已用：(\d+(?:\.\d+)?)立方米\n剩余气量：(\d+(?:\.\d+)?)立方米\n总额度：(\d+(?:\.\d+)?)立方米$",r"周期已用：\1 / \3立方米\n剩余：\2立方米",value)
         value=value.replace("气价：数据不可用","气价：暂不可用").replace("周期累计已用：","周期已用：")
@@ -258,7 +258,7 @@ def _utility_style(value,ids,presentation,now):
         value=re.sub(r"(?m)^([^。\n]+(?:用电量|水费|燃气费)：-?\d+(?:\.\d+)?(?:度|元))。$",r"\1",value)
     value=re.sub(r"(?m)^([^：；。\n]+电费)余额记录更新时间：",r"\1余额更新时间：",value)
     value=value.replace("燃气数据抓取时间：","燃气更新时间：").replace("华润燃气更新时间：","燃气更新时间：")
-    value=value.replace("水务余额抓取时间：","水费余额更新时间：").replace("抚州公用水务余额抓取时间：","水费余额更新时间：").replace("账单抓取时间：","水费账单更新时间：")
+    value=value.replace("抚州公用水务余额抓取时间：","水费余额更新时间：").replace("水务余额抓取时间：","水费余额更新时间：").replace("账单抓取时间：","水费账单更新时间：")
     value=re.sub(r"范围内缺少0(月|个?月|天)(?=[；。])","该区间记录完整",value)
     if any(i.endswith(".h_coverage") for i in ids):
         heading,sep,body=value.partition("\n\n")
@@ -481,7 +481,7 @@ def _home_style(value,ids):
         if "home.family.family_all" in ids and not value.startswith("家庭Wi-Fi："):
             if "状态未知（" in value or "未配置（" in value:
                 value=value.removesuffix("\n"+COVERAGE_NOTE)
-            value=render_section("家庭成员",[value])
+            value=render_section("家庭成员",[value.replace("\n以上为家庭 Wi-Fi 连接状态","\n\n以上为家庭 Wi-Fi 连接状态")])
     if "home.env.env_all" in ids and value.startswith("环境温湿度 · 全屋环境\n\n"):
         value=value.replace("环境温湿度 · 全屋环境","全屋环境温湿度",1)
         rooms=re.findall(r"(?m)^[^：\n]+：-?\d+(?:\.\d+)?℃ / \d+(?:\.\d+)?%$",value)
