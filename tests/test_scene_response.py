@@ -161,9 +161,17 @@ class MenuResponseTests(unittest.TestCase):
             ("data_gap","全屋暂未检测到开启的灯具。另有1组灯具不可用：灯甲。另有1组灯具状态未知：灯乙。"),
             ("data_gap","全屋当前有2组灯具关闭：灯丙、灯丁。另有1组灯具不可用：灯甲。另有1组灯具状态未知：灯乙。"),
             ("data_gap","全屋有1组灯具不可用：灯甲。另有1组灯具状态未知：灯乙。"),
-            ("data_gap","全屋有2组灯具状态异常。另有1组灯具不可用：灯甲。另有1组灯具状态未知：灯乙。"),
         ])
-        for fact in ("4组","暂未检测到开启","2组灯具关闭","灯甲","灯乙","2组灯具状态异常"):
+        for fact in ("4组","暂未检测到开启","2组灯具关闭","灯甲","灯乙","1组灯具不可用","1组灯具状态未知"):
             self.assertIn(fact,result.text)
         self.assertNotIn("均已关闭",result.text)
         self.assertNotIn("所有灯具状态正常",result.text)
+        # The abnormal-count capability belongs to the dedicated anomaly
+        # scene, not the four-member whole-home lighting overview.
+        anomaly=self.result("lights.abnormal",[
+            ("data_gap","全屋有1组灯具不可用：灯甲。另有1组灯具状态未知：灯乙。"),
+            ("data_gap","全屋有2组灯具状态异常。另有1组灯具不可用：灯甲。另有1组灯具状态未知：灯乙。"),
+        ])
+        for fact in ("2组灯具状态异常","1组灯具不可用","1组灯具状态未知","灯甲","灯乙"):
+            self.assertIn(fact,anomaly.text)
+        self.assertNotIn("所有灯具状态正常",anomaly.text)

@@ -435,3 +435,19 @@ partial light lists. No production change. These representative synthetic
 cases complement the existing 443-capability, 150-scene and historical
 provider parity matrices, not exhaustive proof across all possible
 device states. Full CI pending before closing phase 4.
+
+### Phase 4D.2 corrective review
+
+CI #47022067736 ran 772 Python tests, 770 passed, two failed; HACS and
+Hassfest passed, JS not reached. Nine representative partial-binding
+scene comparisons completed before the injected-failure assertion.
+The lighting composer fixture erroneously supplied five outcomes to
+the four-member lights.all scene. Keep its four exact outcomes and
+test the abnormal-count outcome in the existing two-member
+lights.abnormal scene instead. The injected member failure correctly
+returned native_error rather than native; the CI reply retained 0°C,
+55% humidity, extrema and scoped coverage notes. Assert native_error
+for this case only, and check both numeric and natural route parity,
+the precise failed member and all four successful siblings. Preserve
+the no-fallback, read scope, snapshot immutability and all prior
+assertions. No production change. Full CI required before phase 5.

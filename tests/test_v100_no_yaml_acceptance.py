@@ -482,15 +482,16 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
                  satellite_id=None,language="zh-CN",extra_system_prompt=None)
             response=(await agent.async_process(u)).response
             return response.speech,response.as_dict()["speech"]["plain"]["extra_data"]["nexora_execution"]
-        async def scene(sid):
+        async def scene(sid,expected_route="native"):
             await ask("help","numeric")
             out,trace=await ask(path_for(menu,sid,"scene",visible),"numeric")
-            self.assertEqual(trace["route"],"native",(sid,out))
+            self.assertEqual(trace["route"],expected_route,(sid,out))
             phrases=sorted(q for q,target in menu.scene_language.exact.items() if target==sid)
             self.assertTrue(phrases,sid)
             await ask("exit","natural")
             natural,ntrace=await ask(phrases[0],"natural")
             self.assertEqual(natural,out,sid)
+            self.assertEqual(ntrace["route"],expected_route,sid)
             self.assertEqual(ntrace["capabilities"],trace["capabilities"],sid)
             return out,trace
         self.reader.calls.clear()
@@ -523,12 +524,15 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
             return await original(session,cap,reply,*args,**kwargs)
         self.runtime.execute=fail_one
         try:
-            out,trace=await scene("scene.home.env.whole")
+            out,trace=await scene("scene.home.env.whole",expected_route="native_error")
             self.assertIn("模拟温度统计失败",out)
             self.assertIn("主卧温度：0℃",out)
             self.assertIn("次卧湿度：55%",out)
-            self.assertEqual(trace["route"],"native")
-            self.assertTrue(any(c["id"]=="home.env.temp_max_all" and c["status"]!="completed" for c in trace["capabilities"]),trace)
+            self.assertEqual(trace["route"],"native_error")
+            failed=[c for c in trace["capabilities"] if c["status"]!="completed"]
+            self.assertEqual([c["id"] for c in failed],["home.env.temp_max_all"],trace)
+            self.assertEqual({c["id"] for c in trace["capabilities"] if c["status"]=="completed"},
+                             {"home.env.env_all","home.env.temp_min_all","home.env.hum_max_all","home.env.hum_min_all"},trace)
         finally:
             self.runtime.execute=original
         self.assertTrue(all(e.entity_id in allowed for refs,_ in self.reader.calls for e in refs))
