@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.0.0-rc.1 — release candidate (unpublished)
+## v1.0.0-rc.1 — release candidate (pre-release)
 
 - 收敛为单一 Native 运行架构，移除旧切换门槛、Intent Script 映射导入及缓存对照维护；保留历史参考测试。
 - 修复跨日、跨月、跨年相对账期重复查询及过期澄清选项；全屋概况同时保留已开启与正在运行家电信息。

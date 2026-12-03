@@ -767,3 +767,16 @@ files and release notes with the versioned 8B evidence and link the
 live acceptance guide. See [package review](rc1-package-review.md).
 The new archive gate and full CI must pass at this commit before 8D.
 Main, existing tags and Release remain unchanged; no actual HA install.
+
+### Phase 8C acceptance and phase 8D candidate freeze
+
+CI #47044563611 passed at 787178d: archive gate (110 files, 1,255,492
+bytes, 443 capabilities, 1696 grammar rows), 787 Python, 25 JS,
+HACS/Hassfest. Phase 8D freezes the candidate after a docs-only status
+review. Public versioned docs reference actual release availability
+rather than permanently saying "unpublished"; live results remain pending.
+Preserve the verified runtime tree, package gate, validation workflow
+and all tests. See [final candidate freeze](rc1-candidate-freeze.md).
+The exact resulting SHA and successful full CI must be checked before
+phase 9; no self-referential SHA or CI claim in this commit.
+Main and Beta.2 tag remain untouched. No RC.1 tag or release yet.

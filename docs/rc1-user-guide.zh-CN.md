@@ -2,7 +2,7 @@
 
 [English](rc1-user-guide.md) · [项目说明](../README.zh-CN.md)
 
-> 本文为已确定版本号的 v1.0.0-rc.1 候选版本指南。RC.1 尚未发布，当前已发布版本为 v1.0.0-beta.2。日常使用不要直接安装开发分支。RC.1 支持全新安装及 Beta.2 升级，目标及最低 HA Core 为 2026.11.3。
+> 本文为 v1.0.0-rc.1 候选版本指南。实际发布状态以 [GitHub Releases](https://github.com/Boxzhi/Nexora/releases) 为准，仅在发布后安装 RC.1。日常使用不要直接安装开发分支。RC.1 支持全新安装及 Beta.2 升级，目标及最低 HA Core 为 2026.11.3。
 
 ## 1. 安装前准备
 

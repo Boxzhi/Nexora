@@ -1,8 +1,6 @@
 # Nexora v1.0.0-rc.1
 
-> Release candidate in preparation — not yet published. This document describes
-> candidate changes relative to v1.0.0-beta.2. Final versioned CI and live
-> acceptance are separate gates. No stable release is claimed.
+> Release candidate (pre-release). This document describes changes relative to v1.0.0-beta.2. See [GitHub Releases](https://github.com/Boxzhi/Nexora/releases) for availability. Final versioned CI and live acceptance are separate gates; RC.1 is not a stable release.
 
 [简体中文](rc1-release-notes.zh-CN.md) · [User guide](rc1-user-guide.md) · [Development record](rc1-development.md)
 
@@ -75,7 +73,7 @@ numeric and 149 natural scenes (1 expected hidden), 777 scene phrases,
 40 civil-period requests, 166 bilingual group forms and lifecycle
 isolation. These are offline baseline results, not final RC.1 evidence.
 
-Versioned phase 8B [CI #47043967506](https://github.com/Boxzhi/Nexora/actions/runs/47043967506) passed 787 Python, 25 JavaScript, HACS and Hassfest at `fa15a83`, including RC.1 probe regression. The final candidate must still pass full CI and the archive gate before publication. See [live acceptance](rc1-release-acceptance.md). Real HA upgrade, frontend forms,
+Versioned phase 8B [CI #47043967506](https://github.com/Boxzhi/Nexora/actions/runs/47043967506) passed 787 Python, 25 JavaScript, HACS and Hassfest at `fa15a83`, including RC.1 probe regression. The 8C [archive and full CI #47044563611](https://github.com/Boxzhi/Nexora/actions/runs/47044563611) passed at `787178d` (110 files, 787 Python, 25 JavaScript, HACS and Hassfest). Publication requires the same checks at the final frozen SHA; the release body records that exact run. See [live acceptance](rc1-release-acceptance.md). Real HA upgrade, frontend forms,
 device/source values and calling-channel behavior remain for live
 acceptance. No measured performance improvement is claimed.
 

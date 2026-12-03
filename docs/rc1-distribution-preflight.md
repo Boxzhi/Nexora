@@ -57,7 +57,7 @@ See [phase 7D acceptance evidence](rc1-prepackaging-acceptance.md).
 
 ## Phase 8 — versioned candidate checklist
 
-See [phase 8C archive gate](rc1-package-review.md).
+See [phase 8C archive gate](rc1-package-review.md) and [phase 8D candidate freeze](rc1-candidate-freeze.md).
 
 - Set manifest version to 1.0.0-rc.1, keep HA minimum 2026.11.3.
 - Prepare RC-specific release notes, changelog, README status and probes.
@@ -67,7 +67,7 @@ See [phase 8C archive gate](rc1-package-review.md).
   before accepting results.
 - Review package paths and resource files at the exact candidate SHA;
   verify no local state or credentials are shipped.
-- Execute complete CI at candidate SHA: at least 787 Python and 16 JS
+- Execute complete CI at candidate SHA: at least 787 Python and 25 JS
   baseline, HACS and Hassfest, and all required regression matrices.
   Do not weaken assertions or accept an unrelated successful run.
 

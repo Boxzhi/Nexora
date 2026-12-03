@@ -29,8 +29,7 @@ translation structure, PNG headers/dimensions, documentation links and
 version-specific vs historical probe identifiers. Reports exact SHA and
 aggregate package inventory. No HA access or new dependency. Existing
 CI tests remain unchanged; a new explicit archive check is added.
-The CI result at the new commit is required to establish that the gate
-actually passes. No claim of actual HACS installation.
+The archive gate passed at `787178d` in [CI #47044563611](https://github.com/Boxzhi/Nexora/actions/runs/47044563611), with the expected inventory, 256/512 PNG sizes, and exact SHA. Recheck the final frozen candidate's CI before publishing. No claim of actual HACS installation.
 
 The fixed file count and version are RC.1-specific pre-release gates;
 review and update them explicitly when packaging a later candidate.

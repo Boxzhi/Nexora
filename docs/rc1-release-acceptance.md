@@ -1,7 +1,6 @@
 # Nexora RC.1 · 实机验收操作指南
 
-> 当前仅准备候选版本。未发布、未完成真实 HA 验收。必须在 8D CI
-> 及 GitHub Pre-release 发布后运行。不要安装开发分支进行日常使用。
+> 实机验收须在 8D CI 通过及 [GitHub Pre-release](https://github.com/Boxzhi/Nexora/releases) 发布后运行。本文为操作指南，不是实际验收通过记录。不要安装开发分支进行日常使用。
 
 ## 升级前后
 

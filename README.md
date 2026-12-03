@@ -4,7 +4,7 @@ A local, read-only household query and conversation engine for Home Assistant.
 
 [简体中文](README.zh-CN.md) · [Releases](https://github.com/Boxzhi/Nexora/releases) · [Changelog](CHANGELOG.md) · [User guide](docs/rc1-user-guide.md) · [RC.1 release notes](docs/rc1-release-notes.md) · [Live acceptance](docs/rc1-release-acceptance.md)
 
-> **v1.0.0-rc.1 — release candidate in preparation, not yet published.** The candidate manifest is now versioned RC.1; the published version remains v1.0.0-beta.2. Minimum and target HA Core: 2026.11.3. Install a published compatible release, not this development branch. No stable release is available yet.
+> **v1.0.0-rc.1 — release candidate (pre-release).** Minimum and target HA Core: 2026.11.3. Check [GitHub Releases](https://github.com/Boxzhi/Nexora/releases) for publication status and install a published compatible version, not the development branch. RC.1 is not a stable release.
 
 ## What Nexora does
 
@@ -52,7 +52,7 @@ Nexora itself is read-only. Unmatched general conversation may be delegated to t
 
 See the [detailed user guide](docs/rc1-user-guide.md) for binding operations, history verification, upgrade and troubleshooting.
 
-RC.1 installation steps above describe the planned candidate, not a claim that a downloadable RC.1 already exists.
+Install RC.1 only after its pre-release is available on GitHub Releases.
 
 ## Configuration and data
 
@@ -81,7 +81,7 @@ Reloading or temporarily disabling Nexora releases the runtime and retains its s
 
 All requests reaching Nexora use the same query rules, regardless of caller identity. Configure access control in Home Assistant and the calling transport, especially before exposing household or financial information. Runtime diagnostics do not persist speech, account selectors, device IDs or raw exceptions.
 
-The versioned 8B baseline [fa15a83 · CI #47043967506](https://github.com/Boxzhi/Nexora/actions/runs/47043967506) passed 787 Python tests, 25 JavaScript tests, HACS and Hassfest. These offline tests use synthetic HA boundaries; live installation, upgrade, frontend behavior and actual source compatibility still require candidate acceptance. No performance improvement is claimed without live measurements. Passing HACS validation does not imply default-catalog approval.
+The versioned 8C baseline [787178d · CI #47044563611](https://github.com/Boxzhi/Nexora/actions/runs/47044563611) passed the archive gate, 787 Python tests, 25 JavaScript tests, HACS and Hassfest. These offline tests use synthetic HA boundaries; live installation, upgrade, frontend behavior and actual source compatibility still require candidate acceptance. No performance improvement is claimed without live measurements. Passing HACS validation does not imply default-catalog approval.
 
 [RC.1 development and acceptance record](docs/rc1-development.md) · [Catalog protocol](docs/catalog.md) · [Role binding design](docs/native-role-binding-v100.md) · [History source design](docs/native-history-sources-v100.md)
 

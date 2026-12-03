@@ -1,7 +1,6 @@
 # Nexora v1.0.0-rc.1
 
-> 候选版本准备中，尚未发布。本文说明相对 v1.0.0-beta.2 的候选版本变更，
-> 最终版本化 CI 与实机验收为独立关卡。目前不宣称已发布稳定版。
+> 候选版本（Pre-release）。本文说明相对 v1.0.0-beta.2 的变更，实际发布状态以 [GitHub Releases](https://github.com/Boxzhi/Nexora/releases) 为准。最终版本化 CI 与实机验收为独立关卡，RC.1 不是稳定版。
 
 [English](rc1-release-notes.md) · [用户指南](rc1-user-guide.zh-CN.md) · [开发记录](rc1-development.md)
 
@@ -52,7 +51,7 @@ v1.0.0-beta.2 原位升级。不需要 Alpha 或 Beta.1 迁移流程。
 （1 个预期隐藏）、777 条场景句式、40 项日历账期请求、166 项双语角色配置表单及生命周期隔离。
 以上为离线基线，不是 RC.1 最终版本验收结果。
 
-版本化 8B 基线 [CI #47043967506](https://github.com/Boxzhi/Nexora/actions/runs/47043967506)（`fa15a83`）：787 项 Python、25 项 JavaScript、HACS 和 Hassfest 全部通过，包含 RC.1 专属脚本回归。最终候选提交发布前仍须通过完整 CI 及归档检查。详见 [实机验收指南](rc1-release-acceptance.md)。
+版本化 8B 基线 [CI #47043967506](https://github.com/Boxzhi/Nexora/actions/runs/47043967506)（`fa15a83`）：787 项 Python、25 项 JavaScript、HACS 和 Hassfest 全部通过，包含 RC.1 专属脚本回归。8C [归档及完整 CI #47044563611](https://github.com/Boxzhi/Nexora/actions/runs/47044563611)（`787178d`）全部通过：110 个安装文件、787 项 Python、25 项 JavaScript、HACS 和 Hassfest。发布须核实最终锁定提交自身的完整 CI，准确的最终运行编号记录在发布正文中。详见 [实机验收指南](rc1-release-acceptance.md)。
 实际 HA 升级、前端表单、设备及数据源读数、调用渠道行为留待实机验收。
 没有实机测量前不宣称性能提升。
 
