@@ -56,3 +56,14 @@ async def async_unload_entry(hass, entry):
     await async_release_editor(hass,entry.entry_id)
     conversation.async_unset_agent(hass, entry)
     return True
+
+
+async def async_remove_entry(hass, entry):
+    """Permanent HA entry removal, not a reload or disable operation."""
+    from .discovery.provider_editor import async_release_editor
+    from .discovery.storage import async_remove_storage
+    # HA has already removed the entry from the registry before this hook.
+    # Retire any editor left by an unloaded/failed entry before deleting.
+    # Do not inspect, migrate, or delete any external history source.
+    await async_release_editor(hass,entry.entry_id)
+    await async_remove_storage(hass,entry.entry_id)

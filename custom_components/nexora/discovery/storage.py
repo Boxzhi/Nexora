@@ -103,12 +103,18 @@ class BindingStorage:
             self._snapshot=snapshot
             return snapshot
 
-def create_storage(hass,entry_id):
-    from homeassistant.core import CoreState
+def _binding_store(hass,entry_id):
     from homeassistant.helpers.storage import Store
     identifier(entry_id)
     if not entry_id.isascii() or not entry_id.replace("-","").replace("_","").isalnum():
         raise ValueError("Invalid config entry ID")
-    return BindingStorage(Store(hass,SCHEMA,"nexora.bindings."+entry_id,
-        private=True,atomic_writes=True),lambda:hass.state in
+    return Store(hass,SCHEMA,"nexora.bindings."+entry_id,private=True,atomic_writes=True)
+
+def create_storage(hass,entry_id):
+    from homeassistant.core import CoreState
+    return BindingStorage(_binding_store(hass,entry_id),lambda:hass.state in
         {CoreState.starting,CoreState.running})
+
+async def async_remove_storage(hass,entry_id):
+    """Remove exactly this entry's private store, even if it cannot decode."""
+    await _binding_store(hass,entry_id).async_remove()

@@ -583,7 +583,7 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
                 async_add_executor_job=job,
                 config_entries=NS(async_update_entry=lambda *a,**kw:self.fail("setup rewrote entry")))
         def entry(eid,data,options):
-            return NS(entry_id=eid,data=data,options=options,
+            return NS(entry_id=eid,domain="nexora",data=data,options=options,
                       async_on_unload=lambda cb:None,
                       add_update_listener=lambda cb:listeners.append((eid,cb)) or (lambda:None))
         base={**SET,"fallback_agent":"fallback"}
@@ -593,6 +593,8 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
         fresh=entry("fresh",dict(base),{})
         invalid=entry("invalid",dict(base),{"history_sgcc_primary":"1234","history_sgcc_secondary":"001234"})
         original={e.entry_id:(deepcopy(e.data),deepcopy(e.options)) for e in (beta,fresh,invalid)}
+        entries={e.entry_id:e for e in (beta,fresh,invalid)}
+        hass.config_entries.async_get_entry=entries.get
         source_reads=[]
         def read_sgcc(config_dir,suffix):
             source_reads.append((config_dir,suffix))
@@ -689,3 +691,109 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((e.data,e.options),original[e.entry_id])
         conv.async_converse.assert_not_awaited()
         print("RC1_ENTRY_SETUP_MATRIX=fresh, Beta.2-shaped 83 groups, invalid source options; zero writes")
+
+    async def test_rc1_permanent_remove_only_own_store_and_readd_is_empty(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from nexora_menu_test.discovery.storage import encode
+        from nexora_menu_test.discovery import provider_editor,scanner,storage
+        from nexora_menu_test.core.bindings import BindingDisposition
+        a,conv,it,module=load_independent()
+        name="nexora_menu_test.rc1_remove_entry"
+        spec=importlib.util.spec_from_file_location(name,BASE/"__init__.py")
+        integration=importlib.util.module_from_spec(spec)
+        integration.__package__="nexora_menu_test"
+        ha=ModuleType("homeassistant")
+        components=ModuleType("homeassistant.components")
+        components.conversation=conv
+        exceptions=ModuleType("homeassistant.exceptions")
+        exceptions.ConfigEntryError=type("ConfigEntryError",(Exception,),{})
+        exceptions.ConfigEntryNotReady=type("ConfigEntryNotReady",(Exception,),{})
+        core=ModuleType("homeassistant.core")
+        core.CoreState=NS(starting="starting",running="running")
+        helpers=ModuleType("homeassistant.helpers")
+        store_module=ModuleType("homeassistant.helpers.storage")
+        removed=[]
+        saved=BindingSnapshot(4,(group("lights.living_ceiling",{"light":["light.test"]}),
+                                 group("home.family.爷爷",{},disposition=BindingDisposition.EXCLUDED)))
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            directory=root/".storage"
+            directory.mkdir()
+            (root/"sgcc").mkdir()
+            protected={root/"sgcc"/"sgcc_usage.db":b"SGCC history",
+                       root/"home-assistant_v2.db":b"Recorder",
+                       root/"configuration.yaml":b"original YAML",
+                       directory/"nexora.bindings.other":b"another entry",
+                       directory/"other.integration":b"other integration"}
+            for path,data in protected.items():
+                path.write_bytes(data)
+            owned=directory/"nexora.bindings.removed"
+            corrupt=directory/"nexora.bindings.failed"
+            owned.write_text(json.dumps(encode(saved)),encoding="utf-8")
+            corrupt.write_bytes(b"not a valid snapshot")
+            class Store:
+                def __init__(self,hass,version,key,*,private,atomic_writes):
+                    if version!=1 or not private or not atomic_writes:
+                        raise AssertionError("Unexpected Store contract")
+                    self.key=key
+                    self.path=directory/key
+                async def async_load(self):
+                    return json.loads(self.path.read_text(encoding="utf-8")) if self.path.exists() else None
+                async def async_save(self,data):
+                    raise AssertionError("Unexpected binding write")
+                async def async_remove(self):
+                    removed.append(self.key)
+                    self.path.unlink(missing_ok=True)
+            store_module.Store=Store
+            entries={eid:NS(entry_id=eid,domain="nexora") for eid in ("removed","failed","other")}
+            async def job(fn,*args):
+                return fn(*args)
+            hass=NS(data={},state="running",config=NS(config_dir=tmp,time_zone="UTC"),
+                    config_entries=NS(async_get_entry=entries.get),async_add_executor_job=job)
+            with patch.dict(sys.modules,{"homeassistant":ha,"homeassistant.components":components,
+                    "homeassistant.exceptions":exceptions,"homeassistant.core":core,
+                    "homeassistant.helpers":helpers,"homeassistant.helpers.storage":store_module,
+                    "nexora_menu_test.agent":a,"nexora_menu_test.independent_agent":module,name:integration}), \
+                    patch.object(scanner,"async_scan",return_value=self.inventory):
+                spec.loader.exec_module(integration)
+                editor=provider_editor.get_editor(hass,"removed")
+                # Load the existing store through the actual codec/editor.
+                old_view=await editor.async_open()
+                self.assertEqual(old_view.snapshot,saved)
+                # Temporary unload closes the editor but preserves its bytes.
+                await provider_editor.async_release_editor(hass,"removed")
+                self.assertEqual(json.loads(owned.read_text()),encode(saved))
+                self.assertEqual(removed,[])
+                # An unloaded entry can still have an open options editor.
+                reopened=provider_editor.get_editor(hass,"removed")
+                await reopened.async_open()
+                # Simulate HA 2026.11.3 removing the registry entry before
+                # invoking the real integration removal hook.
+                entry=entries.pop("removed")
+                await integration.async_remove_entry(hass,entry)
+                self.assertFalse(owned.exists())
+                self.assertTrue(reopened._closed)
+                self.assertNotIn("removed",hass.data["nexora_provider_editors"])
+                with self.assertRaises(ValueError):
+                    provider_editor.get_editor(hass,"removed")
+                with self.assertRaises(RuntimeError):
+                    await reopened.async_clear(old_view,"lights.living_ceiling")
+                # Repeat removal of a missing store, and remove a never
+                # initialized corrupt store without loading/decoding it.
+                await integration.async_remove_entry(hass,entry)
+                await integration.async_remove_entry(hass,entries.pop("failed"))
+                self.assertFalse(corrupt.exists())
+                for bad in ("../other","a/b","a.b"):
+                    with self.assertRaises(ValueError):
+                        await storage.async_remove_storage(hass,bad)
+                self.assertEqual(removed,["nexora.bindings.removed","nexora.bindings.removed",
+                                          "nexora.bindings.failed"])
+                # Re-add under a new HA entry ID, never the deleted snapshot.
+                entries["readded"]=NS(entry_id="readded",domain="nexora")
+                fresh=provider_editor.get_editor(hass,"readded")
+                self.assertEqual((await fresh.async_open()).snapshot,BindingSnapshot(0))
+                self.assertFalse((directory/"nexora.bindings.readded").exists())
+                self.assertEqual({path:path.read_bytes() for path in protected},protected)
+                await provider_editor.async_release_editor(hass,"readded")
+        print("RC1_REMOVE_MATRIX=exact private key; missing/corrupt store; stale editor rejected; fresh readd; protected files unchanged")

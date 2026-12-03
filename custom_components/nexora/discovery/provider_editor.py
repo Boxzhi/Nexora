@@ -372,7 +372,10 @@ class ProviderEditor:
             return report
 
 def get_editor(hass,entry_id):
-    """One editor/store per config entry, shared by concurrent option flows."""
+    """One editor/store per existing config entry, shared by option flows."""
+    entry=hass.config_entries.async_get_entry(entry_id)
+    if entry is None or entry.domain!="nexora":
+        raise ValueError("Nexora config entry no longer exists")
     from .scanner import async_scan
     from .storage import create_storage
     from .provider_roles import discover_configured_roles

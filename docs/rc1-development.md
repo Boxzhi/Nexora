@@ -602,3 +602,24 @@ snapshot, fresh diagnostics and editor identity, no writes.
 Private file removal and options-flow access after permanent removal
 are phase 6C. External executor/AI cancellation is not guaranteed.
 Full CI pending before 6C; no live HA disable or reload performed.
+
+### Phase 6B acceptance and 6C permanent removal
+
+CI #47027855776 passed at 0fbd299: 785 Python, 16 JS, HACS/Hassfest.
+HA Core 2026.11.3 config_entries.py removes the registry entry before
+calling entry.async_remove; helpers/storage.py Store.async_remove clears
+pending listeners, invalidates its cache and removes the exact file.
+Implement async_remove_entry with editor retirement followed by the same
+validated private Store key used at creation. No globbing or config
+directory cleanup, no decode required for corrupt data. Temporary unload
+continues to preserve storage. get_editor now requires an existing
+Nexora entry in HA's registry, preventing stale options flows from
+recreating deleted stores. HA owns config-entry and registry cleanup;
+Nexora does not delete external entities, YAML, SGCC, Recorder, or
+another entry's files. The temporary-directory test uses actual codec,
+editor and integration removal hook with a Store boundary double:
+existing/missing/corrupt store, invalid path selectors, stale editor,
+fresh re-add, byte-identical protected files. HA native Store behavior
+was source-reviewed, not exercised in a running HA. If removal I/O
+fails, propagate the exception; no claim that HA itself retries.
+No storage schema or provider computation changes. Full CI pending.
