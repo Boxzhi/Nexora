@@ -467,7 +467,7 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
             response=(await agent.async_process(u)).response
             evidence=response.as_dict()["speech"]["plain"]["extra_data"]["nexora_execution"]
             return response.speech,evidence
-        expected="爸爸：已连接（今日 16:00）\n妈妈：未连接（今日 15:00）\n爷爷：未配置\n奶奶：已连接（今日 16:00）\n\n部分状态来自历史记录"
+        expected="爸爸：已连接（今日 16:00）\n妈妈：未连接（今日 15:00）\n爷爷：未配置\n奶奶：已连接（今日 16:00）"
         visible=lambda c:session.assessments[c["id"]].status!="hidden"
         for sid,caps in (("scene.home.overview",["home.overview.overview_all","home.overview.apps_on_all"]),
                          ("scene.home.family",["home.family.family_all"])):
@@ -477,6 +477,7 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(trace["route"],"native")
             self.assertEqual([c["id"] for c in trace["capabilities"]],caps)
             self.assertIn(expected,numeric)
+            self.assertNotIn("部分状态来自历史记录",numeric)
             phrase=next(q for q,target in sorted(menu.scene_language.exact.items()) if target==sid)
             natural,other=await ask(phrase,"natural:"+sid)
             self.assertEqual(natural,numeric)
@@ -484,14 +485,14 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
         one,trace=await ask("妈妈在家吗","single")
         self.assertEqual(trace["route"],"native")
         self.assertIn("妈妈：未连接家庭 Wi-Fi（今日 15:00）",one)
-        self.assertIn("部分状态来自历史记录",one)
+        self.assertNotIn("部分状态来自历史记录",one)
         cap=self.menu.capabilities["home.family.family_count_all"]
         count=await self.runtime.execute(session,cap,self.menu._query(cap["id"],{}),
             self.reader,Response,"zh-CN",current=lambda:True)
         self.assertIsNone(count.error)
         self.assertIn("已连接：2人",count.response.speech)
         self.assertIn("未连接：1人",count.response.speech)
-        self.assertIn("部分状态来自历史记录",count.response.speech)
+        self.assertNotIn("部分状态来自历史记录",count.response.speech)
         self.assertEqual(len(queries),6)
         self.assertTrue(all(set(q)==set(ids.values()) for q in queries))
         await agent.async_close()
