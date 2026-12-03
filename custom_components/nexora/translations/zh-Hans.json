@@ -24,7 +24,7 @@
     "step": {
       "binding_action": {
         "title": "设备绑定管理",
-        "description": "选择角色组及操作。已绑定表示已有保存决定，不代表设备当前在线。",
+        "description": "选择角色组及操作。已绑定表示已有保存决定，不代表设备当前在线。实体待修复表示存在缺失或禁用的引用；实体暂不可用表示已解析的实体当前不可用。",
         "data": {
           "action": "操作",
           "group": "设备或角色组"
@@ -242,6 +242,7 @@
     "abort": {
       "binding_unavailable": "绑定存储或设备扫描暂不可用",
       "binding_no_candidates": "本组暂无可确认的候选，请使用手动绑定。",
+      "binding_review_unchanged": "核验结束，没有新增绑定，未保存配置。",
       "history_unchanged": "核验结束，未保存配置。",
       "basic_unchanged": "配置未变化，未保存配置。",
       "diagnostics_finished": "诊断结束，未保存配置。",

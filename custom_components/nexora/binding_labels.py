@@ -67,17 +67,29 @@ def group_name(cid,zh):
     return SIMPLE[cid]
 
 def group_choices(view,category,zh):
+    from .discovery.provider_editor import discovery_candidates
+    from .discovery.resolver import IdentityResolver,ResolutionStatus
+    candidates=discovery_candidates(view.preview)
+    resolver=IdentityResolver(view.inventory)
     choices={}
     for cid,spec in GROUPS.items():
         if cid.split(".",1)[0]!=category:
             continue
         saved=view.snapshot.get(spec.target)
-        count=sum(b.target==spec.target and bool(b.roles) for b in view.preview.proposals)
+        count=sum(b.target==spec.target for b in candidates)
         status=("excluded" if saved.disposition==BindingDisposition.EXCLUDED else "saved") if saved else (
             "ambiguous" if count>1 else "candidate" if count else "unconfigured")
         label=group_name(cid,zh)
         if saved and saved.name!=spec.name and saved.name!=label:
             label+=" · "+saved.name
+        # Keep saved binding status distinct from current reference health.
+        # Registry rename is resolved by stable identity, not an ID string.
+        if status=="saved" and saved.disposition==BindingDisposition.ACTIVE:
+            states={resolver.resolve(e).status for r in saved.roles for e in r.entities}
+            if states & {ResolutionStatus.MISSING,ResolutionStatus.DISABLED}:
+                label+=" · "+("实体待修复" if zh else "References need review")
+            elif ResolutionStatus.TEMPORARY in states:
+                label+=" · "+("实体暂不可用" if zh else "Entities temporarily unavailable")
         choices[cid]=label+"（"+localized(STATUS[status],zh)+"）" if zh else label+" ("+localized(STATUS[status],zh)+")"
     return choices
 

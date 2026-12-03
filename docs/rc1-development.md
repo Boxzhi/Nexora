@@ -498,3 +498,24 @@ No provider or storage changes. Three new tests cover unchanged basics,
 stale entry data, frozen history labels/reopen/save; adjust existing
 stale-options assertions to the specific message. HA-free form doubles
 do not verify stock frontend rendering. Full CI pending before 5C.
+
+### Phase 5B acceptance and 5C binding UX
+
+CI #47023984352 passed at 3fa2414, all jobs successful. Keep 83 group
+definitions, original category/group order and saved/excluded suffixes.
+For saved active bindings, distinguish unresolved or disabled references
+from resolved temporarily unavailable references using IdentityResolver;
+never mark an entity healthy solely from a saved decision. Use the same
+discovery_candidates eligibility for displayed candidate counts and
+individual confirmation. Do not add fields or change binding persistence.
+Empty batch review now exits read-only instead of creating an options
+entry, avoiding a redundant configuration update. Manual retry retains
+submitted names, valid reviewed entity selections (including explicitly
+blank roles) and valid sensor kind/account label field values; reject
+invalid selections as before, do not offer missing/disabled submitted
+IDs, reset confirmation. The existing explicit full-role replacement
+contract remains; this is not automatic migration or rebinding.
+Add bilingual health/rename/order tests, edit retry/default tests and
+strengthen empty review test. No Provider computation or storage schema
+change. Native HA selector rendering and actual reload listener remain
+for live acceptance. Full CI pending before 5D.

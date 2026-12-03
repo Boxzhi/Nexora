@@ -249,14 +249,15 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
 
     async def async_step_binding_review_empty(self,user_input=None):
         if user_input is not None:
-            return self._binding_done()
+            return self.async_abort(reason="binding_review_unchanged")
         return await self.async_step_binding_review()
 
     async def async_step_binding_candidate(self,user_input=None):
         from .discovery.provider_roles import GROUPS
+        from .discovery.provider_editor import discovery_candidates
         cid=self._binding_group
-        candidates=tuple(b for b in self._binding_view.preview.proposals
-                         if b.target==GROUPS[cid].target and b.roles)
+        candidates=tuple(b for b in discovery_candidates(self._binding_view.preview)
+                         if b.target==GROUPS[cid].target)
         errors={}
         if not candidates:
             return self.async_abort(reason="binding_no_candidates")
@@ -305,7 +306,12 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
         saved=self._binding_view.snapshot.active(spec.target)
         old_options=dict(saved.options) if saved else {}
         resolver=IdentityResolver(self._binding_view.inventory)
-        fields={vol.Required("name",default=saved.name if saved else spec.name):str}
+        submitted=user_input if user_input is not None else {}
+        name=submitted.get("name",saved.name if saved else spec.name)
+        if type(name) is not str:
+            name=saved.name if saved else spec.name
+        fields={vol.Required("name",default=name):str}
+        inventory={e.ref.entity_id:e for e in self._binding_view.inventory.entities}
         missing=0
         for role,domain in spec.domains:
             multiple=role in spec.multiple
@@ -316,16 +322,29 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
                     old.append(res.resolved.entity_id)
                 else:
                     missing+=1
+            if user_input is not None:
+                # Re-display only valid, reviewed choices after an error.
+                # A deliberate blank stays blank; do not resurrect old roles.
+                value=submitted.get("role_"+role)
+                values=[] if value is None or value=="" else value if multiple else [value]
+                if (type(values) is list and len(values)<=32
+                        and all(type(v) is str and v in inventory
+                                and not inventory[v].disabled
+                                and v.split(".",1)[0] in domain.split("|") for v in values)
+                        and len(set(values))==len(values)):
+                    old=values
             marker=(vol.Optional("role_"+role,default=old if multiple else old[0])
                     if old else vol.Optional("role_"+role))
             fields[marker]=self._entity_selector(domain.split("|"),multiple)
         if cid.startswith("home.presence."):
-            marker=(vol.Required("sensor_kind",default=old_options["sensor_kind"])
-                    if "sensor_kind" in old_options else vol.Required("sensor_kind"))
+            kind=submitted.get("sensor_kind",old_options.get("sensor_kind"))
+            marker=(vol.Required("sensor_kind",default=kind)
+                    if kind in ("es3","es5","radar") else vol.Required("sensor_kind"))
             fields[marker]=vol.In(("es3","es5","radar"))
         if cid=="home.utility":
             for key in ("e1_label","e2_label"):
-                fields[vol.Optional(key,default=old_options.get(key,""))]=str
+                value=submitted.get(key,old_options.get(key,""))
+                fields[vol.Optional(key,default=value if type(value) is str else old_options.get(key,""))]=str
         fields[vol.Required("confirm",default=False)]=bool
         errors={}
         if user_input is not None:

@@ -163,8 +163,9 @@ class ProviderOptionsTests(unittest.IsolatedAsyncioTestCase):
         empty=await self.flow.async_step_binding_review_start()
         self.assertEqual(empty["step_id"],"binding_review_empty")
         self.assertEqual(empty["description_placeholders"]["count"],"0")
-        await self.flow.async_step_binding_review_empty({})
+        self.assertEqual(await self.flow.async_step_binding_review_empty({}),{"reason":"binding_review_unchanged"})
         self.assertEqual(self.backend.writes,1)
+        self.assertEqual(self.flow.config_entry.options,{"other":"retain"})
 
     async def test_beta_categories_partition_groups_and_localize_statuses(self):
         from nexora_menu_test.binding_labels import group_choices
@@ -221,3 +222,58 @@ class ProviderOptionsTests(unittest.IsolatedAsyncioTestCase):
                                  ent("light.b",name="客厅射灯",area_id="living"))
         view=await self.editor.async_open()
         self.assertIn("存在歧义",group_choices(view,"lights",True)["lights.living_spot"])
+
+    async def test_rc1_manual_retry_retains_reviewed_fields_without_saving(self):
+        await self.enter()
+        await self.flow.async_step_binding_action({"action":"edit","group":CID})
+        result=await self.flow.async_step_binding_edit({"name":"新名称","role_light":"light.test","confirm":False})
+        self.assertEqual(result["errors"]["base"],"binding_confirm_required")
+        self.assertIn(("name","新名称"),result["data_schema"])
+        self.assertIn(("role_light","light.test"),result["data_schema"])
+        self.assertIn(("confirm",False),result["data_schema"])
+        self.assertEqual(self.backend.writes,0)
+        result=await self.flow.async_step_binding_edit({"name":"新名称","role_light":"light.missing","confirm":True})
+        self.assertEqual(result["errors"]["base"],"binding_save_failed")
+        self.assertIn(("name","新名称"),result["data_schema"])
+        self.assertNotIn(("role_light","light.missing"),result["data_schema"])
+        self.assertEqual(self.backend.writes,0)
+        await self.flow.async_step_binding_edit({"name":"新名称","role_light":"light.test","confirm":True})
+        self.assertEqual(self.backend.writes,1)
+        self.flow._binding_view=await self.editor.async_open()
+        result=await self.flow.async_step_binding_edit({"name":"新名称","role_light":"","confirm":False})
+        self.assertIn(("role_light",None),result["data_schema"])
+        self.assertNotIn(("role_light","light.test"),result["data_schema"])
+        self.assertEqual(self.backend.writes,1)
+
+    async def test_rc1_group_health_labels_keep_saved_decisions_and_fixed_order(self):
+        from dataclasses import replace
+        from nexora_menu_test.binding_labels import group_choices
+        await self.enter()
+        await self.flow.async_step_binding_action({"action":"edit","group":CID})
+        await self.flow.async_step_binding_edit({"name":"自定义灯","role_light":"light.test","confirm":True})
+        before=self.editor.storage.snapshot
+        inv=self.inventory
+        for current,zh_fragment,en_fragment in (
+            (replace(inv,entities=tuple(replace(e,available=False) for e in inv.entities)),"实体暂不可用","Entities temporarily unavailable"),
+            (replace(inv,entities=tuple(replace(e,disabled=True) for e in inv.entities)),"实体待修复","References need review"),
+            (replace(inv,entities=()),"实体待修复","References need review"),
+            (replace(inv,entities=tuple(replace(e,ref=replace(e.ref,entity_id="light.renamed"),available=True) for e in inv.entities)),None,None),
+        ):
+            self.inventory=current
+            view=await self.editor.async_open()
+            zh=group_choices(view,"lights",True)
+            en=group_choices(view,"lights",False)
+            expected=[k for k in GROUPS if k.startswith("lights.")]
+            self.assertEqual(list(zh),expected)
+            self.assertEqual(list(en),expected)
+            self.assertTrue(zh[CID].endswith("（已绑定）"),zh[CID])
+            self.assertTrue(en[CID].endswith(" (Bound)"),en[CID])
+            self.assertIn("自定义灯",zh[CID])
+            if zh_fragment:
+                self.assertIn(zh_fragment,zh[CID])
+                self.assertIn(en_fragment,en[CID])
+            else:
+                self.assertNotIn("实体待修复",zh[CID])
+                self.assertNotIn("实体暂不可用",zh[CID])
+            self.assertEqual(self.editor.storage.snapshot,before)
+        self.assertEqual(self.backend.writes,1)

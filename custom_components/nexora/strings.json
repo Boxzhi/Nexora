@@ -24,7 +24,7 @@
     "step": {
       "binding_action": {
         "title": "Device binding management",
-        "description": "Choose a role group and action. Bound means a saved decision, not necessarily a currently online device.",
+        "description": "Choose a role group and action. Bound means a saved decision, not necessarily an online device. References need review indicates missing or disabled references; temporarily unavailable indicates resolved but unavailable entities.",
         "data": {
           "action": "Action",
           "group": "Device or role group"
@@ -242,6 +242,7 @@
     "abort": {
       "binding_unavailable": "Binding storage or inventory unavailable",
       "binding_no_candidates": "No reviewable candidates; use manual binding.",
+      "binding_review_unchanged": "Review finished. No new bindings or settings saved.",
       "history_unchanged": "Verification finished. Configuration was not saved.",
       "basic_unchanged": "Settings unchanged. No configuration saved.",
       "diagnostics_finished": "Diagnostics finished; no configuration saved.",
