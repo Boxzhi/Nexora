@@ -1,0 +1,72 @@
+name: Publish verified Nexora RC.4
+on:
+  push:
+    branches: ['release/v1.0.0-rc.4-publish']
+    paths: ['.github/workflows/publish-rc4.yaml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    if: github.repository == 'Boxzhi/Nexora'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: Boxzhi/Nexora
+      TARGET: 'e143129564600c32586081d7d7d34a399fdffc11'
+      VALIDATION: '47082317453'
+      TAG: 'v1.0.0-rc.4'
+    steps:
+      - name: Verify exact validation result and frozen target
+        shell: bash
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 45); do
+            validation="$(gh api "repos/$GH_REPO/actions/runs/$VALIDATION")"
+            test "$(jq -r .head_sha <<< "$validation")" = "$TARGET"
+            test "$(jq -r .name <<< "$validation")" = "Nexora validation"
+            if [ "$(jq -r .status <<< "$validation")" = completed ]; then
+              break
+            fi
+            sleep 5
+          done
+          test "$(jq -r .status <<< "$validation")" = completed
+          test "$(jq -r .conclusion <<< "$validation")" = success
+          gh api "repos/$GH_REPO/actions/runs/$VALIDATION/jobs" --jq '.jobs | map({name, conclusion})' > "$RUNNER_TEMP/jobs.json"
+          jq -e 'length == 3 and all(.[]; .conclusion == "success") and (map(.name) | sort) == ["hacs","hassfest","tests"]' "$RUNNER_TEMP/jobs.json"
+          test "$(gh api "repos/$GH_REPO/commits/dev%2Fv1.0.0-rc.4" --jq .sha)" = "$TARGET"
+          test "$(gh api "repos/$GH_REPO/contents/custom_components/nexora/manifest.json?ref=$TARGET" --jq .content | base64 -d | jq -r .version)" = "1.0.0-rc.4"
+          test "$(gh api "repos/$GH_REPO/commits/v1.0.0-rc.3" --jq .sha)" = "568cf10f55efbd49ce74394b7209c56080c1cac9"
+          refs="$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq "[.[] | select(.ref == \"refs/tags/$TAG\")] | length")"
+          if [ "$refs" != 0 ]; then
+            test "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" = "$TARGET"
+          fi
+      - name: Publish validated pre-release
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/actions/runs/$VALIDATION" --jq '.head_sha + ":" + .conclusion')" = "$TARGET:success"
+          test "$(gh api "repos/$GH_REPO/commits/dev%2Fv1.0.0-rc.4" --jq .sha)" = "$TARGET"
+          cat > "$RUNNER_TEMP/rc4-notes.md" <<'NOTES'
+          ## 家庭 Wi-Fi 状态连续性与连接时间
+          - 家庭成员绑定 HA Person 后动态解析当前关联的 Wi-Fi 追踪器，排除 GPS，不写死家庭实体或 MAC 地址。原直接追踪器绑定仍可用，须切换为 Person 才能跟随成员设备增减。
+          - 实时状态优先，未知状态通过内存和 Recorder 历史恢复，最长 10 天。多追踪器聚合、2 秒切换合并，避免将重启、不可用恢复或路由切换误作连接事件。
+          - 家庭成员固定顺序逐人展示，支持今日、昨日、月日及跨年时间格式；无可靠变化时间时省略。按确认规范省略历史恢复说明及图标，底层仍区分实时与历史，恢复结果不等同于当前物理位置。
+          - 全屋概况、家庭成员、单成员及连接人数查询共用后端。保留原有配置、443 项能力、150 个场景、83 个角色组及 Schema 1；不新增数据库、后台轮询、运行依赖或设备控制权限。
+          - Native 并行查询执行证据按派发顺序登记，保持数字菜单和自然语言执行证据一致。
+
+          ## 验证与安装
+          - 固定提交：e143129564600c32586081d7d7d34a399fdffc11
+          - [完整回归与归档复核](https://github.com/Boxzhi/Nexora/actions/runs/47082317453)：851 项 Python、54 项 JavaScript、HACS、Hassfest 全部通过。
+          - 最低 Home Assistant 2026.11.3；通过现有 HACS 自定义仓库选择 v1.0.0-rc.4，下载后重启 HA。
+          - 本版本是预发行版，实际绑定、状态、连接时间及微信端展示仍须实机验收。
+
+          [发布说明](https://github.com/Boxzhi/Nexora/blob/e143129564600c32586081d7d7d34a399fdffc11/docs/rc4-release-notes.zh-CN.md) · [实机验收指南](https://github.com/Boxzhi/Nexora/blob/e143129564600c32586081d7d7d34a399fdffc11/docs/rc4-release-acceptance.md)
+          NOTES
+          if ! gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$GH_REPO" --target "$TARGET" --title "Nexora $TAG" --prerelease --latest=false --notes-file "$RUNNER_TEMP/rc4-notes.md"
+          fi
+          test "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" = "$TARGET"
+          test "$(gh api "repos/$GH_REPO/releases/tags/$TAG" --jq '.prerelease and (.draft | not)')" = true
+          gh release view "$TAG" --repo "$GH_REPO" --json url,tagName,isPrerelease,isDraft
