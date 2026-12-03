@@ -138,3 +138,32 @@ class MenuResponseTests(unittest.TestCase):
         partial=self.result("home.overview",[("data_gap","全屋状态数据不可用。"),("partial_data",powered)])
         self.assertIn("全屋状态数据不可用。",partial.text)
         self.assertIn(powered,partial.text)
+
+    def test_rc1_overview_failure_preserves_successful_sibling_and_error(self):
+        raw=("家庭Wi-Fi：0位成员的设备已连接；1位未连接：甲。Wi-Fi仅供在家判断参考。"
+             "入户门锁：状态无法确认。15组灯光均已关闭。"
+             "已监测家电运行：无；热水器燃烧状态未统计。"
+             "3个有效监测区域平均温度：0℃。3个有效监测区域平均湿度：50%。"
+             "未确认到异常，但部分项目无法核实。")
+        powered="已确认开启或运行的项目：主卧空调；状态无法确认：洗衣机；不含灯光、窗帘。"
+        for rows,expected in (
+            ([("partial_data",raw),("error","","开启状态读取失败")],("开启状态读取失败","平均温度：0℃","状态无法确认")),
+            ([("error","","全屋概况读取失败"),("partial_data",powered)],("全屋概况读取失败",powered)),
+        ):
+            result=self.result("home.overview",rows)
+            self.assertFalse(result.primary_completed)
+            for fact in expected:
+                self.assertIn(fact,result.text)
+
+    def test_rc1_partial_light_never_infers_all_off_or_zero_unknown(self):
+        result=self.result("lights.all",[
+            ("ok","全屋共有4组灯具。"),
+            ("data_gap","全屋暂未检测到开启的灯具。另有1组灯具不可用：灯甲。另有1组灯具状态未知：灯乙。"),
+            ("data_gap","全屋当前有2组灯具关闭：灯丙、灯丁。另有1组灯具不可用：灯甲。另有1组灯具状态未知：灯乙。"),
+            ("data_gap","全屋有1组灯具不可用：灯甲。另有1组灯具状态未知：灯乙。"),
+            ("data_gap","全屋有2组灯具状态异常。另有1组灯具不可用：灯甲。另有1组灯具状态未知：灯乙。"),
+        ])
+        for fact in ("4组","暂未检测到开启","2组灯具关闭","灯甲","灯乙","2组灯具状态异常"):
+            self.assertIn(fact,result.text)
+        self.assertNotIn("均已关闭",result.text)
+        self.assertNotIn("所有灯具状态正常",result.text)

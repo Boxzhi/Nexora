@@ -416,3 +416,22 @@ invocation count to 375 and assert the exact ordered overview members.
 Keep all per-scene Counter equality and existing 443-capability strict
 dispatch coverage. No production changes in this corrective commit.
 Full CI required before 4D.2.
+
+### Phase 4D.1 acceptance and 4D.2 partial-data matrix
+
+CI #47021231544 passed at 1f7d209: 769 Python, 16 JS, HACS/Hassfest,
+375 cumulative scene-member invocations, 441 simulated Native
+capabilities, 149 visible scenes, 771 visible/6 hidden exact phrases.
+4D.2 adds a deliberately partial binding snapshot (15 groups, one
+temperature-only room) with numeric/natural parity for nine integrated
+scenes covering mixed on/off/unavailable/unknown lights, zero versus
+missing temperature/lux/duration/battery/filter readings, family Wi-Fi
+coverage, water leak, curtain position and washer shutdown. Inject one
+registered member failure in the environment scene and verify valid
+siblings remain attributed and no fallback occurs. Assert selected reads
+are limited to the bound entities and the snapshot is not mutated.
+Add focused composer regressions for either overview member failing and
+partial light lists. No production change. These representative synthetic
+cases complement the existing 443-capability, 150-scene and historical
+provider parity matrices, not exhaustive proof across all possible
+device states. Full CI pending before closing phase 4.

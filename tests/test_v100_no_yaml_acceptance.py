@@ -419,3 +419,120 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(trace["capabilities"],[{"id":"home.overview.apps_on_all","status":"completed"}])
         self.assertIn("燃气热水器已开启（不代表燃烧中）",direct)
         conv.async_converse.assert_not_awaited()
+
+    async def test_rc1_partial_scene_actual_agent_retains_valid_unknown_and_missing_facts(self):
+        from nexora_menu_test.reply_format import COVERAGE_NOTE
+        from nexora_menu_test.executor import ExecutionResult
+        selected={
+            "lights.living_ceiling","lights.living_spot","lights.living_strip","lights.dining_fan",
+            "home.environment.主卧","home.environment.次卧","home.presence.玄关",
+            "home.family.爸爸","home.family.妈妈","home.battery.门锁主电池",
+            "home.water.厨房","home.curtain.主卧","home.lock","appliance.w","appliance.p",
+        }
+        # Keep the real registry inventory, but intentionally bind only a
+        # subset of it. Unbound registry entities must never be queried.
+        bs=[]
+        for b in self.snapshot.bindings:
+            cid=b.target.id.removeprefix("native:")
+            if cid not in selected:
+                continue
+            if cid=="home.environment.主卧":
+                b=replace(b,roles=tuple(r for r in b.roles if r.role=="temp"))
+            bs.append(b)
+        self.assertEqual({b.target.id.removeprefix("native:") for b in bs},selected)
+        self.editor.storage.snapshot=BindingSnapshot(2,tuple(bs))
+        allowed={e.entity_id for b in bs for role in b.roles for e in role.entities}
+        session=await self.runtime.session(NOW)
+        d=session.profile.home.data
+        groups={b.target.id.removeprefix("native:"):b for b in bs}
+        def put(cid,role,value,**attrs):
+            eid=groups[cid].entities_for(role)[0].entity_id
+            self.reader.values[eid]=(value,attrs)
+        for cid,value in (
+            ("lights.living_ceiling","on"),("lights.living_spot","off"),
+            ("lights.living_strip","unavailable"),("lights.dining_fan","unknown"),
+        ):
+            put(cid,"light",value,supported_color_modes=["color_temp"])
+        put("home.environment.主卧","temp","0")
+        put("home.environment.次卧","temp","unavailable")
+        put("home.environment.次卧","hum","55")
+        put("home.presence.玄关","presence","有人")
+        put("home.presence.玄关","lux","0")
+        put("home.presence.玄关","present","0")
+        put("home.family.爸爸","tracker","home")
+        put("home.family.妈妈","tracker","unknown")
+        put("home.battery.门锁主电池","battery","0")
+        put("home.water.厨房","moisture","是")
+        put("home.curtain.主卧","cover","closed",current_position=0)
+        put("home.lock","lock","unknown")
+        put("appliance.w","power","off")
+        put("appliance.p","ppc","0")
+        put("appliance.p","ro","unknown")
+        _,conv,it,module=load_independent()
+        Menu=__import__("nexora_adapter_test.menu",fromlist=["Menu"]).Menu
+        menu=Menu(self.cats,settings=SET)
+        layout=__import__("nexora_adapter_test.scene_layout",fromlist=["build_layout"])
+        menu.install_scene_layout(layout.build_layout(menu))
+        conv.async_converse=AsyncMock(side_effect=AssertionError("partial query delegated"))
+        agent=module.IndependentAgent(NS(),"entry",menu,"fallback",self.runtime,
+                                     reader_factory=lambda _:self.reader,clock=lambda:NOW)
+        visible=lambda c:session.assessments[c["id"]].status!="hidden"
+        async def ask(text,cid):
+            u=NS(text=text,conversation_id=cid,context=NS(user_id=None),device_id=None,
+                 satellite_id=None,language="zh-CN",extra_system_prompt=None)
+            response=(await agent.async_process(u)).response
+            return response.speech,response.as_dict()["speech"]["plain"]["extra_data"]["nexora_execution"]
+        async def scene(sid):
+            await ask("help","numeric")
+            out,trace=await ask(path_for(menu,sid,"scene",visible),"numeric")
+            self.assertEqual(trace["route"],"native",(sid,out))
+            phrases=sorted(q for q,target in menu.scene_language.exact.items() if target==sid)
+            self.assertTrue(phrases,sid)
+            await ask("exit","natural")
+            natural,ntrace=await ask(phrases[0],"natural")
+            self.assertEqual(natural,out,sid)
+            self.assertEqual(ntrace["capabilities"],trace["capabilities"],sid)
+            return out,trace
+        self.reader.calls.clear()
+        cases=(
+            ("scene.lights.all",("4组","1组灯具开启","1组灯具关闭","1组灯具不可用","1组灯具状态未知",COVERAGE_NOTE)),
+            ("scene.home.env.whole",("主卧温度：0℃","主卧湿度：数据不可用","次卧温度：数据不可用","次卧湿度：55%","客餐厅","平均温度：0℃",COVERAGE_NOTE)),
+            ("scene.home.presence.entry",("检测到人体","0 lx","已持续0分钟")),
+            ("scene.home.family",("1位成员的设备已连接","爸爸","状态无法确认：妈妈","未配置：爷爷、奶奶","Wi-Fi仅供在家判断参考")),
+            ("scene.home.battery.all",("门锁主电池：0%","门锁猫眼电池：数据不可用",COVERAGE_NOTE)),
+            ("scene.home.safety.water_all_all",("厨房：检测到浸水","阳台：状态无法确认",COVERAGE_NOTE)),
+            ("scene.home.access.curtains",("主卧窗帘：关闭","设备报告开合位置0%")),
+            ("scene.appliance.washer.progress",("已关机",)),
+            ("scene.appliance.purifier.filter_health",("PPC滤芯剩余0%","RO滤芯剩余数据不可用","建议更换","寿命数据不可用")),
+        )
+        for sid,facts in cases:
+            with self.subTest(scene=sid):
+                out,trace=await scene(sid)
+                for fact in facts:
+                    self.assertIn(fact,out,(sid,out))
+                self.assertTrue(all(c["status"]=="completed" for c in trace["capabilities"]),trace)
+                if sid=="scene.appliance.washer.progress":
+                    self.assertEqual({c["id"] for c in trace["capabilities"] if c["status"]=="completed"},
+                                     {"appliance.washer.status","appliance.washer.power"})
+        # Inject a failure at a single registered execution boundary,
+        # not in the formatter. Preserve the successful sibling reply.
+        original=self.runtime.execute
+        async def fail_one(session,cap,reply,*args,**kwargs):
+            if cap["id"]=="home.env.temp_max_all":
+                return ExecutionResult(error="模拟温度统计失败")
+            return await original(session,cap,reply,*args,**kwargs)
+        self.runtime.execute=fail_one
+        try:
+            out,trace=await scene("scene.home.env.whole")
+            self.assertIn("模拟温度统计失败",out)
+            self.assertIn("主卧温度：0℃",out)
+            self.assertIn("次卧湿度：55%",out)
+            self.assertEqual(trace["route"],"native")
+            self.assertTrue(any(c["id"]=="home.env.temp_max_all" and c["status"]!="completed" for c in trace["capabilities"]),trace)
+        finally:
+            self.runtime.execute=original
+        self.assertTrue(all(e.entity_id in allowed for refs,_ in self.reader.calls for e in refs))
+        self.assertEqual(self.editor.storage.snapshot,BindingSnapshot(2,tuple(bs)))
+        conv.async_converse.assert_not_awaited()
+        print("RC1_PARTIAL_SCENE_MATRIX="+json.dumps({"scenes":len(cases),"injected_failure":1,
+                                                    "bound_groups":len(bs),"numeric_natural_parity":True}))
