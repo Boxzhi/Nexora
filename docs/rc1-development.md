@@ -639,3 +639,21 @@ then explicitly saves a reviewed binding and reloads it. External files
 and another entry remain byte-identical. No production code or storage
 schema change. This is not a running HA lifecycle test and does not
 assert automatic retry by HA. Full CI pending before phase 7.
+
+
+## Phase 6 final acceptance and phase 7A README
+
+CI #47029331398 passed at ee6de9d: 787 Python, 16 JS, HACS/Hassfest.
+The continuous lifecycle matrix passed, including protected bytes and
+explicit rebind after removal. Phase 6 offline gates are complete.
+Phase 7A aligns both public README files with the current RC.1 runtime:
+single read-only Native runtime, Chinese household grammar, bilingual
+configuration, 443 capabilities / 150 scenes / 83 role groups, four
+configuration entries, optional fallback and history sources, no YAML
+prerequisite, fresh install and Beta.2 upgrade, temporary unload vs
+permanent removal, access boundaries and offline/live acceptance split.
+Historical migration and release documents remain unchanged, explicitly
+historical. RC.1 is not published; manifest stays Beta.2 until packaging.
+No release, main synchronization, HACS submission or production change.
+Phase 7B will provide detailed user installation and configuration guides.
+Full CI pending before 7B.

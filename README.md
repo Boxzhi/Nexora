@@ -1,18 +1,19 @@
 # Nexora
 
-Extensible local intent and conversation engine for Home Assistant.
+A local, read-only household query and conversation engine for Home Assistant.
 
-[中文说明](README.zh-CN.md) · [Catalog protocol](docs/catalog.md) · [Releases](https://github.com/Boxzhi/Nexora/releases)
+[简体中文](README.zh-CN.md) · [Releases](https://github.com/Boxzhi/Nexora/releases) · [Changelog](CHANGELOG.md)
 
-**v1.0.0-beta.2 — experimental pre-release, not stable.** Target/minimum HA Core: 2026.11.3. Install a published pre-release, not this development branch, for normal use.
+> **RC.1 development preview — not yet released.** This branch describes the planned v1.0.0-rc.1 behavior. The published version is v1.0.0-beta.2; the development manifest remains Beta.2 until candidate packaging. Minimum and target HA Core: 2026.11.3. Install a published compatible release, not this development branch. No stable release is available yet.
 
 ## What Nexora does
 
-- Single Native, read-only household query runtime for utilities, lights, appliances and home status. No external sentence, Intent Script, binding YAML or legacy history cache entities required for normal operation.
-- Bundled sentence templates and synonyms, one numeric menu, natural-language queries and context-aware follow-ups; general conversation delegates to the configured fallback agent. Unmatched live household readings are not invented by AI.
-- Reviewed discovery, manual bindings and exclusions, with confirmed mappings in HA private Store. Recognized roles and supported features determine availability; offline does not mean unsupported. Unrecognized or ambiguous devices require manual review.
-- On-demand read-only SGCC SQLite and CRC gas Recorder history, and supplier water-bill attributes. No new database, scheduled collection or persistent duplicate cache.
-- Runtime diagnostics measure request and stage timings and classified errors in memory without storing speech, account selectors, device IDs or raw exceptions. No speedup is claimed before live measurements.
+Nexora answers configured household queries directly from Home Assistant entities and supported local history sources. Its four Native providers share a single runtime: no external sentence YAML, Intent Script, binding YAML, legacy mapping import, or duplicate history-cache entities are required.
+
+- **Utilities:** electricity, gas and water balances, bills, usage, payment and supported historical queries.
+- **Lights:** individual and grouped lighting state, supported brightness and color-temperature readings.
+- **Appliances:** supported appliance status, programs, progress, settings and faults.
+- **Home:** family presence, door status, lighting, appliances, indoor environment and supported safety/status summaries.
 
 | Module | Registered capabilities | Designed scenes |
 | --- | ---: | ---: |
@@ -22,36 +23,64 @@ Extensible local intent and conversation engine for Home Assistant.
 | Home | 85 | 24 |
 | Total | 443 | 150 |
 
-Actual visible scenes depend on bindings and data sources. Windows are not implemented. Use `help`, `exit`, `0`/back, `99`/next, `98`/prev. At most 20 choices per page; dot-separated paths are relative to the current menu. A scene contains at most 12 reads; an ordinary structured plan at most four.
+These are catalog totals, not a promise that every installation exposes all queries. Availability depends on confirmed bindings, supported roles and configured data sources. Unconfigured queries are hidden; unavailable readings are reported rather than invented. Window queries are not implemented.
+
+## Conversation and routing
+
+The household query grammar and replies primarily target Chinese. The configuration interface and documentation support English and Simplified Chinese.
+
+Use natural-language queries, numeric menu navigation and supported follow-ups in the same conversation. For example, after configuring the corresponding roles:
+
+| Example | Meaning |
+| --- | --- |
+| `全屋照明概况` | Whole-home lighting overview |
+| `洗衣机当前洗衣进度` | Current washer progress |
+| `全屋环境温湿度` | Indoor temperature and humidity |
+| `主账户2026年10月电费` | Primary account electricity bill for October 2026 (use your configured account name) |
+
+The single menu supports `help`, `exit`, `0` / `back`, `99` / `next`, and `98` / `prev`, with at most 20 choices per page. Dot-separated paths are relative to the current menu. A scene may contain up to 12 reads; an ordinary structured plan up to four. Follow-ups depend on the current conversation and supported context.
+
+Nexora itself is read-only. Unmatched general conversation may be delegated to the selected fallback conversation agent; an AI model is optional. Household query failures and unsupported household readings are not filled in by AI. A fallback agent retains its own permissions and capabilities; Nexora is not a security sandbox for that agent.
 
 ## Installation
 
-1. In HACS, add [Boxzhi/Nexora](https://github.com/Boxzhi/Nexora) as a custom repository of type Integration. Select a published compatible pre-release, download and restart HA.
-2. Add Nexora in Settings > Devices & services. Choose a fallback conversation agent and account labels.
-3. Open Nexora > Configure > Device bindings > Review discovered candidates. Review and explicitly confirm the proposed mappings; configure unresolved groups manually or exclude irrelevant groups.
-4. Configure optional history sources for the supported utility integrations. Verify data availability before relying on history results.
-5. Select Nexora in the Assist conversation configuration or calling transport. Try `help`, a configured household query and `exit`.
+1. In HACS, add [Boxzhi/Nexora](https://github.com/Boxzhi/Nexora) as a custom repository of type Integration. Download a published compatible version and restart Home Assistant. HACS default-catalog inclusion is not claimed.
+2. In Settings > Devices & services, add Nexora. Select an available fallback conversation agent (Home Assistant is supported), enter the primary electricity account label, and optionally configure the secondary account label and alias. Only one Nexora config entry is supported.
+3. Open Nexora > Configure > Device bindings > Review discovered candidates. Review and explicitly confirm eligible mappings. Use individual candidate confirmation or manual binding for unresolved roles, and exclude irrelevant groups.
+4. Configure optional History sources if historical electricity or gas queries are needed. Verify source availability and account correspondence before confirming.
+5. Select Nexora in Assist or the calling transport. Test `help`, a configured household query and `exit`.
 
-[Installation and migration guide (中文)](docs/beta1-install-migration.md) · [Beta.2 upgrade and live acceptance](docs/beta2-release-acceptance.md).
+RC.1 installation steps above describe the planned candidate, not a claim that a downloadable RC.1 already exists.
 
-## Upgrade boundary
+## Configuration and data
 
-**Beta.1 → Beta.2:** preserve the existing configuration and bindings; select the published Beta.2 pre-release, restart HA, and verify the installed manifest and regression probes. No re-import, cache creation or configuration migration is required for an already migrated Beta.1 entry.
+The configuration interface has four entry points:
 
-**Beta.2 cannot run unmigrated Alpha entries.** Back up HA including its configuration and binding store. On Alpha.9, complete the explicit independent Native cutover and verify actual queries before upgrading. A missing, false or malformed cutover marker will block Beta.2 setup, rather than silently switch modes. Return to Alpha.9 with appropriate configuration if migration is required.
+| Entry | Purpose |
+| --- | --- |
+| Basic settings | Fallback agent and account labels |
+| Device bindings | 83 defined role groups, reviewed discovery, manual mappings, exclusions |
+| History sources | Optional SGCC account selectors, CRC gas source verification |
+| Runtime diagnostics | In-memory timings and classified request/stage outcomes |
 
-Already migrated Alpha.9 installations retain confirmed bindings, exclusions and source selectors; do not re-import solely for the upgrade or restore removed YAML. After restarting, check all four configuration entries: Basic settings, Device bindings, History sources, Runtime diagnostics. Never delete legacy YAML, entities or databases solely on the basis of offline CI. Downgrade using a compatible prior version and configuration backup; there is no Beta legacy execution toggle.
+Discovery never silently confirms mappings or overwrites existing decisions. Manual edits replace the selected group's roles; check device semantics, units and state vocabulary before confirming. An excluded group stays excluded until explicitly changed. A saved binding does not guarantee the device is online.
 
-The published Beta.2 includes an optional legacy import maintenance action. On the RC.1 development branch this action and its Intent Script integration have been removed; existing confirmed bindings and reviewed discovery are preserved. See [RC.1 development](docs/rc1-development.md). The published release instructions above are historical for Beta.2, not the RC upgrade contract.
+Confirmed mappings, exclusions and custom names use an entry-owned HA private Store (schema 1). History is read on demand: supported SGCC SQLite data and CRC gas Recorder statistics are read-only; water bill history comes from supplier entity attributes. Nexora does not add a history database, scheduled supplier polling or persistent duplicate history cache. The available history window is limited by the source.
 
-## Validation and limitations
+## Upgrade and removal
 
-Phase 5 baseline `87c1ef0` ([CI #46847045182](https://github.com/Boxzhi/Nexora/actions/runs/46847045182)) passed 748 Python and 13 JavaScript tests, 441 Native executions (two hidden), 149 numeric and 149 natural-language scenes (one hidden), Hassfest and HACS. The final Beta.2 release SHA requires its own CI evidence. Beta.1 live testing exposed failures in date follow-ups and annual noun queries; Beta.2 repairs them, but live confirmation remains outstanding. Use `scripts/beta2_followup_probe.js` and `scripts/full_probe.js` for Beta.2; older specialized probes are historical.
+The RC.1 supported paths are fresh installation and upgrade from v1.0.0-beta.2. No Alpha or Beta.1 migration procedure is required for this candidate. Those releases and their documentation remain historical.
 
-All callers reaching Nexora can read configured household data; access control belongs to HA and the calling transport. Nexora itself does not distinguish caller identities. The fallback agent retains its own configured permissions; routing guards are not a security sandbox. Source failures and partial coverage are reported rather than invented. Water bill history is limited to supplier coverage.
+Back up HA before upgrading. When RC.1 is published, select that release, restart HA and verify the installed version, configuration, confirmed bindings, exclusions, custom names, history sources and representative queries. Existing Beta.2 data and options are preserved; do not delete and re-add Nexora just to upgrade.
 
-[Release notes](docs/beta2-release-notes.md) · [Changelog](CHANGELOG.md) · [Development record](docs/beta2-development.md).
+Reloading or temporarily disabling Nexora releases the runtime and retains its saved bindings. Permanently deleting the integration removes its own entry-specific binding store; re-adding starts with empty bindings and new configuration. Nexora does not delete SGCC, Recorder, other integrations' data or user YAML files. Do not permanently delete the integration if you want to keep its binding decisions.
 
-Technical documents: [Bindings](docs/native-role-binding-v100.md) · [Discovery](docs/discovery-v100.md) · [History sources](docs/native-history-sources-v100.md) · [Unified routing](docs/native-unified-routing-v100.md) · [No-YAML acceptance](docs/native-no-yaml-acceptance-v100.md).
+## Access, validation and limitations
 
-[Alpha.9 documentation](https://github.com/Boxzhi/Nexora/blob/v1.0.0-alpha.9/README.md) (historical migration instructions).
+All requests reaching Nexora use the same query rules, regardless of caller identity. Configure access control in Home Assistant and the calling transport, especially before exposing household or financial information. Runtime diagnostics do not persist speech, account selectors, device IDs or raw exceptions.
+
+The RC.1 lifecycle baseline [ee6de9d · CI #47029331398](https://github.com/Boxzhi/Nexora/actions/runs/47029331398) passed 787 Python tests, 16 JavaScript tests, HACS and Hassfest. These offline tests use synthetic HA boundaries; live installation, upgrade, frontend behavior and actual source compatibility still require candidate acceptance. No performance improvement is claimed without live measurements. Passing HACS validation does not imply default-catalog approval.
+
+[RC.1 development and acceptance record](docs/rc1-development.md) · [Catalog protocol](docs/catalog.md) · [Role binding design](docs/native-role-binding-v100.md) · [History source design](docs/native-history-sources-v100.md)
+
+Historical published-version documents: [Beta.2 release notes](docs/beta2-release-notes.md) · [Beta.2 final acceptance](docs/beta2-final-acceptance.md). Technical design records may describe earlier implementation stages; the current README takes precedence for RC.1 behavior.
