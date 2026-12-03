@@ -514,7 +514,13 @@ class IndependentTests(unittest.IsolatedAsyncioTestCase):
         # fixture is on/off only, so brightness is hidden for that candidate.
         second=group("lights.living_spot",{"light":["light.b"]},name="客厅吸顶灯")
         self.editor.storage.snapshot=snap(*self.b.bindings,second)
+        from dataclasses import replace
         self.inventory=all_inventory(self.editor.storage.snapshot.bindings)
+        # The inventory, not the later entity reader, supplies the
+        # authoritative capability metadata used during projection.
+        self.inventory=replace(self.inventory,entities=tuple(
+            replace(e,color_modes=frozenset({"onoff"})) if e.ref.entity_id=="light.b" else e
+            for e in self.inventory.entities))
         self.reader.values["light.b"]=("on",{"supported_color_modes":["onoff"]})
         agent,conv,u=await self._rc_lifecycle_agent()
         layout=__import__("nexora_adapter_test.scene_layout",fromlist=["build_layout"])

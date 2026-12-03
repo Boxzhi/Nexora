@@ -336,3 +336,14 @@ unambiguous queries. Existing recognizer/parser and planner collision
 coverage remains. No production change in this commit; the expanded
 tests must succeed before declaring collision acceptance. More complex
 cross-route conflicts remain subject to evidence-based review.
+
+### Phase 4B corrective review
+
+CI #47012062346 ran 761 Python tests: 760 passed, one fixture precondition
+failed. Account alias collision test passed; HACS/Hassfest passed; JS not
+reached. all_inventory sets color_temp support for every synthetic entity;
+the new test changed only the later Reader state, not inventory metadata.
+Update the immutable inventory's light.b color_modes to onoff, matching
+Reader state. Keep both visibility assertions, ambiguity/no-read/no-AI
+assertions and the unambiguous positive control. No production change.
+Require complete CI before 4C.
