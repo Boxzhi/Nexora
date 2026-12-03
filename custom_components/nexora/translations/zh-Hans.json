@@ -14,7 +14,7 @@
     },
     "error": {
       "invalid_agent": "找不到指定的对话代理",
-      "invalid_label": "名称不能为空且不得超过40个字符"
+      "invalid_label": "主账户名称不能为空，账户名称或别名不得超过40个字符。"
     },
     "abort": {
       "already_configured": "已配置"

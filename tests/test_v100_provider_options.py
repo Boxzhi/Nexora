@@ -277,3 +277,156 @@ class ProviderOptionsTests(unittest.IsolatedAsyncioTestCase):
                 self.assertNotIn("实体暂不可用",zh[CID])
             self.assertEqual(self.editor.storage.snapshot,before)
         self.assertEqual(self.backend.writes,1)
+
+    async def test_rc1_all_config_forms_and_83_group_selectors_are_localized_read_only(self):
+        import json
+        import ast
+        from collections import Counter
+        from pathlib import Path
+        from string import Formatter
+        from copy import deepcopy
+        from nexora_menu_test.runtime_mode import BASIC_KEYS
+        from nexora_menu_test.providers.utilities.history_audit import AuditReport
+        root=Path(__file__).resolve().parents[1]/"custom_components"/"nexora"
+        strings=json.loads((root/"strings.json").read_text(encoding="utf-8"))
+        en=json.loads((root/"translations"/"en.json").read_text(encoding="utf-8"))
+        zh=json.loads((root/"translations"/"zh-Hans.json").read_text(encoding="utf-8"))
+        self.assertEqual(strings,en)
+        def fields(value):
+            return {name for _,name,_,_ in Formatter().parse(value) if name is not None}
+        def structure(a,b):
+            if isinstance(a,dict):
+                self.assertEqual(set(a),set(b))
+                for k in a:
+                    structure(a[k],b[k])
+            else:
+                self.assertIsInstance(b,str)
+                self.assertTrue(a.strip() and b.strip())
+                self.assertEqual(fields(a),fields(b))
+        structure(en,zh)
+        # All literal error/abort keys of the active flow must be translated.
+        code=ast.parse((root/"config_flow.py").read_text(encoding="utf-8"))
+        for cls in (n for n in code.body if isinstance(n,ast.ClassDef)):
+            section="config" if cls.name=="ConfigFlow" else "options"
+            for node in ast.walk(cls):
+                if isinstance(node,ast.Call) and isinstance(node.func,ast.Attribute) and node.func.attr=="async_abort":
+                    for kw in node.keywords:
+                        if kw.arg=="reason" and isinstance(kw.value,ast.Constant):
+                            self.assertIn(kw.value.value,en[section]["abort"])
+                if isinstance(node,ast.Assign) and isinstance(node.value,ast.Constant):
+                    for target in node.targets:
+                        if isinstance(target,ast.Subscript) and isinstance(target.value,ast.Name) and target.value.id=="errors":
+                            self.assertIn(node.value.value,en[section]["error"])
+        self.assertEqual(Counter(cid.split(".",1)[0] for cid in GROUPS),
+                         {"utility":4,"lights":15,"appliance":7,"home":57})
+        roles={"role_"+role for spec in GROUPS.values() for role,_ in spec.domains}
+        self.assertEqual(set(en["options"]["step"]["binding_edit"]["data"]),
+                         roles|{"name","confirm","sensor_kind","e1_label","e2_label"})
+        for language,labels in (("zh-Hans",zh),("en",en)):
+            with self.subTest(language=language):
+                self.flow.hass=NS(config=NS(language=language),
+                                  data={},states=NS(get=lambda eid:None))
+                self.flow.config_entry=NS(entry_id="entry",
+                    data={"fallback_agent":"conversation.home_assistant","primary_label":"House A",
+                          "secondary_label":"House B","secondary":""},
+                    options={"history_sgcc_primary":"1234","other":"retain","native_lights":True})
+                self.inventory=inventory(ent("light.test",name="客厅吸顶灯",area_id="living"))
+                before=deepcopy(self.flow.config_entry.options)
+                seen=set()
+                def check(form,section="options",*,dynamic=False):
+                    self.assertNotIn("data",form)
+                    sid=form["step_id"]
+                    entry=labels[section]["step"][sid]
+                    seen.add((section,sid))
+                    if "menu_options" in form:
+                        self.assertEqual(form["menu_options"],list(entry["menu_options"]))
+                    else:
+                        keys={k for k,_ in form["data_schema"]}
+                        declared=set(entry.get("data",{}))
+                        if dynamic:
+                            self.assertLessEqual(keys,declared)
+                        else:
+                            self.assertEqual(keys,declared)
+                    self.assertEqual(set(form.get("description_placeholders",{})),
+                                     fields(entry.get("description","")))
+                initial=load_flow(initial=True)()
+                initial.hass=self.flow.hass
+                initial._async_current_entries=lambda:()
+                check(await initial.async_step_user(),"config")
+                check(await self.flow.async_step_init())
+                check(await self.flow.async_step_basic())
+                check(await self.flow.async_step_bindings())
+                for category in ("utility","lights","appliance","home"):
+                    form=await getattr(self.flow,"async_step_binding_"+category)()
+                    check(form)
+                    choices=form["data_schema"][("group",None)]
+                    expected=[k for k in GROUPS if k.startswith(category+".")]
+                    self.assertEqual(list(choices),expected)
+                    for cid in expected:
+                        form=await self.flow.async_step_binding_action({"group":cid,"action":"edit"})
+                        check(form,dynamic=True)
+                        spec=GROUPS[cid]
+                        schema=form["data_schema"]
+                        expected_fields={"name","confirm"}|{"role_"+r for r,_ in spec.domains}
+                        if cid.startswith("home.presence."):
+                            expected_fields.add("sensor_kind")
+                        if cid=="home.utility":
+                            expected_fields.update(("e1_label","e2_label"))
+                        self.assertEqual({k for k,_ in schema},expected_fields,cid)
+                        self.assertIn(("confirm",False),schema)
+                        for role,domain in spec.domains:
+                            self.assertEqual(schema[("role_"+role,None)],
+                                ("entity",domain.split("|"),role in spec.multiple),cid)
+                check(await self.flow.async_step_binding_lights())
+                check(await self.flow.async_step_binding_action({"group":CID,"action":"candidate"}))
+                check(await self.flow.async_step_binding_candidate({"candidate":"0"}))
+                check(await self.flow.async_step_binding_action({"group":CID,"action":"exclude"}))
+                check(await self.flow.async_step_binding_review_start())
+                self.inventory=inventory()
+                check(await self.flow.async_step_binding_review_start())
+                self.assertEqual(await self.flow.async_step_binding_review_empty({}),
+                                 {"reason":"binding_review_unchanged"})
+                async def preview(config):
+                    return (AuditReport("h.j","source_error"),)
+                self.flow._history_preview=preview
+                check(await self.flow.async_step_history())
+                check(await self.flow.async_step_history_config({"history_sgcc_primary":"5678"}))
+                check(await self.flow.async_step_history_config({"history_sgcc_primary":"1234"}))
+                self.assertEqual(await self.flow.async_step_history_result({}),{"reason":"history_unchanged"})
+                api=self.flow.async_step_runtime_diagnostics.__func__.__globals__["conversation"]
+                original=api.async_get_agent
+                try:
+                    api.async_get_agent=lambda hass,aid:NS(performance_snapshot=lambda:{"stages":{},"failures":{}})
+                    check(await self.flow.async_step_runtime_diagnostics())
+                    self.assertEqual(await self.flow.async_step_runtime_diagnostics({}),{"reason":"diagnostics_finished"})
+                finally:
+                    api.async_get_agent=original
+                self.assertEqual(seen,{("config","user")}|{("options",k) for k in labels["options"]["step"]})
+                self.assertEqual(self.flow.config_entry.options,before)
+                self.assertEqual(self.backend.writes,0)
+                self.assertEqual(self.editor.storage.snapshot.revision,0)
+        print("RC1_CONFIG_FORM_MATRIX=83 groups x 2 languages; all translated steps; zero writes")
+
+    async def test_rc1_two_binding_forms_cannot_overwrite_newer_saved_mapping(self):
+        from copy import deepcopy
+        await self.enter()
+        await self.flow.async_step_binding_action({"group":CID,"action":"candidate"})
+        await self.flow.async_step_binding_candidate({"candidate":"0"})
+        original=self.flow
+        other=load_flow()()
+        other.config_entry=original.config_entry
+        other._binding_editor=lambda:self.editor
+        other._entity_selector=original._entity_selector
+        await other.async_step_bindings()
+        await other.async_step_binding_lights()
+        await other.async_step_binding_action({"group":CID,"action":"edit"})
+        result=await other.async_step_binding_edit({"name":"最新确认的灯具","role_light":"light.test","confirm":True})
+        self.assertEqual(result["data"],other.config_entry.options)
+        before=self.editor.storage.snapshot
+        raw=deepcopy(self.backend.data)
+        rejected=await original.async_step_binding_confirm({"confirm":True})
+        self.assertEqual(rejected["errors"]["base"],"binding_save_failed")
+        self.assertNotIn("data",rejected)
+        self.assertEqual(self.editor.storage.snapshot,before)
+        self.assertEqual(self.backend.data,raw)
+        self.assertEqual(self.backend.writes,1)

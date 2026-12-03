@@ -519,3 +519,21 @@ Add bilingual health/rename/order tests, edit retry/default tests and
 strengthen empty review test. No Provider computation or storage schema
 change. Native HA selector rendering and actual reload listener remain
 for live acceptance. Full CI pending before 5D.
+
+### Phase 5C acceptance and 5D final configuration regression
+
+CI #47024955947 passed at 5405b26: 779 Python, 16 JS, HACS/Hassfest.
+5D final audit checks English strings/translation equality, Chinese
+key/placeholder parity, active literal error/abort translation keys,
+all 83 group edit forms in both languages (166 checks), exact selector
+domain/multiplicity, confirmation defaults, every translated form/menu
+step and read-only completion without options or binding writes.
+Add concurrent candidate/manual editor test to ensure a previously
+reviewed candidate cannot overwrite a newer committed manual mapping.
+Correct stale English legacy-mapping wording and align initial label
+validation text with current primary-required contract in both languages.
+No production logic, configuration fields, schema, or Provider changes.
+The tests use actual flow methods with HA-free boundary doubles; HA
+frontend button captions, native selector visual behavior and actual
+reload callbacks remain for live acceptance. Full CI required before
+phase 6 lifecycle work.
