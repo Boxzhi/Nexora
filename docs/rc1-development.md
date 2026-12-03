@@ -451,3 +451,31 @@ for this case only, and check both numeric and natural route parity,
 the precise failed member and all four successful siblings. Preserve
 the no-fallback, read scope, snapshot immutability and all prior
 assertions. No production change. Full CI required before phase 5.
+
+## Phase 4 final acceptance and phase 5 configuration UX
+
+CI #47022669456 passed at 93d416d: 772 Python, 16 JS, HACS/Hassfest;
+441 simulated Native executions, 149 visible scenes, 771 visible and six
+hidden registered phrases, nine partial-binding scene comparisons plus one
+injected failure with numeric/natural parity and 15 bound groups. Phase 4
+closed. Registered 443 capabilities and 150 designed scenes preserved.
+The remaining 87 coverage links do not prove equivalence in every
+possible binding/state combination; keep all direct capabilities.
+
+Phase 5 plan: 5A runtime diagnostics presentation; 5B basic settings and
+history source configuration consistency; 5C device binding presentation
+and edit/review flow; 5D complete form/translation/read-only regression.
+Do not add configuration options or change persisted schemas. Preserve
+Beta.2 data/options/bindings and read-only diagnostic completion.
+
+5A: format performance rows in declared STAGES/OUTCOMES order rather
+than completion/insertion order, with the complete request first.
+Render only nonzero sample/failure rows; keep zero slow-call counts on
+actual observed rows, all nonzero failure counts, existing units and
+labels. Unknown keys remain excluded. No counter collection, diagnostic
+JSON, option-flow semantics or provider changes. Add bilingual formatter
+and read-only form tests with deliberately out-of-order rows, mixed
+outcomes, zero counters and input immutability. The HA stock form's
+submit-button caption is frontend-controlled; do not add a fake custom
+button or claim it was changed to Done. Read-only abort completion remains
+the existing behavior. Full CI pending before 5B.

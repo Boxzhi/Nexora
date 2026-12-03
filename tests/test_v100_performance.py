@@ -46,3 +46,36 @@ class PerformanceTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("识别及匹配",format_performance(a.snapshot(),True))
         self.assertIn("Profile preparation",format_performance(b.snapshot(),False))
         self.assertEqual(format_performance(Performance().snapshot(),True),"暂无运行统计")
+
+    def test_rc1_diagnostics_display_order_and_nonzero_failure_rows(self):
+        from copy import deepcopy
+        row={"count":2,"total_ms":400,"average_ms":200,"max_ms":250,"over_1000ms":0}
+        error={"count":1,"total_ms":1200,"average_ms":1200,"max_ms":1200,"over_1000ms":1}
+        zero={"count":0,"total_ms":0,"average_ms":0,"max_ms":0,"over_1000ms":0}
+        snapshot={"stages":{"ai_delegate:completed":row,"request:error":error,
+                            "native_execute:completed":row,"recognition:timeout":error,
+                            "request:completed":row,"profile:completed":row,
+                            "request:cancelled":zero,"arbitrary:completed":row},
+                  "failures":{"history_error":2,"native_exception":0,"native_timeout":1,
+                              "session_unavailable":0,"arbitrary":42}}
+        before=deepcopy(snapshot)
+        for zh,expected in (
+            (True,("完整请求 · 完成","完整请求 · 异常","映射准备 · 完成","识别及匹配 · 超时",
+                   "Native 执行 · 完成","AI 代理调用 · 完成","Native 超时：1","历史读取异常：2")),
+            (False,("Request · completed","Request · error","Profile preparation · completed",
+                    "Recognition · timeout","Native execution · completed","AI delegation · completed",
+                    "Native timeout: 1","History error: 2")),
+        ):
+            report=format_performance(snapshot,zh)
+            lines=report.splitlines()
+            self.assertEqual(len(lines),len(expected))
+            for line,prefix in zip(lines,expected):
+                self.assertTrue(line.startswith(prefix),(line,prefix))
+            self.assertIn("250 ms",report)
+            self.assertIn("1200 ms",report)
+            self.assertIn("≥1秒 0 次" if zh else "≥1 s: 0",report)
+            self.assertNotIn("arbitrary",report)
+        self.assertEqual(snapshot,before)
+        empty={"stages":{"request:error":zero},"failures":{"native_timeout":0}}
+        self.assertEqual(format_performance(empty,True),"暂无运行统计")
+        self.assertEqual(format_performance(empty,False),"No runtime samples yet")

@@ -80,14 +80,21 @@ def format_performance(snapshot,zh):
     errors=dict(zip(FAILURES,("查询环境不可用","能力不可用","会话或绑定已更新","Native 超时","Native 执行异常","历史读取异常"))) if zh else dict(zip(FAILURES,
         ("Session unavailable","Capability unavailable","Superseded","Native timeout","Native exception","History error")))
     outcomes=dict(zip(OUTCOMES,("完成","异常","超时","取消"))) if zh else dict(zip(OUTCOMES,OUTCOMES))
+    # Collection order depends on when nested phases finish. Render the
+    # declared diagnostic order instead, with the complete request first.
+    # Zero-sample rows are not observations and need not occupy the form.
     lines=[]
-    for key,row in snapshot.get("stages",{}).items():
-        stage,_,status=key.partition(":")
-        if stage not in names or status not in outcomes:
-            continue
-        lines.append(f"{names[stage]} · {outcomes[status]}：{row['count']} 次，平均 {row['average_ms']} ms，最大 {row['max_ms']} ms，≥1秒 {row['over_1000ms']} 次" if zh else
-            f"{names[stage]} · {outcomes[status]}: {row['count']} calls, mean {row['average_ms']} ms, max {row['max_ms']} ms, ≥1 s: {row['over_1000ms']}")
-    for kind,count in snapshot.get("failures",{}).items():
-        if kind in errors:
+    stages=snapshot.get("stages",{})
+    for stage in STAGES:
+        for status in OUTCOMES:
+            row=stages.get(stage+":"+status)
+            if not row or row["count"]<=0:
+                continue
+            lines.append(f"{names[stage]} · {outcomes[status]}：{row['count']} 次，平均 {row['average_ms']} ms，最大 {row['max_ms']} ms，≥1秒 {row['over_1000ms']} 次" if zh else
+                f"{names[stage]} · {outcomes[status]}: {row['count']} calls, mean {row['average_ms']} ms, max {row['max_ms']} ms, ≥1 s: {row['over_1000ms']}")
+    failures=snapshot.get("failures",{})
+    for kind in FAILURES:
+        count=failures.get(kind,0)
+        if count>0:
             lines.append(f"{errors[kind]}：{count}" if zh else f"{errors[kind]}: {count}")
     return "\n".join(lines) or ("暂无运行统计" if zh else "No runtime samples yet")

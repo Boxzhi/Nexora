@@ -194,3 +194,28 @@ class NativeOptions(unittest.IsolatedAsyncioTestCase):
         self.assertIn("完整请求",form["description_placeholders"]["report"])
         self.assertEqual(await flow.async_step_runtime_diagnostics({}),{"reason":"diagnostics_finished"})
         self.assertEqual(flow.config_entry.options,{"other":"keep"})
+
+    async def test_rc1_diagnostics_form_order_and_read_only_completion(self):
+        from copy import deepcopy
+        row={"count":1,"total_ms":200,"average_ms":200,"max_ms":200,"over_1000ms":0}
+        snapshot={"stages":{"native_execute:completed":row,"request:completed":row},
+                  "failures":{"native_exception":0,"history_error":1}}
+        before=deepcopy(snapshot)
+        for language,prefix,exception in (("zh-Hans","完整请求 · 完成","历史读取异常：1"),
+                                         ("en","Request · completed","History error: 1")):
+            flow=load_flow()()
+            flow.hass.config.language=language
+            flow.config_entry=NS(entry_id="entry",data={"primary_label":"Test"},options={"other":"keep"})
+            api=flow.async_step_runtime_diagnostics.__func__.__globals__["conversation"]
+            api.async_get_agent=lambda hass,aid:NS(performance_snapshot=lambda:snapshot)
+            form=await flow.async_step_runtime_diagnostics()
+            self.assertEqual(form["step_id"],"runtime_diagnostics")
+            self.assertEqual(form["data_schema"],{})
+            report=form["description_placeholders"]["report"]
+            self.assertTrue(report.startswith(prefix),report)
+            self.assertIn(exception,report)
+            self.assertEqual(len(report.splitlines()),3)
+            self.assertEqual(await flow.async_step_runtime_diagnostics({}),{"reason":"diagnostics_finished"})
+            self.assertEqual(flow.config_entry.options,{"other":"keep"})
+            self.assertEqual(flow.config_entry.data,{"primary_label":"Test"})
+        self.assertEqual(snapshot,before)
