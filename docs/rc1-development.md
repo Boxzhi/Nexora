@@ -403,3 +403,16 @@ Add actual-agent idle AC/paused washer/heater scenario, source-preservation
 composer test, and exact missing-ID coverage inventory test. Full CI
 pending; remaining coverage validation is 4D.2. Do not claim all 88
 were rendered in every state, or assume physical presence from Wi-Fi.
+
+### Phase 4D.1 corrective review
+
+CI #47017624548 ran 769 Python tests; 768 passed, one failed on the
+historical total scene-member invocation count (expected 374, actual
+375). HACS/Hassfest passed; JS not reached. The compare from eab1b73
+to cdd3858 shows exactly one scene membership edit: add apps_on_all
+to home.overview. The new coverage inventory, powered-on/operating
+actual-agent test and partial composer test passed. Correct the old
+invocation count to 375 and assert the exact ordered overview members.
+Keep all per-scene Counter equality and existing 443-capability strict
+dispatch coverage. No production changes in this corrective commit.
+Full CI required before 4D.2.

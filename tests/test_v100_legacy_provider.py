@@ -66,8 +66,13 @@ class LegacyTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(Counter(i.step.capability for i in invocations),Counter(spec.members))
             count+=len(invocations)
         self.assertEqual(len(self.menu.scenes),150)
-        self.assertEqual(count,374)
-        print("V100_LEGACY_SCENES=150; members=374")
+        # RC.1 4D.1 adds one existing registered capability to the
+        # overview scene. Preserve exact member/slot checks above and
+        # explicitly assert the intended two-member overview.
+        self.assertEqual(self.menu.scenes["scene.home.overview"].members,
+                         ("home.overview.overview_all","home.overview.apps_on_all"))
+        self.assertEqual(count,375)
+        print("V100_LEGACY_SCENES=150; members=375")
 
     def test_absolute_dates_and_account_scope(self):
         a=self.step("utility.electric.j.history.day.h_day_explicit")
