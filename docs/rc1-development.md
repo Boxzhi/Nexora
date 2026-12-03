@@ -380,3 +380,26 @@ single-metric absolute-date repeat remains valid; this conservative
 difference predates RC.1 and is not changed in this audit. These are
 synthetic clock/source tests, not live HA acceptance. Require full CI
 before 4D.
+
+### Phase 4C acceptance and phase 4D.1 integrated coverage
+
+CI #47014777126 passed: 766 Python, 16 JS, 40 civil-period request cases.
+4A found 88 registered capabilities not directly included in scene members.
+Source audit confirms one substantive gap: the Home overview evaluates
+apps_running only, whereas apps_on distinguishes idle/paused but powered
+devices and includes the gas heater (not proof of combustion). Include
+the existing apps_on_all capability in the existing overview scene. Keep
+both source replies and qualifiers, insert at the known home appliance
+section boundary or preserve both on unfamiliar/partial output. Explicitly
+retain the plain overview label and its registered overview sentence as
+scene aliases so numeric and natural overview queries agree. No provider
+calculation or new capability/menu entry. Inventory all remaining 87
+non-member coverage links (44 light counts/all-state, 3 appliances,
+40 Home). A coverage link is a semantic audit hypothesis, not evidence
+of output equivalence under all partial bindings: lights/home binding
+scopes differ, occupancy duration is current-state-only, utility alerts
+are a subset of safety overview; preserve precise direct capabilities.
+Add actual-agent idle AC/paused washer/heater scenario, source-preservation
+composer test, and exact missing-ID coverage inventory test. Full CI
+pending; remaining coverage validation is 4D.2. Do not claim all 88
+were rendered in every state, or assume physical presence from Wi-Fi.

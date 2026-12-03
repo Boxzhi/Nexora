@@ -371,3 +371,51 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(backend.writes,1)
         self.assertIn("lights.living_ceiling",updated.profile.groups)
         self.assertTrue(any(a.status!="hidden" for cid,a in updated.assessments.items() if cid.startswith("lights.")))
+
+    async def test_rc1_overview_distinguishes_powered_on_and_running(self):
+        session=await self.runtime.session(NOW)
+        d=session.profile.home.data
+        # An idle AC, paused washer, and powered heater must not be reported
+        # as running, yet must be visible in the powered-on summary.
+        self.reader.values.update(home_profile(d,"normal"))
+        a=d["app"]
+        self.reader.values.update({
+            a["m"]["main"]:("cool",{"hvac_action":"idle"}),
+            a["w"]["power"]:("on",{}),
+            a["w"]["phase"]:("洗涤",{}),
+            a["w"]["cycle"]:("on",{}),
+            a["w"]["mode"]:("暂停",{}),
+            d["heater"]:("on",{}),
+        })
+        _,conv,it,module=load_independent()
+        Menu=__import__("nexora_adapter_test.menu",fromlist=["Menu"]).Menu
+        menu=Menu(self.cats,settings=SET)
+        layout=__import__("nexora_adapter_test.scene_layout",fromlist=["build_layout"])
+        menu.install_scene_layout(layout.build_layout(menu))
+        conv.async_converse=AsyncMock(side_effect=AssertionError("overview delegated"))
+        agent=module.IndependentAgent(NS(),"entry",menu,"fallback",self.runtime,
+                                      reader_factory=lambda _:self.reader,clock=lambda:NOW)
+        async def ask(text,cid):
+            u=NS(text=text,conversation_id=cid,context=NS(user_id=None),device_id=None,
+                 satellite_id=None,language="zh-CN",extra_system_prompt=None)
+            response=(await agent.async_process(u)).response
+            return response.speech,response.as_dict()["speech"]["plain"]["extra_data"]["nexora_execution"]
+        visible=lambda c:session.assessments[c["id"]].status!="hidden"
+        await ask("help","numeric")
+        numeric,evidence=await ask(path_for(menu,"scene.home.overview","scene",visible),"numeric")
+        self.assertEqual(evidence["route"],"native")
+        self.assertEqual([c["id"] for c in evidence["capabilities"]],
+                         ["home.overview.overview_all","home.overview.apps_on_all"])
+        self.assertEqual(numeric.count("全屋概况"),1)
+        self.assertIn("已监测家电运行：无",numeric)
+        self.assertIn("已确认开启或运行的项目：洗衣机已开机、主卧空调、燃气热水器已开启（不代表燃烧中）",numeric)
+        self.assertIn("热水器燃烧状态未统计",numeric)
+        self.assertLess(numeric.index("已确认开启或运行的项目"),numeric.index("室内环境"))
+        for phrase in ("全屋概况","家里现在什么情况"):
+            natural,trace=await ask(phrase,phrase)
+            self.assertEqual(natural,numeric)
+            self.assertEqual(trace["capabilities"],evidence["capabilities"])
+        direct,trace=await ask("家里有哪些电器开着","precise")
+        self.assertEqual(trace["capabilities"],[{"id":"home.overview.apps_on_all","status":"completed"}])
+        self.assertIn("燃气热水器已开启（不代表燃烧中）",direct)
+        conv.async_converse.assert_not_awaited()

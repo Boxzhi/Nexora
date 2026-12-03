@@ -80,6 +80,58 @@ class CompleteMenuTests(unittest.TestCase):
                           "scene_members":len(covered),"not_scene_members":direct}
         print("RC1_SCENE_CATALOG_INVENTORY="+json.dumps(rows,ensure_ascii=False,sort_keys=True))
 
+    def test_rc1_non_member_coverage_inventory(self):
+        # These are reviewed semantic coverage links, not proof that all
+        # possible input states produce equivalent replies. No extra menu
+        # entries; direct capabilities must stay registered.
+        members={cid for spec in self.menu.scenes.values() for cid in spec.members}
+        missing=set(self.menu.capabilities)-members
+        links={}
+        for cid in sorted(missing):
+            p=cid.split(".")
+            if p[0]=="lights" and p[-1] in {"count_on","count_off","all_on","all_off"}:
+                scope=".".join(p[:-1])
+                sid="scene."+scope+(".overview" if p[1]=="rooms" else "")
+                required={scope+".total",scope+".list_on",scope+".list_off"}
+            elif cid=="appliance.bath.light":
+                sid="scene.appliance.bath.overview"
+                required={"appliance.bath.status"}
+            elif cid in {"appliance.purifier.ppc","appliance.purifier.ro"}:
+                sid="scene.appliance.purifier.filter_health"
+                required={"appliance.purifier.filters"}
+            elif p[:3]==["home","access","curtains"]:
+                sid="scene.home.access.curtains"
+                required={"home.access.curtains.curtain_pos_"+r for r in ("master","secondary","living_dining")}
+            elif p[:3]==["home","battery","individual"]:
+                sid="scene.home.battery.all"
+                required={"home.battery.batteries_all"}
+            elif cid in {"home.env.temp_avg_all","home.env.hum_avg_all"}:
+                sid="scene.home.env.whole"
+                required={"home.env.env_all"}
+            elif p[:2]==["home","env"] and p[2] in {"master","secondary","living_dining"}:
+                sid="scene.home.env."+p[2]
+                required={"home.env."+p[2]+".room_env_"+p[2]}
+            elif p[:2]==["home","family"]:
+                sid="scene.home.family"
+                required={"home.family.family_all"}
+            elif cid in {"home.overview.apps_running_all","home.overview.lights_all","home.overview.utility_all"}:
+                sid="scene.home.overview"
+                required={"home.overview.overview_all"}
+            elif p[:2]==["home","presence"] and p[2] in {"entry","balcony","bathroom"} and p[-1].startswith(("duration_present_","duration_absent_")):
+                sid="scene.home.presence."+p[2]
+                required={"home.presence."+p[2]+".duration_"+p[2]}
+            elif cid in {"home.safety.water_balcony","home.safety.water_kitchen"}:
+                sid="scene.home.safety.water_all_all"
+                required={"home.safety.water_all_all"}
+            else:
+                self.fail("Unreviewed omitted capability: "+cid)
+            self.assertTrue(required<=set(self.menu.scenes[sid].members),(cid,sid))
+            links[cid]=sid
+        self.assertEqual(len(links),87)
+        self.assertIn("home.overview.apps_on_all",self.menu.scenes["scene.home.overview"].members)
+        self.assertEqual(len(self.menu.scenes),150)
+        print("RC1_NON_MEMBER_COVERAGE_LINKS="+json.dumps(links,sort_keys=True))
+
     def test_visibility_previous_real_profile(self):
         hidden={"home.family.person_grandfather","home.access.door.windows_all"}
         for f in ("living_ceiling","living_spot","living_strip","master_ceiling","secondary_ceiling","child_ceiling","entry_downlight","hall_downlight","kitchen_downlight"):

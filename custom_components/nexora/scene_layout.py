@@ -143,7 +143,7 @@ def home_layout():
     b=Layout()
     b.group("home","","全屋状态",400,"home")
     p="home.overview"
-    b.leaf(p,"home","全屋概况",10,ids(p,"overview_all"),anchor=p+".overview_all",alias=p)
+    b.leaf(p,"home","全屋概况",10,ids(p,"overview_all","apps_on_all"),anchor=p+".overview_all",alias=p)
     p="home.family"
     b.leaf(p,"home","家庭成员",20,ids(p,"family_all"),anchor=p+".family_all",alias=p)
     p="home.env"

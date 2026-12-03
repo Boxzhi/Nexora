@@ -122,3 +122,19 @@ class MenuResponseTests(unittest.TestCase):
         self.assertTrue(r.text.endswith(COVERAGE_NOTE))
         for fact in ("状态无法确认","数据不可用","最高光照","最低光照","0 lx"):
             self.assertIn(fact,r.text)
+
+    def test_rc1_overview_additional_powered_on_information_keeps_partial_replies(self):
+        raw=("家庭Wi-Fi：0位成员的设备已连接；1位未连接：甲。Wi-Fi仅供在家判断参考。"
+             "入户门锁：已上锁。15组灯光均已关闭。"
+             "已监测家电运行：无；热水器燃烧状态未统计。"
+             "3个有效监测区域平均温度：20℃。3个有效监测区域平均湿度：50%。"
+             "已监测项目未报告异常。")
+        powered="已确认开启或运行的项目：主卧空调、燃气热水器已开启（不代表燃烧中）；状态无法确认：洗衣机；不含灯光、窗帘。"
+        result=self.result("home.overview",[("ok",raw),("partial_data",powered)])
+        self.assertIn(powered,result.text)
+        self.assertEqual(result.text.count("全屋概况"),1)
+        self.assertIn("已监测家电运行：无",result.text)
+        self.assertLess(result.text.index(powered),result.text.index("室内环境"))
+        partial=self.result("home.overview",[("data_gap","全屋状态数据不可用。"),("partial_data",powered)])
+        self.assertIn("全屋状态数据不可用。",partial.text)
+        self.assertIn(powered,partial.text)

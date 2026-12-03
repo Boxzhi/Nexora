@@ -447,6 +447,21 @@ def compose_menu(plan,run,label,normalize):
             lines=[text for _,_,text in rows]
     else:
         lines=[text for _,_,text in rows]
+    if scene=="scene.home.overview":
+        # The overview provider reports actual operation, not all powered-on
+        # devices. Keep the separate registered apps_on outcome (including
+        # idle devices, unknowns and the heater's combustion caveat).
+        # Insert only into a known section boundary; otherwise retain every
+        # outcome verbatim. Do not infer running from powered-on status.
+        first=next((text for step,kind,text in rows if
+                    step.key.metric=="overview" and kind!="error"),None)
+        extra=[text for step,kind,text in rows if step.key.metric=="apps_on"]
+        if first is not None and extra:
+            marker="\n\n室内环境\n"
+            if first.startswith("全屋概况\n\n") and "\n\n家电\n" in first and first.count(marker)==1:
+                return first.replace(marker,"\n"+"\n".join(extra)+marker,1),completed
+            return (first if first.startswith("全屋概况\n") else
+                    render_section("全屋概况",[first]))+"\n\n"+"\n".join(extra),completed
     # Single existing aggregate replies already contain their own heading.
     # Multi-field scenes get a readable title and stable result order.
     if len(rows)==1 and not plan.supplements and rows[0][1]!="error" and not scene.startswith("scene.lights.fixtures."):

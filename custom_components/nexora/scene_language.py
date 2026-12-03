@@ -19,7 +19,7 @@ EXPLICIT = {
     "scene.home.presence.whole": ("全屋人体感应及光照", "全屋人体感应和光照概况"),
     "scene.appliance.washer.progress": ("洗衣机当前洗衣进度", "海尔洗衣机当前洗衣进度", "洗衣机洗衣进度"),
     "scene.home.family": ("家庭成员概况", "家里人员情况"),
-    "scene.home.overview": ("全屋状态概况", "家里整体情况"),
+    "scene.home.overview": ("全屋概况", "全屋状态概况", "家里整体情况", "家里现在什么情况"),
 }
 
 def scoped_phrases(sid,names):
