@@ -59,8 +59,8 @@ test('Beta.2 live script rejects old manifest and catches wrong routes',async()=
  assert.equal(bad.report.passed,false);assert.equal(bad.report.summary.failed.join(','),'year_cost_l');
 });
 
-test('Historical Beta.2 follow-up probe rejects the current RC.2 manifest before any conversation',async()=>{
- assert.equal(manifest.version,'1.0.0-rc.2');
+test('Historical Beta.2 follow-up probe rejects the current RC.3 manifest before any conversation',async()=>{
+ assert.equal(manifest.version,'1.0.0-rc.3');
  const result=await run(manifest.version);
  assert.equal(result.report.version_expected,BETA2_VERSION);
  assert.equal(result.report.version_actual,manifest.version);

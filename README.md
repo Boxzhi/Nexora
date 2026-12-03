@@ -4,10 +4,10 @@ A local, read-only household query and conversation engine for Home Assistant.
 
 [简体中文](README.zh-CN.md) · [Releases](https://github.com/Boxzhi/Nexora/releases) · [Changelog](CHANGELOG.md) · [User guide](docs/rc1-user-guide.md) · [RC.1 release notes](docs/rc1-release-notes.md) · [Live acceptance](docs/rc1-release-acceptance.md)
 
-> **v1.0.0-rc.2 — release candidate (pre-release).** Refined household reply presentation; minimum HA Core 2026.11.3. Publication status is on GitHub Releases; this is not a stable release.
+> **v1.0.0-rc.3 — release candidate (pre-release).** Activity-focused whole-home overview; minimum HA Core 2026.11.3. Publication status is on GitHub Releases; this is not a stable release.
 
 
-[RC.2 release notes (Chinese)](docs/rc2-release-notes.zh-CN.md) · [RC.2 live acceptance](docs/rc2-release-acceptance.md)
+[RC.3 release notes (Chinese)](docs/rc3-release-notes.zh-CN.md) · [RC.3 overview specification](docs/rc3-overview-spec.zh-CN.md) · [RC.3 live acceptance](docs/rc3-release-acceptance.md)
 
 ## What Nexora does
 
@@ -55,7 +55,7 @@ Nexora itself is read-only. Unmatched general conversation may be delegated to t
 
 See the [detailed user guide](docs/rc1-user-guide.md) for binding operations, history verification, upgrade and troubleshooting.
 
-Install RC.2 only after its pre-release is available on GitHub Releases.
+Install RC.3 only after its pre-release is available on GitHub Releases.
 
 ## Configuration and data
 
@@ -74,9 +74,9 @@ Confirmed mappings, exclusions and custom names use an entry-owned HA private St
 
 ## Upgrade and removal
 
-The RC.1 supported paths are fresh installation and upgrade from v1.0.0-beta.2. No Alpha or Beta.1 migration procedure is required for this candidate. Those releases and their documentation remain historical.
+RC.3 retains the existing schema-1 bindings and settings. Upgrade directly from RC.2; no reconfiguration is required. Earlier release documentation remains historical.
 
-Back up HA before upgrading. When RC.1 is published, select that release, restart HA and verify the installed version, configuration, confirmed bindings, exclusions, custom names, history sources and representative queries. Existing Beta.2 data and options are preserved; do not delete and re-add Nexora just to upgrade.
+Back up HA before upgrading. When RC.3 is published, select that release, restart HA and verify the installed version, configuration, confirmed bindings, exclusions, custom names, history sources and representative queries. Existing RC.2 data and options are preserved; do not delete and re-add Nexora just to upgrade.
 
 Reloading or temporarily disabling Nexora releases the runtime and retains its saved bindings. Permanently deleting the integration removes its own entry-specific binding store; re-adding starts with empty bindings and new configuration. Nexora does not delete SGCC, Recorder, other integrations' data or user YAML files. Do not permanently delete the integration if you want to keep its binding decisions.
 
@@ -88,4 +88,4 @@ The versioned 8C baseline [787178d · CI #47044563611](https://github.com/Boxzhi
 
 [RC.1 development and acceptance record](docs/rc1-development.md) · [Catalog protocol](docs/catalog.md) · [Role binding design](docs/native-role-binding-v100.md) · [History source design](docs/native-history-sources-v100.md)
 
-Historical published-version documents: [Beta.2 release notes](docs/beta2-release-notes.md) · [Beta.2 final acceptance](docs/beta2-final-acceptance.md). Technical design records may describe earlier implementation stages; the current README takes precedence for RC.1 behavior.
+Historical published-version documents: [Beta.2 release notes](docs/beta2-release-notes.md) · [Beta.2 final acceptance](docs/beta2-final-acceptance.md). Technical design records may describe earlier implementation stages; the current README takes precedence for RC.3 behavior.

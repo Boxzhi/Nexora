@@ -179,9 +179,9 @@ test('Beta.2 full probe refuses incorrect installed manifest before any conversa
  assert.equal(sandbox.window.__nexoraBeta2Running,false);
 });
 
-test('Historical Beta.2 full probe rejects the current RC.2 manifest before any conversation',async()=>{
+test('Historical Beta.2 full probe rejects the current RC.3 manifest before any conversation',async()=>{
  const manifest=JSON.parse(fs.readFileSync(path.join(__dirname,'../custom_components/nexora/manifest.json'),'utf8'));
- assert.equal(manifest.version,'1.0.0-rc.2');
+ assert.equal(manifest.version,'1.0.0-rc.3');
  const calls=[];
  const hass={async callWS(q){calls.push(q.type);return {version:manifest.version};}};
  const sandbox={document:{querySelector:()=>({hass})},window:{},console:{log:()=>{}}};
