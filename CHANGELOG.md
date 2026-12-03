@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.0.0-rc.4 — release candidate (pre-release)
+
+- 家庭成员优先绑定 HA Person，动态解析当前 Wi-Fi 追踪器，排除 GPS；直接追踪器绑定仍可用。
+- 基于 Recorder 与内存恢复有效连接状态，最长 10 天；聚合多追踪器、处理未知间隙及 2 秒切换，保留可靠的连接或断开时间。
+- 家庭成员按固定顺序逐人展示，省略人数、时钟及历史恢复说明；独立人数查询保留统计功能。内部继续区分实时与历史状态。
+- Native 并行执行证据以派发顺序记录；保留只读约束、443 项能力、150 个场景、83 个角色组、Schema 1 及既有品牌图标。
+- 不增加轮询、数据库或运行依赖。新增 RC.4 专项及版本化实机验收脚本。
+
+[发布说明](docs/rc4-release-notes.zh-CN.md) · [实机验收](docs/rc4-release-acceptance.md)
+
 ## v1.0.0-rc.3 — release candidate (pre-release)
 
 - 全屋概况采用五个常驻分类及一个动态异常分类，分类增加图标，家庭成员移除人数。

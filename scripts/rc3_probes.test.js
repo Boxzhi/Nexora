@@ -5,7 +5,7 @@ const vm=require('node:vm');
 const path=require('node:path');
 const read=p=>fs.readFileSync(path.join(__dirname,p),'utf8');
 const full=read('rc3_full_probe.js'),follow=read('rc3_followup_probe.js');
-const manifest=JSON.parse(read('../custom_components/nexora/manifest.json'));
+const manifest=JSON.parse(read('fixtures/rc3_manifest.json'));
 const VERSION='1.0.0-rc.3';
 const opts={primary:'测试东宅',secondary:'测试西宅',firstMonth:'2026-10',secondMonth:'2026-11'};
 const marker=' let agent,ids={};';
@@ -71,7 +71,7 @@ async function runFollow(version=VERSION,fault='',options=opts){
 }
 test('RC.3 both probes require exact current manifest and reject old, future, or absent versions before conversation',async()=>{
  assert.equal(manifest.version,VERSION);
- for(const v of ['1.0.0-beta.2','1.0.0','1.0.0-rc.1','1.0.0-rc.2',null]){
+ for(const v of ['1.0.0-beta.2','1.0.0','1.0.0-rc.1','1.0.0-rc.2','1.0.0-rc.4',null]){
   for(const run of [runFull,runFollow]){
    const x=await run(v);assert.deepEqual(x.calls,['manifest/get']);assert.equal(x.r.version_expected,VERSION);assert.equal(x.r.version_verified,false);assert.equal(x.r.execution_passed??x.r.passed,false);assert.equal(x.running,false);
   }

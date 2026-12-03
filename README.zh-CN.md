@@ -4,8 +4,10 @@
 
 [English](README.md) · [版本发布](https://github.com/Boxzhi/Nexora/releases) · [更新日志](CHANGELOG.md) · [用户指南](docs/rc1-user-guide.zh-CN.md) · [RC.1 发布说明](docs/rc1-release-notes.zh-CN.md) · [实机验收](docs/rc1-release-acceptance.md)
 
-> **v1.0.0-rc.3 — 候选版本（Pre-release）。** 优化全屋概况及家电活动展示；最低 HA Core 2026.11.3。发布状态以 GitHub Releases 为准；RC.3 不是稳定版。
+> **v1.0.0-rc.4 — 候选版本（Pre-release）。** 家庭 Wi-Fi 状态连续性恢复及有效变化时间；最低 HA Core 2026.11.3。发布状态以 GitHub Releases 为准；不是稳定版。
 
+
+[RC.4 发布说明](docs/rc4-release-notes.zh-CN.md) · [RC.4 实机验收](docs/rc4-release-acceptance.md)
 
 [RC.3 全屋概况规范](docs/rc3-overview-spec.zh-CN.md) · [发布说明](docs/rc3-release-notes.zh-CN.md) · [实机验收](docs/rc3-release-acceptance.md)
 
@@ -55,7 +57,7 @@ Nexora 自身只读。未匹配的普通对话可委托给已选择的备用对�
 
 具体绑定操作、历史核验、升级及故障排查参见 [完整用户指南](docs/rc1-user-guide.zh-CN.md)。
 
-仅在 GitHub Releases 已提供 RC.3 预发行版后安装该版本。
+仅在 GitHub Releases 已提供 RC.4 预发行版后安装该版本。
 
 ## 配置与数据管理
 
@@ -74,9 +76,9 @@ Nexora 自身只读。未匹配的普通对话可委托给已选择的备用对�
 
 ## 升级与卸载
 
-RC.3 保留既有 Schema 1 绑定及配置，支持从 RC.2 直接升级，无需重新配置。历史版本及相关文档继续保留。
+RC.4 保留 Schema 1 绑定及配置，可从 RC.3 原位升级。家庭成员建议每人绑定对应 HA Person，动态读取当前关联的 Wi-Fi 追踪器；直接追踪器绑定仍可用，但不会自动跟随 Person 的设备增减。历史状态最长恢复 10 天，不等同于实时在家状态。
 
-升级前备份 HA。RC.3 发布后，选择对应版本，下载并重启 HA，核实已安装版本、基础配置、已确认绑定、排除决定、自定义名称、历史数据源及代表性查询。已有 RC.2 配置及绑定会保留，不要为升级而删除并重新添加 Nexora。
+升级前备份 HA。RC.4 发布后下载并重启 HA，核实版本、配置、绑定、历史数据源及代表性查询。不要为升级删除并重新添加 Nexora。
 
 重载或临时禁用 Nexora 会释放运行资源并保留绑定。永久删除集成会删除当前条目专属绑定存储；重新添加从空绑定及新配置开始。Nexora 不删除国网数据库、Recorder、其他集成数据或用户原有 YAML。若需保留已确认绑定，请勿永久删除集成。
 
@@ -88,4 +90,4 @@ RC.1 版本化 8C 验收基线 [787178d · CI #47044563611](https://github.com/B
 
 [RC.1 开发与验收记录](docs/rc1-development.md) · [目录协议](docs/catalog.md) · [角色绑定设计](docs/native-role-binding-v100.md) · [历史数据源设计](docs/native-history-sources-v100.md)
 
-历史发布文档：[Beta.2 发布说明](docs/beta2-release-notes.md) · [Beta.2 最终验收](docs/beta2-final-acceptance.md)。技术设计记录可能涉及早期实施阶段，RC.3 当前行为以本 README 为准。
+历史发布文档：[Beta.2 发布说明](docs/beta2-release-notes.md) · [Beta.2 最终验收](docs/beta2-final-acceptance.md)。技术设计记录可能涉及早期实施阶段，RC.4 当前行为以本 README 为准。
