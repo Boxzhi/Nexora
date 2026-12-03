@@ -170,7 +170,7 @@ class AllCatalogTests(unittest.TestCase):
         self.catalogs=[json.loads(p.read_text()) for p in sorted((BASE/"catalogs").glob("*.json"))]
         self.m=mod.Menu(self.catalogs,settings=SET)
     def test_root_exact(self):
-        expected="Nexora · 智能家庭助手\n\n1. ⚡ 水电气\n2. 💡 灯光\n3. 🔌 家电\n4. 🏠 全屋状态\n\n"+mod.FOOTER
+        expected="Nexora · 智能家庭助手\n\n1. ⚡ 水电气\n2. 💡 灯光\n3. 🤖 家电\n4. 🏠 全屋状态\n\n"+mod.FOOTER
         self.assertEqual(self.m.route("a","help").text,expected)
         self.assertEqual(self.m.route("a","帮助").text,expected)
         self.assertEqual(self.m.route("a","HELP").text,expected)

@@ -194,7 +194,7 @@ def _utility_style(value,ids,presentation,now):
             return render_section(title,[{"暂无该月账单数据":"暂无该月账单","暂无有效账单数据":"暂无有效账单"}.get(m[4],m[4])])
         m=re.fullmatch(r"([^：；。\n]+) · 最近用电\n\n\1最近一日用电量：([^。\n]+?度)（数据所属日期：(\d{4}-\d{2}-\d{2})）。\n\1(\d{4})年(\d{1,2})月日均用电量：([^。\n]+?度)（截至(\d{4}-\d{2}-\d{2})，(\d+)天有效记录）。",value)
         if m:
-            return render_section(m[1]+"最近用电",["最近一日用电："+m[2],"用电日期："+m[3],"",m[5]+"月日均用电："+m[6],"统计截至"+m[7]+"，共"+m[8]+"天记录"])
+            return render_section(m[1]+"最近用电",["最近一日用电："+m[2],"用电日期："+m[3],"",m[5]+"月日均用电："+m[6],"统计截至"+(str(int(m[7][5:7]))+"月"+str(int(m[7][8:]))+"日" if m[7][:4]==m[4] else m[7])+"，共"+m[8]+"天记录"])
         m=re.fullmatch(r"([^：；。\n]+) · 本年用电统计\n\n\1年度用电量：([^。\n]+?度)（数据所属年份：(\d{4})）。\n\1年度电费：([^。\n]+?元)（数据所属年份：\3）。",value)
         if m:
             return render_section(m[1]+m[3]+"年用电统计",["累计用电："+m[2],"累计电费："+m[4]])
@@ -217,7 +217,7 @@ def _utility_style(value,ids,presentation,now):
                 month=str(now.month)+"月" if now is not None else "本月"
                 lines+=["","已统计"+q[1]+"期账单，"+month+"账单未出"]
             elif missing:
-                lines+=["","仅合计"+missing[1]+"期有效账单","缺失或异常："+missing[2]]
+                lines+=["","仅合计"+missing[1]+"期有效账单","缺失或异常："+"、".join(x.removesuffix("月")+"月" for x in missing[2].split("、"))]
             else:
                 lines+=["","（"+m[5]+"）"]
         return render_section(_annual_title(m[1],m[2]),lines)
@@ -251,10 +251,34 @@ def _utility_style(value,ids,presentation,now):
         value=re.sub(r"(?m)^([^：；。\n]+\d{4}年\d{1,2}月(?:用电量|电费|用气量|燃气费)：-?\d+(?:\.\d+)?(?:度|元|立方米))（月度账单）。$",r"\1",value)
         value=re.sub(r"^华润燃气(?=\d{4}年\d{1,2}月(?:燃气费|用气量)：)","",value)
         value=re.sub(r"^抚州公用水务(\d{4}年\d{1,2}月)账单(水费|用水量)：",r"\1\2：",value)
+        value=re.sub(r"(?m)^([^。\n]+(?:用电量|水费|燃气费)：-?\d+(?:\.\d+)?(?:度|元))。$",r"\1",value)
     value=re.sub(r"(?m)^([^：；。\n]+电费)余额记录更新时间：",r"\1余额更新时间：",value)
     value=value.replace("燃气数据抓取时间：","燃气更新时间：").replace("华润燃气更新时间：","燃气更新时间：")
     value=value.replace("水务余额抓取时间：","水费余额更新时间：").replace("抚州公用水务余额抓取时间：","水费余额更新时间：").replace("账单抓取时间：","水费账单更新时间：")
     value=re.sub(r"范围内缺少0(月|个?月|天)(?=[；。])","该区间记录完整",value)
+    if any(i.endswith(".h_coverage") for i in ids):
+        heading,sep,body=value.partition("\n\n")
+        if sep and heading.endswith(" · 数据详情"):
+            label=heading.removesuffix(" · 数据详情")
+            title=label+"电费数据详情" if label not in ("水费","燃气费") else ("水费数据详情" if label=="水费" else "燃气数据详情")
+            owner=("抚州公用水务" if label=="水费" else "华润燃气" if label=="燃气费" else label)
+            rows=body.splitlines()
+            coverage=next((x for x in rows if x.startswith(owner+"历史账单：")),None)
+            if coverage:
+                parts=coverage.removeprefix(owner).removesuffix("。").split("；")
+                results=[];gaps=[]
+                for part in parts:
+                    m=re.fullmatch(r"(历史账单|每日用电)：([^，；\n]+)，共(\d+)(个月|天)，(?:该区间记录完整|范围内缺少(\d+)(个月|天))",part)
+                    if not m:
+                        break
+                    results.append(m[1]+"："+m[2]+"（"+m[3]+m[4]+"）")
+                    if m[5] and int(m[5])>0:
+                        gaps.append(m[1]+"范围内缺少"+m[5]+m[6])
+                else:
+                    updates="\n".join(x for x in rows if x!=coverage)
+                    updates=updates.replace(label+"电费余额更新时间：","余额更新时间：").replace("水费余额更新时间：","余额更新时间：").replace("水费账单更新时间：","账单更新时间：").replace("燃气更新时间：","更新时间：")
+                    updates=updates.replace("；","\n").replace("。","")
+                    return render_section(title,[updates,"",*results,*gaps] if gaps else [updates,"",*results,"上述范围内记录完整"])
     if len(ids)==1 and any(i.startswith("utility.summary.") and ".updates" in i for i in ids):
         title="全部账户数据更新时间" if any(i.endswith("updates_all") for i in ids) else "主住所数据更新时间"
         value=render_section(title,[value])
@@ -270,7 +294,7 @@ def _lights_style(value,ids):
     if (sep and all(any(i.endswith("."+m) for i in ids)
                      for m in ("total","list_on","list_off","offline"))
             and body.endswith("\n离线检查：暂未检测到不可用灯具。")):
-        data=body.removesuffix("\n离线检查：暂未检测到不可用灯具。")
+        data=body.removesuffix("\n离线检查：暂未检测到不可用灯具。").rstrip("\n")
         total=re.match(r"灯具总数：(\d+)组\n",data)
         if total:
             parts=data[total.end():]
@@ -290,6 +314,57 @@ def _lights_style(value,ids):
                     if a==n or b==n:
                         return render_section(title,[str(n)+"组灯具均已"+("开启" if a else "关闭"),"未发现异常灯具"])
                     return render_section(title,["灯具总数："+str(n)+"组","已开启："+str(a)+"组","已关闭："+str(b)+"组","","已开启灯具："+"、".join(on),"","未发现异常灯具"])
+    if sep and all(any(i.endswith("."+m) for i in ids) for m in ("total","list_on","list_off","offline")):
+        lines=body.splitlines()
+        # Raw abnormal list replies repeat the same unknown/unavailable
+        # memberships. Cross-check the repetitions before combining.
+        n=None;groups={};recognized=True
+        def record(kind,count,raw):
+            names=raw.split("、") if raw else []
+            row=(int(count),names)
+            if len(names)!=row[0] or len(set(names))!=len(names) or (kind in groups and groups[kind]!=row):
+                return False
+            groups[kind]=row
+            return True
+        footer=[]
+        for line in lines:
+            if line in ("",COVERAGE_NOTE):
+                if line: footer.append(line)
+                continue
+            m=re.fullmatch(r"灯具总数：(\d+)组",line)
+            if m:
+                if n is not None: recognized=False;break
+                n=int(m[1]);continue
+            m=re.fullmatch(r"已(开启|关闭)：(\d+)组(?:（([^（）\n]+)）)?",line)
+            if m:
+                recognized=record(m[1],m[2],m[3])
+                if not recognized:break
+                continue
+            for clause in filter(None,line.split("。")):
+                m=re.fullmatch(r"(?:[^：；。\n]*?当前有|[^：；。\n]*?有|另有)(\d+)组灯具(开启|关闭|不可用|状态未知)：([^：；。\n]+)",clause)
+                if m:
+                    recognized=record(m[2],m[1],m[3])
+                else:
+                    m=re.fullmatch(r"[^：；。\n]*?暂未检测到(开启|关闭)的灯具",clause)
+                    if m: recognized=record(m[1],0,None)
+                    elif re.fullmatch(r"(?:离线检查：)?[^：；。\n]*?暂未检测到不可用灯具",clause):
+                        recognized=record("不可用",0,None)
+                    else: recognized=False
+                if not recognized:break
+            if not recognized:break
+        if recognized and n and {"开启","关闭"}<=set(groups) and ("不可用" in groups or "状态未知" in groups):
+            all_names=[x for _,names in groups.values() for x in names]
+            if len(all_names)==n==len(set(all_names)) and any(groups.get(k,(0,[]))[0] for k in ("不可用","状态未知")):
+                rows=["灯具总数："+str(n)+"组"]
+                for k,label in (("开启","已开启"),("关闭","已关闭"),("不可用","不可用"),("状态未知","状态未知")):
+                    count,names=groups.get(k,(0,[]))
+                    if k in ("开启","关闭") or count:
+                        rows.append(label+"："+str(count)+"组")
+                rows.append("")
+                for k,label in (("开启","已开启"),("不可用","不可用"),("状态未知","状态未知")):
+                    count,names=groups.get(k,(0,[]))
+                    if count: rows.append(label+"："+"、".join(names))
+                return render_section(title,rows+footer)
     if sep and any(i.startswith("lights.fixtures.") and i.endswith(".single_state") for i in ids):
         m=re.fullmatch(r"状态：已关闭。(?:\n实时(?:亮度、色温|亮度|色温)：灯具已关闭，无法获取。)?",body)
         if m:
@@ -429,7 +504,7 @@ def _home_style(value,ids):
         value=value.replace("未确认到异常，但部分项目无法核实；数据不可用：","暂未确认到异常\n\n无法确认：")
         value=value.replace("未监测窗户、实时烟雾和燃气泄漏；洗衣机关机时不判断故障。",
                             "未监测：窗户、实时烟雾、燃气泄漏\n洗衣机关机时不判断故障")
-        value=value.replace("。未监测：","。\n未监测：")
+        value=value.replace("。未监测：","\n未监测：")
         value=value.replace("已监测设备未报告故障。洗衣机提示不代表完整故障诊断，关机时不判断故障。",
                             "已监测设备未报告故障\n洗衣机关机时不判断故障；设备提示不代表完整故障诊断")
         if "home.overview.overview_all" not in ids and len(ids)==1:
@@ -445,6 +520,10 @@ def _home_style(value,ids):
         value=value.replace("已监测家电运行：无；热水器燃烧状态未统计。","正在运行：未确认有设备运行\n热水器燃烧状态未统计")
         value=value.replace("已监测家电运行：","正在运行：")
         value=value.replace("已确认开启或运行的项目：","已开启或运行：")
+        # The complete three-room aggregate includes both independent counts;
+        # other coverage sizes remain explicit, including partial statistics.
+        value=re.sub(r"(?m)^(平均湿度：[^\n]+)\n监测区域：3个$",r"\1",value)
+        value=re.sub(r"(?m)^正在运行：未确认有设备运行\n热水器燃烧状态未统计\n已开启或运行：(燃气热水器已开启（不代表燃烧中）)；不含灯光、窗帘。$",r"正在运行：未确认有设备运行\n已开启：燃气热水器（不代表燃烧中）\n不含灯光、窗帘；未统计热水器燃烧状态",value)
     if any(i.startswith("home.battery.") for i in ids):
         if value=="暂无电量低于20%的智能家居设备。":
             return render_section("低电量设备",["暂无电量低于20%的设备"])

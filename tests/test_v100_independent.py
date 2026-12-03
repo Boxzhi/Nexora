@@ -369,7 +369,7 @@ class IndependentTests(unittest.IsolatedAsyncioTestCase):
             speech,ev=await ask("上月呢")
             self.assertIn(ev["route"],("local_reply","guard"))
             self.assertFalse(ev["capabilities"])
-            self.assertIn("失效",speech)
+            self.assertIn("请重新说明要查询的内容",speech)
         finally:
             release.set()
             await task
@@ -537,7 +537,7 @@ class IndependentTests(unittest.IsolatedAsyncioTestCase):
                 evidence=result.as_dict()["speech"]["plain"]["extra_data"]["nexora_execution"]
                 self.assertEqual(evidence["route"],"guard")
                 self.assertFalse(evidence["capabilities"])
-                self.assertIn("歧义",result.speech)
+                self.assertIn("请明确要查询的对象及指标",result.speech)
                 self.assertFalse(self.reader.calls)
         # Another exact name still resolves the intended fixture.
         result=(await agent.async_process(u("测试灯具开着吗"))).response
@@ -566,7 +566,7 @@ class IndependentTests(unittest.IsolatedAsyncioTestCase):
                 evidence=result.as_dict()["speech"]["plain"]["extra_data"]["nexora_execution"]
                 self.assertEqual(evidence["route"],"guard")
                 self.assertFalse(evidence["capabilities"])
-                self.assertIn("歧义",result.speech)
+                self.assertIn("请明确要查询的对象及指标",result.speech)
                 self.assertFalse(self.reader.calls)
                 result=(await agent.async_process(u("另一个账户呢"))).response
                 evidence=result.as_dict()["speech"]["plain"]["extra_data"]["nexora_execution"]
