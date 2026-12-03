@@ -47,6 +47,8 @@ warning-free run.
 
 ## Phase 7D — final pre-packaging review
 
+See [phase 7D acceptance evidence](rc1-prepackaging-acceptance.md).
+
 - Verify exact RC branch head and complete CI at that head.
 - Check code changes against Beta.2, frozen provider calculations,
   binding schema, runtime and caller rules.

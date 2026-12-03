@@ -692,3 +692,18 @@ Node.js runtime warning; all 10 HACS checks passed. No assertion of
 live download/upgrade or official catalog compliance.
 Docs only; no runtime, metadata, workflow, brand or main changes.
 Full CI pending before 7D.
+
+### Phase 7C acceptance and 7D pre-packaging review
+
+CI #47031173464 passed at dfeca90: 787 Python, 16 JS, HACS (10 checks)
+and Hassfest. Compare complete Git trees to the published Beta.2 SHA:
+35 commits ahead, 75 changed paths at the reviewed target. Verify
+catalogs, core models, data access, binding codec, group constructor,
+provider implementation boundaries and regression matrices. Record
+the three provider exceptions and remaining live/candidate gates in
+[phase 7D pre-packaging acceptance](rc1-prepackaging-acceptance.md).
+No newly demonstrated blocker for versioned candidate preparation;
+nonblocking warnings and live acceptance requirements remain.
+No production, manifest, workflow, main, release or tag changes.
+HACS custom repository only, no official catalog/Brands submission.
+Full CI at this documentation commit required before phase 8.
