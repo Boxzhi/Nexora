@@ -456,6 +456,12 @@ def compose_menu(plan,run,label,normalize):
         first=next((text for step,kind,text in rows if
                     step.key.metric=="overview" and kind!="error"),None)
         extra=[text for step,kind,text in rows if step.key.metric=="apps_on"]
+        if first is not None and first.startswith("全屋概况\n\n👨‍👩‍👧‍👦 家庭成员（Wi-Fi）\n"):
+            # RC.3 overview includes all relevant active states from one snapshot.
+            # Retain the registered secondary outcome for execution evidence,
+            # but do not reinsert idle/powered-on devices. Never hide a failure.
+            failures=[text for step,kind,text in rows if step.key.metric=="apps_on" and kind=="error"]
+            return first+("\n\n"+"\n".join(failures) if failures else ""),completed
         if first is not None and extra:
             marker="\n\n室内环境\n"
             if first.startswith("全屋概况\n\n") and "\n\n家电\n" in first and first.count(marker)==1:

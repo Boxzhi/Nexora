@@ -5,7 +5,7 @@ from .readings import BAD,fmt,number,valid
 def wet(d,r,n):
     return {"是":"检测到浸水","否":"未检测到浸水"}.get(r.state(d["water"][n]),"状态无法确认")
 
-def alerts(d,r,kind):
+def alert_items(d,r,kind):
     A=d["app"]
     a=[]
     u=[]
@@ -73,6 +73,10 @@ def alerts(d,r,kind):
                 u.append(n+"电量")
             elif float(v)<20:
                 a.append(n+"低电量"+fmt(v,"%"))
+    return a,list(dict.fromkeys(u))
+
+def alerts(d,r,kind):
+    a,u=alert_items(d,r,kind)
     no_alert={"utility":"已监测账户暂无欠费或余额不足","faults":"已监测设备未报告故障","safety":"已监测安全项目未报告异常","all":"已监测项目未报告异常"}
     text="需要注意："+"；".join(a) if a else "未确认到异常，但部分项目无法核实" if u else no_alert[kind]
     text+=("；数据不可用："+"、".join(dict.fromkeys(u)) if u else "")+"。"

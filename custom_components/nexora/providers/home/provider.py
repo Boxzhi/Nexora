@@ -88,7 +88,7 @@ def select(req,d):
         return summary,app_ids(d,q=="apps_running")
     if q=="overview":
         return summary,[*family_ids(d),d["lock"],d["lockevent"],*d["lights"].values(),*app_ids(d,True),
-                        *climate_ids(d,("temp","hum")),*alert_ids(d,"all")]
+                        *climate_ids(d,("temp","hum")),*alert_ids(d,"all"),*d["curtains"].values(),d["lid"]]
     raise ValueError("Unsupported home query")
 
 async def evaluate(req,bindings,reader):
@@ -98,3 +98,38 @@ async def evaluate(req,bindings,reader):
     if not isinstance(speech,str) or not speech.strip():
         raise ValueError("Empty Home reply")
     return Evaluation(speech,r)
+
+async def evaluate_overview(req,bindings,reader,appliances):
+    """One identity-checked snapshot; optional duration roles reuse the washer binding."""
+    from types import MappingProxyType
+    from .bindings import Bindings
+    from .readings import ATTRS
+    from ..appliances.provider import ApplianceProvider
+    if req.query!="overview":
+        raise ValueError("Not an overview request")
+    d=bindings.data
+    _,ids=select(req,d)
+    refs=dict(bindings.refs)
+    remaining={}
+    washer=ApplianceProvider().binding(appliances,"w")
+    # Never combine different washers, stale identities or unbound role guesses.
+    if washer is not None and all(
+            d["app"]["w"].get(k) in refs and
+            washer.entities_for(k)==(refs[d["app"]["w"][k]],)
+            for k in ("power","phase","cycle","mode")):
+        for role in ("hh","mm"):
+            matches=washer.entities_for(role)
+            if len(matches)!=1:
+                continue
+            ref=matches[0]
+            if ref.attribute is not None or not ref.entity_id.startswith("sensor."):
+                continue
+            if any(existing.identity==ref.identity for existing in refs.values()) or ref.entity_id in refs:
+                continue
+            remaining[role]=ref.entity_id
+            refs[ref.entity_id]=ref
+        if set(remaining)!={"hh","mm"}:
+            remaining={}
+    selected=Bindings(d,MappingProxyType(refs))
+    r=await read(reader,selected,[*ids,*remaining.values()],attrs=ATTRS|{"temperature"})
+    return Evaluation(summary.overview(d,r,remaining),r)

@@ -34,11 +34,11 @@ class Readings:
         row=self.rows.get(eid)
         return row.attributes.get(key) if row is not None else None
 
-async def read(reader,bindings,ids):
+async def read(reader,bindings,ids,*,attrs=ATTRS):
     ids=tuple(dict.fromkeys(e for e in ids if e is not None))
     refs=tuple(bindings.refs[e] for e in ids)
     selected=getattr(reader,"async_read_selected",None)
-    rows=await selected(refs,ATTRS) if callable(selected) else await reader.async_read_many(refs)
+    rows=await selected(refs,attrs) if callable(selected) else await reader.async_read_many(refs)
     if type(rows) is not tuple or len(rows)!=len(refs):
         raise ValueError("Misaligned Home snapshot")
     for ref,row in zip(refs,rows):
