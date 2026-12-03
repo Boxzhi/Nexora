@@ -623,3 +623,19 @@ fresh re-add, byte-identical protected files. HA native Store behavior
 was source-reviewed, not exercised in a running HA. If removal I/O
 fails, propagate the exception; no claim that HA itself retries.
 No storage schema or provider computation changes. Full CI pending.
+
+
+### Phase 6C acceptance and 6D continuous lifecycle regression
+
+CI #47028806916 completed successfully at 9e6cd17: 786 Python
+tests, JS syntax and regression, HACS and Hassfest all passed.
+Phase 6D adds a single continuous integration-hook test with a temporary
+directory and HA boundary doubles. It loads the schema-1 83-group snapshot,
+cycles setup/unload (reload and disable/re-enable boundaries), checks
+agent/editor generation isolation, preserves exact persisted bytes and
+settings, injects a removal I/O failure, explicitly retries removal in the
+harness, re-adds under a new entry ID with empty options and bindings,
+then explicitly saves a reviewed binding and reloads it. External files
+and another entry remain byte-identical. No production code or storage
+schema change. This is not a running HA lifecycle test and does not
+assert automatic retry by HA. Full CI pending before phase 7.

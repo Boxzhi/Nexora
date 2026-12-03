@@ -797,3 +797,202 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual({path:path.read_bytes() for path in protected},protected)
                 await provider_editor.async_release_editor(hass,"readded")
         print("RC1_REMOVE_MATRIX=exact private key; missing/corrupt store; stale editor rejected; fresh readd; protected files unchanged")
+
+
+    async def test_rc1_continuous_entry_lifecycle_with_real_editor_and_store_key(self):
+        """One entry, real integration hooks, isolated HA boundary doubles."""
+        from copy import deepcopy
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from nexora_menu_test.core.bindings import BindingDisposition,BindingOrigin
+        from nexora_menu_test.discovery import provider_editor,scanner
+        from nexora_menu_test.discovery.storage import encode,decode
+        a,conv,it,module=load_independent()
+        name="nexora_menu_test.rc1_continuous_lifecycle"
+        spec=importlib.util.spec_from_file_location(name,BASE/"__init__.py")
+        integration=importlib.util.module_from_spec(spec)
+        integration.__package__="nexora_menu_test"
+        ha=ModuleType("homeassistant")
+        components=ModuleType("homeassistant.components")
+        components.conversation=conv
+        exceptions=ModuleType("homeassistant.exceptions")
+        exceptions.ConfigEntryError=type("ConfigEntryError",(Exception,),{})
+        exceptions.ConfigEntryNotReady=type("ConfigEntryNotReady",(Exception,),{})
+        core=ModuleType("homeassistant.core")
+        core.CoreState=NS(starting="starting",running="running")
+        helpers=ModuleType("homeassistant.helpers")
+        store_module=ModuleType("homeassistant.helpers.storage")
+        installed={}
+        conv.async_set_agent=lambda hass,e,agent:installed.update({e.entry_id:agent})
+        conv.async_get_agent=lambda hass,eid:installed.get(eid)
+        conv.async_unset_agent=lambda hass,e:installed.pop(e.entry_id,None)
+        conv.async_converse=AsyncMock(side_effect=AssertionError("Unexpected fallback"))
+        entries={}
+        events=[]
+        fail_remove=False
+        cid="lights.living_ceiling"
+        light=next(b for b in self.snapshot.bindings if b.target.id=="native:"+cid)
+        saved=BindingSnapshot(17,tuple(replace(b,name="测试灯具") if b==light else b
+            for b in self.snapshot.bindings)+(group("home.family.爷爷",{},
+            disposition=BindingDisposition.EXCLUDED),))
+        self.assertEqual(len(saved.bindings),83)
+
+        def entry(eid,options):
+            e=NS(entry_id=eid,domain="nexora",data={**SET,"fallback_agent":"fallback"},
+                 options=deepcopy(options),async_on_unload=lambda cb:None,
+                 add_update_listener=lambda cb:(lambda:None))
+            entries[eid]=e
+            return e
+
+        async def job(fn,*args):
+            return fn(*args)
+
+        async def ask(agent,query):
+            u=NS(text=query,conversation_id="lifecycle",context=NS(user_id=None),
+                 device_id=None,satellite_id=None,language="zh-CN",extra_system_prompt=None)
+            return (await agent.async_process(u)).response
+
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            directory=root/".storage"
+            directory.mkdir()
+            (root/"sgcc").mkdir()
+            protected={root/"sgcc"/"sgcc_usage.db":b"external SGCC",
+                       root/"home-assistant_v2.db":b"external Recorder",
+                       root/"configuration.yaml":b"user YAML",
+                       directory/"nexora.bindings.other":b"other entry",
+                       directory/"other.integration":b"other integration"}
+            for path,data in protected.items():
+                path.write_bytes(data)
+
+            class Store:
+                def __init__(self,hass,version,key,*,private,atomic_writes):
+                    if version!=1 or not private or not atomic_writes:
+                        raise AssertionError("Unexpected Store contract")
+                    self.key=key
+                    self.path=directory/key
+
+                async def async_load(self):
+                    return json.loads(self.path.read_text(encoding="utf-8")) if self.path.exists() else None
+
+                async def async_save(self,data):
+                    events.append(("save",self.key))
+                    self.path.write_text(json.dumps(data,ensure_ascii=False),encoding="utf-8")
+
+                async def async_remove(self):
+                    events.append(("remove",self.key))
+                    if fail_remove:
+                        raise OSError("Injected removal failure")
+                    self.path.unlink(missing_ok=True)
+
+            store_module.Store=Store
+            hass=NS(data={},state="running",config=NS(config_dir=tmp,time_zone="UTC",
+                    path=lambda *_:self.fail("Legacy YAML accessed")),
+                    config_entries=NS(async_get_entry=entries.get,
+                    async_update_entry=lambda *a,**kw:self.fail("Unexpected config rewrite")),
+                    async_add_executor_job=job)
+            old=entry("existing",self.options)
+            old_path=directory/"nexora.bindings.existing"
+            old_path.write_text(json.dumps(encode(saved),ensure_ascii=False),encoding="utf-8")
+            original_bytes=old_path.read_bytes()
+            original_config=deepcopy((old.data,old.options))
+            with patch.dict(sys.modules,{"homeassistant":ha,"homeassistant.components":components,
+                    "homeassistant.exceptions":exceptions,"homeassistant.core":core,
+                    "homeassistant.helpers":helpers,"homeassistant.helpers.storage":store_module,
+                    "nexora_menu_test.agent":a,"nexora_menu_test.independent_agent":module,name:integration}), \
+                    patch.object(scanner,"async_scan",return_value=self.inventory):
+                spec.loader.exec_module(integration)
+
+                async def setup(e):
+                    self.assertTrue(await integration.async_setup_entry(hass,e))
+                    agent=installed[e.entry_id]
+                    agent.clock=lambda:NOW
+                    agent.reader_factory=lambda _:self.reader
+                    return agent
+
+                # Load existing schema-1 decisions, reload, then disable/re-enable.
+                retired=[]
+                for _ in range(3):
+                    agent=await setup(old)
+                    editor=agent.runtime.editor
+                    view=await editor.async_open()
+                    self.assertEqual(view.snapshot,saved)
+                    self.assertEqual(len(agent.menu.capabilities),443)
+                    self.assertEqual(len(agent.menu.scenes),150)
+                    for former,former_editor,former_view in retired:
+                        self.assertIsNot(agent,former)
+                        self.assertIsNot(editor,former_editor)
+                        with self.assertRaises(ValueError):
+                            await editor.async_clear(former_view,cid)
+                    self.assertFalse(agent.menu.sessions)
+                    self.assertFalse(agent.performance_snapshot()["stages"])
+                    response=await ask(agent,"help")
+                    self.assertTrue(response.speech)
+                    self.assertTrue(await integration.async_unload_entry(hass,old))
+                    self.assertTrue(agent.runtime.closed)
+                    self.assertTrue(editor._closed)
+                    self.assertFalse(agent.menu.sessions)
+                    self.assertFalse(agent.menu.followups.contexts)
+                    self.assertFalse(agent.ai_sessions.sessions)
+                    self.assertNotIn(old.entry_id,installed)
+                    self.assertNotIn(old.entry_id,hass.data["nexora_provider_editors"])
+                    self.assertIn("查询配置已更新", (await ask(agent,"help")).speech)
+                    with self.assertRaises(RuntimeError):
+                        await editor.async_clear(view,cid)
+                    self.assertEqual(old_path.read_bytes(),original_bytes)
+                    self.assertEqual((old.data,old.options),original_config)
+                    self.assertEqual(events,[])
+                    retired.append((agent,editor,view))
+
+                # HA removes the registry entry first. An I/O failure must not
+                # report success or allow the removed editor to recreate data.
+                stale=provider_editor.get_editor(hass,old.entry_id)
+                stale_view=await stale.async_open()
+                entries.pop(old.entry_id)
+                fail_remove=True
+                with self.assertRaises(OSError):
+                    await integration.async_remove_entry(hass,old)
+                self.assertTrue(stale._closed)
+                self.assertEqual(old_path.read_bytes(),original_bytes)
+                with self.assertRaises(ValueError):
+                    provider_editor.get_editor(hass,old.entry_id)
+                with self.assertRaises(RuntimeError):
+                    await stale.async_clear(stale_view,cid)
+                fail_remove=False
+                # Explicit retry in the harness, not a claim of HA auto-retry.
+                await integration.async_remove_entry(hass,old)
+                self.assertFalse(old_path.exists())
+
+                # New entry does not inherit settings or decisions. Discovery
+                # is read-only until a new explicit, reviewed binding is saved.
+                new=entry("readded",{})
+                new_path=directory/"nexora.bindings.readded"
+                agent=await setup(new)
+                editor=agent.runtime.editor
+                fresh=await editor.async_open()
+                self.assertEqual(fresh.snapshot,BindingSnapshot(0))
+                session=await agent.runtime.session(NOW)
+                self.assertTrue(all(v.status=="hidden" for v in session.assessments.values()))
+                self.assertFalse(new_path.exists())
+                self.assertEqual(new.options,{})
+                with self.assertRaises(ValueError):
+                    await editor.async_clear(stale_view,cid)
+                chosen=replace(light,origin=BindingOrigin.MANUAL)
+                committed=await editor.async_save(fresh,chosen)
+                self.assertEqual(committed.revision,1)
+                self.assertEqual(len(committed.bindings),1)
+                self.assertEqual(decode(json.loads(new_path.read_text())),committed)
+                new_bytes=new_path.read_bytes()
+                self.assertTrue(await integration.async_unload_entry(hass,new))
+                again=await setup(new)
+                self.assertEqual((await again.runtime.editor.async_open()).snapshot,committed)
+                self.assertEqual(new_path.read_bytes(),new_bytes)
+                self.assertFalse(old_path.exists())
+                self.assertTrue(await integration.async_unload_entry(hass,new))
+                self.assertFalse(installed)
+                self.assertFalse(hass.data["nexora_provider_editors"])
+                self.assertEqual(events,[("remove","nexora.bindings.existing"),
+                    ("remove","nexora.bindings.existing"),("save","nexora.bindings.readded")])
+                self.assertEqual({path:path.read_bytes() for path in protected},protected)
+        conv.async_converse.assert_not_awaited()
+        print("RC1_CONTINUOUS_LIFECYCLE=load/reload/disable/enable/remove failure/retry/readd/explicit bind/reload; protected bytes unchanged")
