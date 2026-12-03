@@ -736,3 +736,21 @@ both historical probes reject it before any conversation. Do not weaken
 version enforcement or change the runtime. The JS suite grows from
 16 to 18 tests. Require successful full CI before phase 8B, where the
 dedicated RC.1 live probes and their own exact manifest gates are added.
+
+### Phase 8A acceptance and phase 8B RC.1 live probes
+
+CI #47043339592 passed at 6b0d01c: 787 Python, 18 JS, HACS/Hassfest.
+Add independent rc1_full_probe.js and rc1_followup_probe.js; retain all
+historical scripts/tests byte-identical. Both require exact installed
+RC.1 before conversation. Full traversal covers all four visible modules,
+ordered capability IDs and parameter parity, strict local navigation/
+prompt/exit evidence, fail-fast route errors, and the existing four
+historical aliases and data-quality classification. The follow-up
+probe retains 29 default cases and optional AI, validates cleanup and
+exact result count; manual source values remain independent. Add seven
+browser-VM regression tests (25 JS total) and explicit workflow syntax/
+test steps. Add the Chinese live acceptance guide with upgrade, manual
+value/visibility review, RC-specific changes and actual transport checks.
+No production code or manifest changes, no main, tag or release changes.
+Full CI pending; no running HA was used. Do not treat visible-scene
+traversal as exhaustive live atomic capability or alias coverage.
