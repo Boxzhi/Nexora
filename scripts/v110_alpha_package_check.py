@@ -14,7 +14,7 @@ import tarfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "custom_components/nexora/"
-VERSION = "1.1.0-rc.1"
+VERSION = "1.1.0-rc.2"
 MIN_HA = "2026.11.3"
 CATALOGS = {"utility": 136, "lights": 144, "appliance": 78, "home": 85}
 EXTENSIONS = {"py":103,"png":2,"json":9}
@@ -23,6 +23,7 @@ DOCS = (
     "README.md", "README.zh-CN.md", "CHANGELOG.md",
     "docs/v1.1.0-development.zh-CN.md", "docs/v1.1.0-rc.1-acceptance.md",
     "docs/v1.1.0-rc.1-release-notes.zh-CN.md", "docs/v1.1.0-rc.1-release-notes.md",
+    "docs/v1.1.0-rc.2-release-notes.zh-CN.md", "docs/v1.1.0-rc.2-release-notes.md", "docs/v1.1.0-rc.2-acceptance.md",
     "docs/rc1-user-guide.md", "docs/rc1-user-guide.zh-CN.md",
     "docs/user-guide.md", "docs/user-guide.zh-CN.md",
     "docs/v1.0.0-release-audit.zh-CN.md",
@@ -178,6 +179,8 @@ def main():
                 f"RC.6 historical probe version changed: {p}")
     probe=files["scripts/v110_openings_probe.js"].decode("utf-8")
     require(all(s in probe for s in ("\x271.1.0-rc.1\x27","manifest/get","version_verified","conversation/process","manual_value_review_required")),"Missing v1.1.0 live probe gates")
+    probe2=files["scripts/v110_rc2_openings_probe.js"].decode("utf-8")
+    require(all(s in probe2 for s in ("\x271.1.0-rc.2\x27","manifest/get","version_verified","conversation/process","manual_value_review_required")),"Missing RC.2 live probe gates")
     baseline = "4a19a8fec6215e18f141fc49f77df45bfc4b4184"
     git("merge-base", "--is-ancestor", baseline, "HEAD")
     previous = json.loads(git("show", baseline+":"+PREFIX+"manifest.json"))

@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.1.0-rc.2 — development candidate
+
+- 修复实机两类开合管理入口原始名称校验异常、缺失绑定默认选择及迁移马桶盖重复菜单。
+- 改用 HA 设备注册表公开集合迭代 API，避免 2027.9 弃用。
+- 保留原绑定及历史数据源，新增版本化实机复验。
+
+[发布说明](docs/v1.1.0-rc.2-release-notes.zh-CN.md) · [实机验收](docs/v1.1.0-rc.2-acceptance.md)
+
 ## v1.1.0-rc.1 — development candidate
 
 - 动态窗帘与开合传感器管理、用途及状态映射、动态菜单和 Native 查询。

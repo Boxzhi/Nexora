@@ -65,3 +65,30 @@ class ScannerTests(unittest.TestCase):
     def test_duplicate_registry_identity_rejected(self):
         with self.assertRaises(ValueError):
             scan((ent(),ent("light.other",id="reg-light.test")),(dev(),),AREAS,())
+
+
+class ScannerRegistryApiTests(unittest.TestCase):
+    def test_device_collection_iterates_entries_without_mapping(self):
+        from types import ModuleType
+        from unittest.mock import patch
+        import sys
+        from nexora_menu_test.discovery.scanner import async_scan
+
+        class Devices:
+            def __iter__(self):
+                return iter((dev(),))
+            def values(self):
+                raise AssertionError("Deprecated device registry mapping API")
+
+        ha=ModuleType("homeassistant")
+        helpers=ModuleType("homeassistant.helpers")
+        helpers.entity_registry=NS(async_get=lambda _:NS(entities={"light.test":ent()}))
+        helpers.device_registry=NS(async_get=lambda _:NS(devices=Devices()))
+        helpers.area_registry=NS(async_get=lambda _:NS(areas={a.id:a for a in AREAS}))
+        ha.helpers=helpers
+        hass=NS(states=NS(async_all=lambda:[state()]))
+        with patch.dict(sys.modules,{"homeassistant":ha,"homeassistant.helpers":helpers}):
+            inventory=async_scan(hass)
+        self.assertEqual(len(inventory.devices),1)
+        self.assertEqual(inventory.entities[0].area_id,"a")
+        self.assertTrue(inventory.entities[0].available)

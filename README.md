@@ -4,7 +4,7 @@ A local, read-only household query and conversation engine for Home Assistant.
 
 [简体中文](README.zh-CN.md) · [Releases](https://github.com/Boxzhi/Nexora/releases) · [Changelog](CHANGELOG.md) · [User guide](docs/user-guide.md) · [Release notes](docs/v1.0.0-release-notes.md) · [Live acceptance](docs/v1.0.0-release-acceptance.md)
 
-> **v1.1.0-rc.1 — development candidate.** [Release notes](docs/v1.1.0-rc.1-release-notes.md) · [Live acceptance](docs/v1.1.0-rc.1-acceptance.md). The v1.0.0 stable release remains unchanged. Minimum HA Core 2026.11.3. Install only when the corresponding release is published on GitHub Releases; development branches are not published builds.
+> **v1.1.0-rc.2 — development candidate.** [Release notes](docs/v1.1.0-rc.2-release-notes.md) · [Live acceptance](docs/v1.1.0-rc.2-acceptance.md). The v1.0.0 stable release remains unchanged. Minimum HA Core 2026.11.3. Install only when the corresponding release is published on GitHub Releases; development branches are not published builds.
 
 
 [RC.6 release notes (Chinese)](docs/rc6-release-notes.zh-CN.md) · [RC.6 live acceptance](docs/rc6-release-acceptance.md)

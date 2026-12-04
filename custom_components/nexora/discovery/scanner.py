@@ -108,5 +108,5 @@ def scan(entity_entries,device_entries,area_entries,states):
 def async_scan(hass):
     """Synchronous snapshot called in HA's event loop; no network or service I/O."""
     from homeassistant.helpers import entity_registry as er, device_registry as dr, area_registry as ar
-    return scan(er.async_get(hass).entities.values(),dr.async_get(hass).devices.values(),
+    return scan(er.async_get(hass).entities.values(),dr.async_get(hass).devices,
                 ar.async_get(hass).areas.values(),hass.states.async_all())
