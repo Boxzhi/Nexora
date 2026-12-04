@@ -582,7 +582,7 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
             ("scene.home.family",("已连接（1人）：爸爸","状态未知（1人）：妈妈","未配置（2人）：爷爷、奶奶","以上为家庭 Wi-Fi 连接状态")),
             ("scene.home.battery.all",("门锁主电池：0%","门锁猫眼电池：数据不可用",COVERAGE_NOTE)),
             ("scene.home.safety.water_all_all",("厨房：检测到浸水","阳台：状态无法确认",COVERAGE_NOTE)),
-            ("scene.home.access.curtains",("主卧窗帘：关闭","设备报告开合位置0%")),
+            ("scene.home.access.curtains",("主卧窗帘：已关闭",)),
             ("scene.appliance.washer.progress",("已关机",)),
             ("scene.appliance.purifier.filter_health",("PPC滤芯剩余0%","RO滤芯剩余数据不可用","建议更换","寿命数据不可用")),
         )
@@ -595,6 +595,29 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
                 if sid=="scene.appliance.washer.progress":
                     self.assertEqual({c["id"] for c in trace["capabilities"] if c["status"]=="completed"},
                                      {"appliance.washer.status","appliance.washer.power"})
+        # v1.1.0: the aggregate remains a status query with one bound device.
+        # Exact replies on both routes must keep meaningful data, but omit
+        # redundant endpoints and generic position-source wording.
+        out,trace=await scene("scene.home.access.curtains")
+        self.assertEqual(out,"全屋窗帘状态\n\n主卧窗帘：已关闭")
+        for raw,position,expected,explicit in (
+            ("closed",0,"已关闭","已关闭（0%）"),
+            ("open",100,"已打开","已打开（100%）"),
+            ("open",65,"已打开（65%）","已打开（65%）"),
+            ("opening",35,"正在打开（35%）","正在打开（35%）"),
+            ("open",0,"已打开（位置0%，状态与位置不一致）","已打开（位置0%，状态与位置不一致）"),
+        ):
+            put("home.curtain.主卧","cover",raw,current_position=position)
+            await ask("exit","curtain-check")
+            for query,label,capability in (
+                ("主卧窗帘状态",expected,"curtain_master"),
+                ("主卧窗帘开合百分比",explicit,"curtain_pos_master"),
+            ):
+                text,trace=await ask(query,"curtain-check")
+                self.assertEqual(text,"主卧窗帘："+label,(query,text))
+                self.assertEqual(trace["route"],"native")
+                self.assertEqual(trace["capabilities"],[{"id":"home.access.curtains."+capability,"status":"completed"}])
+        put("home.curtain.主卧","cover","closed",current_position=0)
         # Inject a failure at a single registered execution boundary,
         # not in the formatter. Preserve the successful sibling reply.
         original=self.runtime.execute
