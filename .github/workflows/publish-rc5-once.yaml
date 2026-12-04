@@ -1,0 +1,63 @@
+name: Publish verified Nexora RC.5
+on:
+  push:
+    branches:
+      - release/rc5-publish
+    paths:
+      - .github/workflows/publish-rc5-once.yaml
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: nexora-rc5-publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'Boxzhi/Nexora'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: Boxzhi/Nexora
+      TARGET: 80fc435dd4b179ae0dd702e5194dfc0776f5e6fc
+      TAG: v1.0.0-rc.5
+    steps:
+      - name: Verify frozen candidate and successful validation
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$GH_REPO/actions/runs/47259235481 --jq '.head_sha')" = "$TARGET"
+          test "$(gh api repos/$GH_REPO/actions/runs/47259235481 --jq '.conclusion')" = success
+          test "$(gh api repos/$GH_REPO/actions/runs/47259235481 --jq '.status')" = completed
+          test "$(gh api repos/$GH_REPO/git/ref/heads/dev/v1.0.0-rc.5 --jq '.object.sha')" = "$TARGET"
+          test "$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq 'length')" = 0
+      - name: Create pre-release from verified commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/rc5-notes.md" <<'NOTES'
+          ## 功能修正
+
+          - 全屋概况统一使用「入户门状态」，保留历史事件与当前状态的边界。
+          - 适配 SGCC v1.0.3，优先读取有效账户采集时间 last_fetched_at，异常时使用原兜底。
+          - 支持窗帘自定义名称展示及自然语言查询，保持房间角色和实体绑定。
+          - 马桶盖新增可选开合事件绑定，优先有效事件（1=已打开，2=已合上），接触状态兜底；双源无效则状态未知。
+          - 全屋概况与独立马桶盖查询统一状态解析及文案。
+
+          ## 回归验证
+
+          - Python 859/859、JavaScript 66/66、Native 441/441。
+          - 数字菜单及自然语言场景 149/149；HACS、Hassfest、发布包完整性审计全部通过。
+          - 保留 443 项注册能力、150 个设计场景、83 个角色组及 Schema 1，不新增运行依赖、数据库或后台轮询。
+          - 固定提交：80fc435dd4b179ae0dd702e5194dfc0776f5e6fc
+          - 最低 HA Core：2026.11.3。通过 HACS 自定义仓库选择此预发行版本，安装后重启并完成实机验收。
+
+          [完整 CI](https://github.com/Boxzhi/Nexora/actions/runs/47259235481) · [发布说明](https://github.com/Boxzhi/Nexora/blob/80fc435dd4b179ae0dd702e5194dfc0776f5e6fc/docs/rc5-release-notes.zh-CN.md) · [实机验收](https://github.com/Boxzhi/Nexora/blob/80fc435dd4b179ae0dd702e5194dfc0776f5e6fc/docs/rc5-release-acceptance.md)
+          NOTES
+          gh release create "$TAG" --target "$TARGET" --title "Nexora $TAG" --notes-file "$RUNNER_TEMP/rc5-notes.md" --prerelease --latest=false
+      - name: Verify release and tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$GH_REPO/git/ref/tags/$TAG --jq '.object.sha')" = "$TARGET"
+          gh release view "$TAG" --json tagName,isPrerelease,isDraft,url,targetCommitish
