@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.1.0-rc.3 — development candidate
+
+- 精准筛选窗帘及开合传感器候选，排除晾衣机、成对旧窗帘实体和无关传感器。
+- 保留已确认绑定、排除决定、独立窗帘通道及非标准开合语义。
+- 增加真实设备元数据形状回归及版本化实机复验。
+
+[发布说明](docs/v1.1.0-rc.3-release-notes.zh-CN.md) · [实机验收](docs/v1.1.0-rc.3-acceptance.md)
+
 ## v1.1.0-rc.2 — development candidate
 
 - 修复实机两类开合管理入口原始名称校验异常、缺失绑定默认选择及迁移马桶盖重复菜单。
