@@ -659,6 +659,13 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
         saved=BindingSnapshot(17,bs)
         self.assertEqual(len(saved.bindings),83)
         raw=encode(saved)
+        from nexora_menu_test.discovery.openings import plan_opening_migration,is_opening_binding
+        migrated=plan_opening_migration(saved)
+        self.assertEqual(migrated.revision,18)
+        self.assertEqual(len(migrated.bindings),83)
+        self.assertEqual(sum(is_opening_binding(b) for b in migrated.bindings),4)
+        self.assertEqual(tuple(b for b in migrated.bindings if not is_opening_binding(b)),
+                         tuple(b for b in saved.bindings if not b.target.id.startswith("native:home.curtain.") and b.target.id!="native:home.lid"))
         backends={"beta2":Backend(deepcopy(raw)),"fresh":Backend(),"invalid":Backend()}
         for backend in backends.values():
             backend.async_load=AsyncMock(wraps=backend.async_load)
@@ -731,7 +738,7 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
                     self.assertFalse(agent.runtime.config.electricity)
                     self.assertFalse(agent.runtime.config.gas)
                 else:
-                    self.assertEqual(agent.runtime.editor.storage.snapshot,saved)
+                    self.assertEqual(agent.runtime.editor.storage.snapshot,migrated)
                     self.assertEqual(agent.runtime.config,config_from_options(self.options))
                     self.assertEqual(session.assessments["home.family.person_grandfather"].status,"hidden")
                     self.assertEqual(session.assessments["lights.fixtures.living_ceiling.single_state"].status,"visible")
@@ -764,7 +771,7 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
                     self.assertIsNot(enabled.runtime.editor,old_editor)
                     self.assertFalse(enabled.performance_snapshot()["stages"])
                     self.assertFalse(enabled.menu.sessions)
-                    self.assertEqual((await enabled.runtime.editor.async_open()).snapshot,saved)
+                    self.assertEqual((await enabled.runtime.editor.async_open()).snapshot,migrated)
                     with self.assertRaises(ValueError):
                         await enabled.runtime.editor.async_clear(old_view,"lights.living_ceiling")
                     # Exercise the registered configuration-update listener
@@ -779,21 +786,21 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
                     reloaded=installed[e.entry_id]
                     self.assertTrue(enabled.runtime.closed)
                     self.assertIsNot(reloaded.runtime.editor,enabled.runtime.editor)
-                    self.assertEqual((await reloaded.runtime.editor.async_open()).snapshot,saved)
+                    self.assertEqual((await reloaded.runtime.editor.async_open()).snapshot,migrated)
                     self.assertFalse(reloaded.performance_snapshot()["stages"])
                     await integration.async_unload_entry(hass,e)
             self.assertFalse(hass.data["nexora_provider_editors"])
             self.assertFalse(installed)
         self.assertEqual([eid for eid,_ in listeners],["fresh","beta2","beta2","beta2"])
-        self.assertEqual(backends["beta2"].data,raw)
+        self.assertEqual(backends["beta2"].data,encode(migrated))
         self.assertIsNone(backends["fresh"].data)
         self.assertIsNone(backends["invalid"].data)
-        self.assertTrue(all(b.writes==0 for b in backends.values()))
+        self.assertEqual({k:b.writes for k,b in backends.items()},{"beta2":1,"fresh":0,"invalid":0})
         backends["invalid"].async_load.assert_not_awaited()
         for e in (beta,fresh,invalid):
             self.assertEqual((e.data,e.options),original[e.entry_id])
         conv.async_converse.assert_not_awaited()
-        print("RC1_ENTRY_SETUP_MATRIX=fresh, Beta.2-shaped 83 groups, invalid source options; zero writes")
+        print("RC1_ENTRY_SETUP_MATRIX=fresh, Beta.2-shaped 83 groups, invalid source options; one migration, zero other writes")
 
     async def test_rc1_permanent_remove_only_own_store_and_readd_is_empty(self):
         from tempfile import TemporaryDirectory
@@ -939,6 +946,9 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
             for b in self.snapshot.bindings)+(group("home.family.爷爷",{},
             disposition=BindingDisposition.EXCLUDED),))
         self.assertEqual(len(saved.bindings),83)
+        from nexora_menu_test.discovery.openings import plan_opening_migration
+        migrated=plan_opening_migration(saved)
+        self.assertEqual(migrated.revision,18)
 
         def entry(eid,options):
             e=NS(entry_id=eid,domain="nexora",data={**SET,"fallback_agent":"fallback"},
@@ -1015,11 +1025,15 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
 
                 # Load existing schema-1 decisions, reload, then disable/re-enable.
                 retired=[]
-                for _ in range(3):
+                for cycle in range(3):
                     agent=await setup(old)
                     editor=agent.runtime.editor
                     view=await editor.async_open()
-                    self.assertEqual(view.snapshot,saved)
+                    self.assertEqual(view.snapshot,migrated)
+                    self.assertEqual(decode(json.loads(old_path.read_text())),migrated)
+                    if cycle==0:
+                        self.assertNotEqual(old_path.read_bytes(),original_bytes)
+                        migrated_bytes=old_path.read_bytes()
                     self.assertEqual(len(agent.menu.capabilities),443)
                     self.assertEqual(len(agent.menu.scenes),150)
                     for former,former_editor,former_view in retired:
@@ -1042,9 +1056,9 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
                     self.assertIn("查询配置已更新", (await ask(agent,"help")).speech)
                     with self.assertRaises(RuntimeError):
                         await editor.async_clear(view,cid)
-                    self.assertEqual(old_path.read_bytes(),original_bytes)
+                    self.assertEqual(old_path.read_bytes(),migrated_bytes)
                     self.assertEqual((old.data,old.options),original_config)
-                    self.assertEqual(events,[])
+                    self.assertEqual(events,[("save","nexora.bindings.existing")])
                     retired.append((agent,editor,view))
 
                 # HA removes the registry entry first. An I/O failure must not
@@ -1056,7 +1070,7 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
                 with self.assertRaises(OSError):
                     await integration.async_remove_entry(hass,old)
                 self.assertTrue(stale._closed)
-                self.assertEqual(old_path.read_bytes(),original_bytes)
+                self.assertEqual(old_path.read_bytes(),migrated_bytes)
                 with self.assertRaises(ValueError):
                     provider_editor.get_editor(hass,old.entry_id)
                 with self.assertRaises(RuntimeError):
@@ -1094,7 +1108,7 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(await integration.async_unload_entry(hass,new))
                 self.assertFalse(installed)
                 self.assertFalse(hass.data["nexora_provider_editors"])
-                self.assertEqual(events,[("remove","nexora.bindings.existing"),
+                self.assertEqual(events,[("save","nexora.bindings.existing"),("remove","nexora.bindings.existing"),
                     ("remove","nexora.bindings.existing"),("save","nexora.bindings.readded")])
                 self.assertEqual({path:path.read_bytes() for path in protected},protected)
         conv.async_converse.assert_not_awaited()
