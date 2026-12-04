@@ -7,6 +7,7 @@ import asyncio
 from ..core.bindings import (BindingSnapshot, DeviceBinding, RoleBinding, EntityRef,
                              BindingOrigin, BindingDisposition)
 from ..core.targets import TargetRef, TargetKind, identifier
+from .openings import validate_opening_snapshot
 
 SCHEMA=1
 MAX_BINDINGS=5000
@@ -24,6 +25,7 @@ def _list(value,limit):
 def encode(snapshot):
     if not isinstance(snapshot,BindingSnapshot) or len(snapshot.bindings)>MAX_BINDINGS:
         raise ValueError("Invalid snapshot")
+    validate_opening_snapshot(snapshot)
     return {"schema":SCHEMA,"revision":snapshot.revision,"bindings":[
         {"target":{"kind":b.target.kind.value,"id":b.target.id},"kind":b.kind,
          "name":b.name,"adapter_id":b.adapter_id,"origin":b.origin.value,
@@ -55,7 +57,7 @@ def decode(value):
             BindingDisposition(b["disposition"]),b["device_id"],b["area_id"],options,
             tuple(EntityRef(**_fields(e,"entity_id registry_id attribute"))
                 for e in _list(b["excluded_refs"],512))))
-    return BindingSnapshot(data["revision"],tuple(result))
+    return validate_opening_snapshot(BindingSnapshot(data["revision"],tuple(result)))
 
 class BindingStorage:
     """Serialize updates; require a fresh read after ambiguous I/O."""

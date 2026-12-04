@@ -1,8 +1,9 @@
 """Read-only opening candidates; purpose is never confirmed by discovery."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from hashlib import sha256
-from ..core.bindings import EntityRef
+from ..core.bindings import (EntityRef, DeviceBinding, RoleBinding, BindingSnapshot,
+                             BindingOrigin, BindingDisposition)
 from ..core.targets import TargetKind, TargetRef, identifier
 from .scanner import Inventory
 
@@ -120,3 +121,174 @@ def validate_unique(candidates):
         if candidate.ref.identity in identities:
             raise ValueError("Duplicate opening entity")
         identities.add(candidate.ref.identity)
+
+
+_DYNAMIC_ADAPTER = "native.opening"
+_LEGACY_CURTAINS = frozenset("home.curtain."+n for n in ("主卧","次卧","客餐厅"))
+_LEGACY_LID = "home.lid"
+_PURPOSE_OPTIONS = frozenset(("purpose","open_value","closed_value","custom_purpose"))
+_COMMON_OPTIONS = frozenset(("include_overview","include_safety","legacy_target","event_strategy"))
+
+def is_opening_binding(binding):
+    return (binding.target.id.startswith("opening:") or
+            binding.adapter_id == _DYNAMIC_ADAPTER or
+            binding.kind.startswith("opening."))
+
+def opening_binding(candidate, *, name=None, semantics=None, origin=BindingOrigin.CONFIRMED,
+                    include_overview=True, include_safety=False):
+    """Build an explicit decision, never called merely by discovery."""
+    if not isinstance(candidate, OpeningCandidate) or origin not in (BindingOrigin.CONFIRMED, BindingOrigin.MANUAL):
+        raise ValueError("Explicit opening decision required")
+    if type(include_overview) is not bool or type(include_safety) is not bool:
+        raise ValueError("Invalid opening flags")
+    options = {"include_overview":include_overview,"include_safety":include_safety}
+    role = "cover" if candidate.kind == OpeningKind.CURTAIN else "contact"
+    if candidate.kind == OpeningKind.CONTACT:
+        if not isinstance(semantics, ContactSemantics):
+            raise ValueError("Explicit contact purpose and state mapping required")
+        options.update(purpose=semantics.purpose.value,open_value=semantics.open_value,
+                       closed_value=semantics.closed_value)
+        if semantics.custom_purpose is not None:
+            options["custom_purpose"]=semantics.custom_purpose
+    elif semantics is not None or include_safety:
+        raise ValueError("Invalid curtain semantics")
+    result=DeviceBinding(candidate.target,"opening."+candidate.kind.value,
+                         candidate.name if name is None else name,_DYNAMIC_ADAPTER,
+                         (RoleBinding(role,(candidate.ref,)),),origin,
+                         BindingDisposition.ACTIVE,candidate.device_id,candidate.area_id,
+                         tuple(options.items()))
+    return validate_opening_binding(result)
+
+def validate_opening_binding(binding):
+    """Validate persisted dynamic records before storage or execution."""
+    if not isinstance(binding, DeviceBinding) or binding.adapter_id != _DYNAMIC_ADAPTER:
+        raise ValueError("Invalid opening binding")
+    kind=OpeningKind(binding.kind.removeprefix("opening."))
+    if binding.kind!="opening."+kind.value or binding.target.kind!=TargetKind.DEVICE:
+        raise ValueError("Invalid opening identity")
+    if binding.origin not in (BindingOrigin.CONFIRMED,BindingOrigin.MANUAL):
+        raise ValueError("Unconfirmed opening binding")
+    options=dict(binding.options)
+    if set(options)-(_COMMON_OPTIONS|_PURPOSE_OPTIONS):
+        raise ValueError("Unknown opening option")
+    for key in ("include_overview","include_safety"):
+        if type(options.get(key)) is not bool:
+            raise ValueError("Invalid opening flags")
+    legacy=options.get("legacy_target")
+    if legacy is not None and legacy not in (_LEGACY_CURTAINS|{_LEGACY_LID}):
+        raise ValueError("Invalid legacy opening target")
+    if legacy is not None and ((kind==OpeningKind.CURTAIN)!=(legacy in _LEGACY_CURTAINS)):
+        raise ValueError("Legacy opening kind mismatch")
+    if kind==OpeningKind.CURTAIN:
+        if set(options)&_PURPOSE_OPTIONS or options["include_safety"] or "event_strategy" in options:
+            raise ValueError("Invalid curtain options")
+    else:
+        ContactSemantics(OpeningPurpose(options.get("purpose")),options.get("open_value"),
+                         options.get("closed_value"),options.get("custom_purpose"))
+    role="cover" if kind==OpeningKind.CURTAIN else "contact"
+    domains={"cover"} if kind==OpeningKind.CURTAIN else {"sensor","binary_sensor"}
+    if binding.disposition==BindingDisposition.EXCLUDED:
+        if len(binding.excluded_refs)!=1:
+            raise ValueError("Invalid opening exclusion")
+        ref=binding.excluded_refs[0]
+        if "event_strategy" in options:
+            raise ValueError("Excluded opening has event strategy")
+    elif binding.disposition==BindingDisposition.ACTIVE:
+        refs=binding.entities_for(role)
+        if len(refs)!=1:
+            raise ValueError("Invalid primary opening role")
+        ref=refs[0]
+        roles={r.role for r in binding.roles}
+        if roles not in ({role},{role,"lid_event"}):
+            raise ValueError("Unexpected opening role")
+        events=binding.entities_for("lid_event")
+        if events:
+            if (kind!=OpeningKind.CONTACT or legacy!=_LEGACY_LID or
+                options.get("purpose")!="lid" or options.get("event_strategy")!="legacy_lid" or
+                len(events)!=1 or not events[0].entity_id.startswith("event.") or events[0].attribute is not None):
+                raise ValueError("Invalid legacy lid event")
+        elif "event_strategy" in options:
+            raise ValueError("Missing legacy lid event")
+    else:
+        raise ValueError("Candidate cannot be persisted as opening decision")
+    if ref.entity_id.partition(".")[0] not in domains or binding.target!=target_for(kind,ref):
+        raise ValueError("Invalid opening entity identity")
+    return binding
+
+def validate_opening_snapshot(snapshot):
+    if not isinstance(snapshot, BindingSnapshot):
+        raise ValueError("Invalid opening snapshot")
+    claimed=set()
+    for b in snapshot.bindings:
+        if not is_opening_binding(b):
+            continue
+        validate_opening_binding(b)
+        refs=b.excluded_refs if b.disposition==BindingDisposition.EXCLUDED else tuple(
+            ref for role in b.roles for ref in role.entities)
+        for ref in refs:
+            if ref.identity in claimed:
+                raise ValueError("Duplicate opening source")
+            claimed.add(ref.identity)
+    return snapshot
+
+def plan_opening_migration(snapshot):
+    """Pure, idempotent replacement of confirmed v1.0.0 opening roles.
+
+    No writes or inventory inference. Empty exclusions and event-only lid
+    decisions remain legacy records so no configuration is silently lost.
+    Activation must wait for dynamic projection and query support.
+    """
+    validate_opening_snapshot(snapshot)
+    rows=[]
+    for b in snapshot.bindings:
+        cid=b.target.id.removeprefix("native:")
+        if b.target.id!="native:"+cid or cid not in (_LEGACY_CURTAINS|{_LEGACY_LID}):
+            rows.append(b)
+            continue
+        if (b.kind!="provider."+cid or b.adapter_id!="native.role" or
+            b.target.kind!=TargetKind.DEVICE or b.origin not in (BindingOrigin.CONFIRMED,BindingOrigin.MANUAL)):
+            raise ValueError("Invalid legacy opening identity")
+        kind=OpeningKind.CONTACT if cid==_LEGACY_LID else OpeningKind.CURTAIN
+        role="contact" if kind==OpeningKind.CONTACT else "cover"
+        legacy_options=dict(b.options)
+        if (kind==OpeningKind.CONTACT and (set(legacy_options)-{"invert_contact"} or
+                legacy_options.get("invert_contact",True) is not True)) or (kind==OpeningKind.CURTAIN and legacy_options):
+            raise ValueError("Unexpected legacy opening options")
+        if b.disposition==BindingDisposition.EXCLUDED:
+            rows.append(b)
+            continue
+        if b.disposition!=BindingDisposition.ACTIVE:
+            raise ValueError("Unexpected persisted legacy candidate")
+        refs=b.entities_for(role)
+        if not refs and kind==OpeningKind.CONTACT and b.entities_for("lid_event"):
+            rows.append(b)
+            continue
+        if len(refs)!=1:
+            raise ValueError("Invalid legacy opening primary role")
+        allowed={role,"lid_event"} if kind==OpeningKind.CONTACT else {role}
+        if {r.role for r in b.roles}-allowed:
+            raise ValueError("Unexpected legacy opening roles")
+        ref=refs[0]
+        candidate=OpeningCandidate(kind,ref,b.name,b.area_id,b.device_id,False)
+        semantics=ContactSemantics(OpeningPurpose.LID,"关着","开着") if kind==OpeningKind.CONTACT else None
+        migrated=opening_binding(candidate,semantics=semantics,origin=b.origin)
+        options=dict(migrated.options)
+        options["legacy_target"]=cid
+        if b.entities_for("lid_event"):
+            options["event_strategy"]="legacy_lid"
+        migrated=replace(migrated,roles=b.roles,options=tuple(options.items()))
+        rows.append(validate_opening_binding(migrated))
+    bindings=tuple(rows)
+    if bindings==snapshot.bindings:
+        return snapshot
+    return validate_opening_snapshot(BindingSnapshot(snapshot.revision+1,bindings))
+
+async def commit_opening_migration(storage, *, expected_revision):
+    """Explicit migration transaction; do not invoke during legacy startup."""
+    current=storage.snapshot
+    if type(expected_revision) is not int or current.revision!=expected_revision:
+        raise ValueError("Stale opening migration revision")
+    planned=plan_opening_migration(current)
+    if planned==current:
+        return current
+    return await storage.async_commit(planned,expected_revision=expected_revision)
