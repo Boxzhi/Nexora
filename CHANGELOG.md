@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.0.0-rc.5 — release candidate (pre-release)
+
+- 全屋概况统一为“入户门状态”，保留门锁状态与历史事件边界。
+- 适配 SGCC v1.0.3 的账户采集时间，优先有效的 last_fetched_at；无效时沿用原兜底，不将离线数据视为实时余额。
+- 窗帘采用已确认的自定义名称，查询别名与固定房间角色分离，冲突时澄清。
+- 马桶盖支持可选开合事件角色，优先有效事件（1 打开、2 合上），接触状态兜底；全屋概况与独立查询统一文案。
+- 保留 443 项注册能力、150 个设计场景、83 个角色组、Schema 1、只读边界及既有运行依赖。新增版本化实机验收脚本，实际数据需在 HA 核对。
+
+[发布说明](docs/rc5-release-notes.zh-CN.md) · [实机验收](docs/rc5-release-acceptance.md)
+
 ## v1.0.0-rc.4 — release candidate (pre-release)
 
 - 家庭成员优先绑定 HA Person，动态解析当前 Wi-Fi 追踪器，排除 GPS；直接追踪器绑定仍可用。
