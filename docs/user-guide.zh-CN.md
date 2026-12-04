@@ -2,7 +2,7 @@
 
 [English](user-guide.md) · [项目说明](../README.zh-CN.md)
 
-> 本指南基于已发布的 v1.0.0-rc.6 功能。v1.0.0 正式版正在准备中，仅安装 [GitHub Releases](https://github.com/Boxzhi/Nexora/releases) 已发布版本；日常使用不要直接安装开发分支。最低 HA Core 为 2026.11.3。
+> v1.0.0 保留已发布 RC.6 的运行行为，仅安装 [GitHub Releases](https://github.com/Boxzhi/Nexora/releases) 已发布版本；日常使用不要直接安装开发分支。最低 HA Core 为 2026.11.3。
 
 ## 1. 安装前准备
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.0.0 — stable release target
+
+- 冻结 RC.6 运行行为，正式版仅修改 Manifest 版本与分发文档、验收工具；增加逐文件运行时冻结检查。
+- 保留 443 项能力、150 个设计场景、83 个角色组、Schema 1 和现有依赖；不新增数据库、轮询或设备控制。
+- 新增当前中英文指南、正式版验收及审计记录。发布与验收状态以实际 Release 和 CI 为准。
+
+[发布说明](docs/v1.0.0-release-notes.zh-CN.md) · [Release notes](docs/v1.0.0-release-notes.md) · [实机验收](docs/v1.0.0-release-acceptance.md)
+
 ## v1.0.0-rc.6 — release candidate (pre-release)
 
 - 全屋概况独立展示「🔒 入户门锁」，窗帘与马桶盖归入「🪟 开合状态」。

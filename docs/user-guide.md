@@ -2,7 +2,7 @@
 
 [简体中文](user-guide.zh-CN.md) · [Project overview](../README.md)
 
-> Current behavior is based on the published v1.0.0-rc.6. The v1.0.0 stable release is in preparation; install only versions actually published on [GitHub Releases](https://github.com/Boxzhi/Nexora/releases). Minimum HA Core: 2026.11.3. Do not install development branches for everyday use.
+> v1.0.0 preserves the published RC.6 runtime behavior; install only versions actually published on [GitHub Releases](https://github.com/Boxzhi/Nexora/releases). Minimum HA Core: 2026.11.3. Do not install development branches for everyday use.
 
 ## 1. Before installation
 
