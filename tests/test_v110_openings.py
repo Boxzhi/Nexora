@@ -82,5 +82,45 @@ class DynamicOpenings(unittest.TestCase):
                "home.access.curtains.curtain_pos_living_dining"}
         raw = "门锁及窗帘 · 全屋窗帘\n\n" + "\n".join(
             n+"窗帘：打开，设备报告开合位置100%。" for n in ("主卧","次卧","客厅"))
-        expected = "全屋窗帘状态\n\n主卧窗帘：已打开（100%）\n次卧窗帘：已打开（100%）\n客厅窗帘：已打开（100%）\n（位置为设备上报值）"
+        expected = "全屋窗帘状态\n\n主卧窗帘：已打开\n次卧窗帘：已打开\n客厅窗帘：已打开"
         self.assertEqual(polish_native_reply(raw,ids),expected)
+
+
+    def test_status_position_contract(self):
+        from nexora_menu_test.providers.home.access import curtain_status
+        cases=(
+            ("open",100,"已打开","已打开（100%）"),
+            ("closed",0,"已关闭","已关闭（0%）"),
+            ("open",65,"已打开（65%）","已打开（65%）"),
+            ("opening",35,"正在打开（35%）","正在打开（35%）"),
+            ("closing",20,"正在关闭（20%）","正在关闭（20%）"),
+            ("open",None,"已打开","已打开（位置未知）"),
+            ("unknown",100,"状态未知","状态未知"),
+            ("open",0,"已打开（位置0%，状态与位置不一致）","已打开（位置0%，状态与位置不一致）"),
+            ("closed",65,"已关闭（位置65%，状态与位置不一致）","已关闭（位置65%，状态与位置不一致）"),
+        )
+        for state,pos,status,explicit in cases:
+            self.assertEqual(curtain_status(state,pos),status)
+            self.assertEqual(curtain_status(state,pos,explicit_position=True),explicit)
+
+    def test_snapshot_presentation_and_explicit_position(self):
+        from nexora_menu_test.providers.home.access import curtain_presentation
+        from nexora_menu_test.providers.home.readings import Readings
+        from nexora_menu_test.providers.home.contract import Request
+        from nexora_menu_test.core.bindings import EntityRef
+        from nexora_menu_test.data_access.entity_reader import EntitySnapshot
+        d={"curtains":{"主卧":"cover.a","次卧":"cover.b"}}
+        r=Readings({"cover.a":EntitySnapshot(EntityRef("cover.a"),"open",{"current_position":100}),
+                    "cover.b":EntitySnapshot(EntityRef("cover.b"),"closed",{"current_position":0})})
+        cid="home.access.curtains.curtains_all"
+        p={cid:curtain_presentation(Request("curtains","all"),d,r)}
+        self.assertEqual(polish_native_reply("raw",{cid},presentation=p),
+                         "全屋窗帘状态\n\n主卧窗帘：已打开\n次卧窗帘：已关闭")
+        cid="home.access.curtains.curtain_pos_master"
+        p={cid:curtain_presentation(Request("curtain_pos","主卧"),d,r)}
+        self.assertEqual(polish_native_reply("raw",{cid},presentation=p),"主卧窗帘：已打开（100%）")
+        self.assertEqual(polish_native_reply("门锁及窗帘 · 全屋窗帘\n\nraw",{cid},presentation=p),
+                         "全屋窗帘状态\n\n主卧窗帘：已打开")
+        cid="home.access.curtains.curtain_master"
+        p={cid:curtain_presentation(Request("curtain","主卧"),d,r)}
+        self.assertEqual(polish_native_reply("raw",{cid},presentation=p),"主卧窗帘：已打开")

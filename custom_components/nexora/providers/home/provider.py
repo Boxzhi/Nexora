@@ -7,6 +7,7 @@ from .readings import read
 class Evaluation:
     speech:str
     readings:object
+    presentation:dict|None=None
 
 def family_ids(d):
     return [e for ids in d["family"].values() for e in ids]
@@ -99,7 +100,7 @@ async def evaluate(req,bindings,reader):
     speech=module.evaluate(req,bindings.data,r)
     if not isinstance(speech,str) or not speech.strip():
         raise ValueError("Empty Home reply")
-    return Evaluation(speech,r)
+    return Evaluation(speech,r,access.curtain_presentation(req,bindings.data,r))
 
 async def evaluate_overview(req,bindings,reader,appliances,*,member_lines=None):
     """One identity-checked snapshot; optional duration roles reuse the washer binding."""

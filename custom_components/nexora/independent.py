@@ -187,6 +187,7 @@ class IndependentRuntime:
                         evaluation=(await hp.evaluate_overview(req,p.home,reader,p.appliances)
                                     if req.query=="overview" else await hp.evaluate(req,p.home,reader))
                         text=evaluation.speech
+                        presentation=evaluation.presentation
                 elif cap["intent"] in ("LuxeLightQuery","LuxeApplianceQuery"):
                     light=cap["intent"]=="LuxeLightQuery"
                     provider=p.lights.provider if light else ApplianceProvider()

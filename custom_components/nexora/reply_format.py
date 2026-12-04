@@ -493,17 +493,50 @@ def _presence_style(value,ids):
     value=re.sub(r"设备报告已持续(\d+)分钟",lambda m:"已持续"+_duration(m[1]),value)
     return value
 
-def _home_style(value,ids):
-    if ids == {"home.access.curtains.curtains_all"}:
-        raw = value.strip()
-        rows = raw.split("。")
-        if rows[-1] == "":
-            rows.pop()
-        parsed = [re.fullmatch(r"([^：；。\n]{1,256})：(打开|关闭|正在打开|正在关闭|状态无法确认)", row.strip()) for row in rows]
-        if parsed and all(parsed):
-            labels = {"打开": "已打开", "关闭": "已关闭", "状态无法确认": "状态未知"}
-            return render_section("全屋窗帘状态",
-                                  [m[1] + "：" + labels.get(m[2], m[2]) for m in parsed])
+def _curtain_style(value,ids,presentation):
+    from .providers.home.access import curtain_status
+    prefix="home.access.curtains."
+    if not ids or not all(i.startswith(prefix) for i in ids):
+        return None
+    aggregate=prefix+"curtains_all" in ids
+    grouped=value.startswith("门锁及窗帘 · 全屋窗帘\n\n") or len(ids)>1
+    explicit=not aggregate and not grouped and next(iter(ids)).startswith(prefix+"curtain_pos_")
+    rows=[]
+    # Preserve actual coverage limits already emitted by the executor.
+    suffix="\n"+COVERAGE_NOTE if COVERAGE_NOTE in value.splitlines() else ""
+    data=[presentation.get(i,{}).get("curtain_rows") for i in sorted(ids)]
+    if all(isinstance(group,tuple) and group for group in data):
+        for group in data:
+            for pair in group:
+                rows.append(pair[1 if explicit else 0])
+        # Preserve source order for a whole-house aggregate, and menu order
+        # for legacy grouped positions rather than lexicographic ID order.
+        if grouped and not aggregate:
+            order={prefix+"curtain_pos_master":0,prefix+"curtain_pos_secondary":1,prefix+"curtain_pos_living_dining":2}
+            rows=[pair[0] for i in sorted(ids,key=lambda x:(order.get(x,99),x))
+                  for pair in presentation[i]["curtain_rows"]]
+    else:
+        # Historical/synthetic speech contract, kept conservative.
+        raw=value.partition("\n\n")[2] if grouped else value
+        if suffix:
+            raw=raw.removesuffix(suffix)
+        pieces=raw.strip().split("。")
+        if pieces[-1]=="":
+            pieces.pop()
+        states={"打开":"open","关闭":"closed","正在打开":"opening","正在关闭":"closing","状态无法确认":"unknown"}
+        for piece in pieces:
+            m=re.fullmatch(r"([^：；。\n]{1,256})：(打开|关闭|正在打开|正在关闭|状态无法确认)(?:，设备报告开合位置(?:(\d+(?:\.\d+)?)%|数据不可用))?",piece.strip())
+            if not m:
+                return None
+            rows.append(m[1]+"："+curtain_status(states[m[2]],m[3],explicit_position=explicit))
+    if not rows:
+        return None
+    return (render_section("全屋窗帘状态",rows) if aggregate or grouped else "\n".join(rows))+suffix
+
+def _home_style(value,ids,presentation=None):
+    curtain=_curtain_style(value,ids,presentation or {})
+    if curtain is not None:
+        return curtain
     # RC.3 overview is already composed from verified role readings.
     if "home.overview.overview_all" in ids and value.startswith("全屋概况\n\n👨‍👩‍👧‍👦 家庭成员（Wi-Fi）\n"):
         return value
@@ -540,13 +573,6 @@ def _home_style(value,ids):
         if m:
             return render_section("入户门状态",["入户门、门锁、反锁、童锁状态均未知","","最近门锁记录："+m[1],"（不代表当前状态）"])
         value=value.replace("当前状态：未知","门锁：状态未知").replace("门锁反锁：","反锁：").replace("门锁童锁：","童锁：")
-    if value.startswith("门锁及窗帘 · 全屋窗帘\n\n"):
-        head,sep,body=value.partition("\n\n")
-        raw=body.splitlines()
-        rows=[re.fullmatch(r"([^：；。\n]+)窗帘：(打开|关闭|正在打开|正在关闭)，设备报告开合位置(\d+(?:\.\d+)?%)。",line) for line in raw]
-        if rows and all(rows) and len(set(m[1] for m in rows))==len(rows):
-            return render_section("全屋窗帘状态",[m[1]+"窗帘："+("已" if m[2] in ("打开","关闭") else "")+m[2]+"（"+m[3]+"）" for m in rows]+["（位置为设备上报值）"])
-        value=value.replace(head,"全屋窗帘",1)
     if any(i.startswith("home.safety.") for i in ids) or "home.overview.overview_all" in ids:
         value=value.replace("未确认到异常，但部分项目无法核实；数据不可用：","暂未确认到异常\n\n无法确认：")
         value=value.replace("未监测窗户、实时烟雾和燃气泄漏；洗衣机关机时不判断故障。",
@@ -727,7 +753,7 @@ def polish_native_reply(value,capability_ids,*,presentation=None,now=None):
     if families=={"lights"}:
         return _lights_style(value,ids)
     if families=={"home"}:
-        return _home_style(value,ids)
+        return _home_style(value,ids,presentation or {})
     if families=={"appliance"}:
         return _appliance_style(value,ids)
     return value

@@ -468,6 +468,9 @@ def compose_menu(plan,run,label,normalize):
                 return first.replace(marker,"\n"+"\n".join(extra)+marker,1),completed
             return (first if first.startswith("全屋概况\n") else
                     render_section("全屋概况",[first]))+"\n\n"+"\n".join(extra),completed
+    if scene=="scene.home.access.curtains":
+        # Preserve aggregate intent even when only one curtain is readable.
+        return render_section(heading,lines),completed
     # Single existing aggregate replies already contain their own heading.
     # Multi-field scenes get a readable title and stable result order.
     if len(rows)==1 and not plan.supplements and rows[0][1]!="error" and not scene.startswith("scene.lights.fixtures."):

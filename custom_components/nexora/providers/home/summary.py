@@ -124,21 +124,12 @@ def _overview_lock(d,r):
 
 def _overview_access(d,r):
     """Non-lock openings; keep room roles and lid event priority unchanged."""
-    from .access import curtain_name,lid_label
-    from .readings import fmt
+    from .access import curtain_name,curtain_status,lid_label
     lines=[]
     for n in d["curtains"]:
         eid=d["curtains"][n]
-        state=r.state(eid)
-        pos=r.attr(eid,"current_position")
-        label={"open":"已打开","closed":"已关闭","opening":"正在打开","closing":"正在关闭"}.get(state,"状态未知")
-        if state in ("open","closed","opening","closing") and valid(pos,0,100):
-            amount=float(pos)
-            if (state=="open" and amount==0) or (state=="closed" and amount!=0):
-                label+="（位置"+fmt(pos,"%",0,100)+"，状态与位置不一致）"
-            elif state in ("opening","closing") or 0<amount<100:
-                label+="（"+fmt(pos,"%",0,100)+"）"
-        lines.append(curtain_name(d,n)+"："+label)
+        lines.append(curtain_name(d,n)+"："+curtain_status(
+            r.state(eid),r.attr(eid,"current_position")))
     lines.append("马桶盖："+lid_label(d,r))
     return lines
 

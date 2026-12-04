@@ -1,6 +1,6 @@
 """Door and curtain state; historical events are never current state."""
 from datetime import datetime,timezone
-from .readings import fmt
+from .readings import fmt,valid
 
 def timestamp(v):
     try:
@@ -35,6 +35,36 @@ def lockreply(d,r,op):
 
 def curtain_name(d,n):
     return d.get("curtain_names",{}).get(n,n+"窗帘")
+
+def curtain_status(state,position=None,*,explicit_position=False):
+    """One display contract for status, position and whole-home overview."""
+    label={"open":"已打开","closed":"已关闭","opening":"正在打开","closing":"正在关闭"}.get(state)
+    if label is None:
+        return "状态未知"
+    if not valid(position,0,100):
+        return label+("（位置未知）" if explicit_position else "")
+    amount=float(position)
+    position_text=fmt(position,"%",0,100)
+    if (state=="open" and amount==0) or (state=="closed" and amount!=0):
+        return label+"（位置"+position_text+"，状态与位置不一致）"
+    if explicit_position or state in ("opening","closing") or 0<amount<100:
+        return label+"（"+position_text+"）"
+    return label
+
+def curtain_presentation(req,d,r):
+    """Structured presentation derived from the same selected snapshot."""
+    if req.query not in ("curtains","curtain","curtain_pos"):
+        return None
+    names=d["curtains"] if req.query=="curtains" else (req.target,)
+    rows=[]
+    for n in names:
+        eid=d["curtains"][n]
+        name=curtain_name(d,n)
+        state=r.state(eid)
+        position=r.attr(eid,"current_position")
+        rows.append((name+"："+curtain_status(state,position),
+                     name+"："+curtain_status(state,position,explicit_position=True)))
+    return {"curtain_rows":tuple(rows)}
 
 def curtain(d,r,n,pos=False):
     eid=d["curtains"][n]
