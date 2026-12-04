@@ -68,6 +68,7 @@ class OpeningMenu:
     key: tuple
     items: dict
     requests: dict
+    hidden: frozenset = frozenset()
 
 OPENING_PARENT="scene.home.access"
 OPENING_DEVICES=OPENING_PARENT+".dynamic_devices"
@@ -106,7 +107,8 @@ def opening_menu(profile):
         leaf(OPENING_DEVICES+"."+target.rsplit(":",1)[-1],name[:150],i,
              "opening_state",target,parent=OPENING_DEVICES)
     key=(profile.revision,tuple((i,item.name,requests.get(i)) for i,item in items.items()))
-    return OpeningMenu(key,items,requests)
+    hidden=frozenset(('scene.home.devices.lid',)) if any(row.get('legacy_target')=='home.lid' for row in rows.values()) else frozenset()
+    return OpeningMenu(key,items,requests,hidden)
 
 _OPENING_STATE_TAILS=frozenset(("", "状态","开合状态","开了吗","关了吗","打开了吗","关闭了吗",
     "合上了吗","开着吗","关着吗","是否打开","是否关闭","有没有打开","有没有关闭","打开没","关闭没",
@@ -378,6 +380,8 @@ class Menu:
         rows={x.id:x for x in self.children.get(node,())}
         if overlay:
             rows.update({x.id:x for x in overlay.items.values() if x.parent==node})
+            for hidden in overlay.hidden:
+                rows.pop(hidden,None)
         return tuple(sorted(rows.values(),key=lambda x:(x.order,x.id)))
 
     def _opening_key(self,node):

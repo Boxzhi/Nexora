@@ -145,3 +145,19 @@ class OpeningMenuTests(unittest.IsolatedAsyncioTestCase):
         conv.async_converse.assert_not_awaited()
         self.assertEqual(len(menu.capabilities),443)
         await agent.async_close()
+
+    def test_migrated_lid_only_dynamic_menu_preserves_legacy_scene(self):
+        from test_v110_opening_storage import legacy
+        from nexora_menu_test.discovery.openings import plan_opening_migration
+        before=legacy()
+        p=project(plan_opening_migration(before),all_inventory(before.bindings),dynamic_openings=True)
+        menu=menu_for()
+        token=menu.opening_overlay.set(opening_menu(p))
+        try:
+            self.assertNotIn("scene.home.devices.lid",{x.id for x in menu._children("scene.home.devices")})
+            self.assertTrue(menu._available("scene.home.devices.lid",lambda _:True))
+            self.assertIn("scene.home.devices.heater",{x.id for x in menu._children("scene.home.devices")})
+            self.assertIn("其他开合设备",menu._render("a",OPENING_PARENT,lambda _:True).text)
+        finally:
+            menu.opening_overlay.reset(token)
+        self.assertIn("scene.home.devices.lid",{x.id for x in menu._children("scene.home.devices")})

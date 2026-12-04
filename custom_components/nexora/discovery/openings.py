@@ -89,6 +89,15 @@ class ContactSemantics:
             return "closed"
         return "unknown"
 
+def candidate_name(entity):
+    """Normalize only unconfirmed display metadata; leave identity untouched."""
+    raw=entity.name
+    if isinstance(raw,str):
+        cleaned=" ".join("".join(" " if ord(c)<32 or ord(c)==127 else c for c in raw).split())
+        if cleaned:
+            return cleaned[:256].rstrip()
+    return entity.ref.entity_id
+
 def discover_openings(inventory, *, excluded=()):
     """Every eligible entity; no fixed area, quantity or automatic binding."""
     if not isinstance(inventory, Inventory):
@@ -108,7 +117,7 @@ def discover_openings(inventory, *, excluded=()):
             kind, purpose = OpeningKind.CONTACT, _CONTACTS[entity.device_class]
         else:
             continue
-        result.append(OpeningCandidate(kind, entity.ref, entity.name,
+        result.append(OpeningCandidate(kind, entity.ref, candidate_name(entity),
                                       entity.area_id, entity.device_id,
                                       entity.available, purpose))
     return tuple(sorted(result, key=lambda c: (c.kind.value, c.area_id or "", c.name, c.target.id)))
@@ -334,7 +343,7 @@ def selectable_openings(inventory,kind,*,manual=False):
                        if kind==OpeningKind.CURTAIN else
                        e.domain=="sensor" or e.domain=="binary_sensor" and e.device_class in (None,""))
             if permitted:
-                c=OpeningCandidate(kind,e.ref,e.name,e.area_id,e.device_id,e.available)
+                c=OpeningCandidate(kind,e.ref,candidate_name(e),e.area_id,e.device_id,e.available)
                 found.setdefault(c.target,c)
     return tuple(sorted(found.values(),key=lambda c:(c.name,c.ref.entity_id)))
 

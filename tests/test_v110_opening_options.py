@@ -91,3 +91,21 @@ class OpeningOptions(unittest.IsolatedAsyncioTestCase):
                 include_safety=False,confirm=True))
         self.assertEqual(result["errors"]["base"],"binding_save_failed")
         self.assertEqual(self.backend.writes,0)
+
+    async def test_untrusted_registry_display_names_do_not_break_either_manager(self):
+        self.inventory=inventory(
+            ent("cover.a",name="  东窗帘\n ",device_class="curtain"),
+            ent("binary_sensor.a",name=" \t门磁\r\n ",device_class="window"),
+            ent("sensor.vendor",name="X"*300),
+            ent("sensor.blank",name=" \n "))
+        f=await self.choose("curtain","edit","cover.a")
+        self.assertEqual(f["step_id"],"opening_edit")
+        self.assertIn(("name","东窗帘"),f["data_schema"])
+        f=await self.choose("contact","edit","binary_sensor.a")
+        self.assertEqual(f["step_id"],"opening_edit")
+        self.assertIn(("name","门磁"),f["data_schema"])
+        f=await self.choose("contact","edit","sensor.vendor")
+        self.assertIn(("name","X"*256),f["data_schema"])
+        f=await self.choose("contact","edit","sensor.blank")
+        self.assertIn(("name","sensor.blank"),f["data_schema"])
+        self.assertEqual(self.backend.writes,0)

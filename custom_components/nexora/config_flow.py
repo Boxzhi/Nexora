@@ -280,8 +280,10 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
         if not selectable:
             return self.async_abort(reason="binding_no_candidates")
         name=old.name if old else candidate.name
-        default=current.entity_id if current and current.entity_id in selectable else next(iter(selectable))
-        fields={vol.Required("entity",default=default):vol.In(selectable),
+        default=current.entity_id if current and current.entity_id in selectable else None
+        # Never preselect an unrelated entity when the saved identity is missing.
+        entity_field=vol.Required("entity",default=default) if default is not None else vol.Required("entity")
+        fields={entity_field:vol.In(selectable),
                 vol.Required("name",default=name):str,
                 vol.Required("include_overview",default=opts.get("include_overview",True)):bool}
         contact=kind.value=="contact"
