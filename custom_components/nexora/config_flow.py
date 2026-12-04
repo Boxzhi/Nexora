@@ -198,11 +198,19 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
             return self.async_abort(reason="binding_unavailable")
         zh=chinese(self.hass)
         choices=group_choices(self._binding_view,self._binding_category,zh)
+        if self._binding_category=="home":
+            choices.update({"opening_manager_curtain":"窗帘设备管理" if zh else "Curtain management",
+                            "opening_manager_contact":"开合传感器管理" if zh else "Contact sensor management"})
         errors={}
         if user_input is not None:
             action=user_input.get("action")
             cid=user_input.get("group")
             if action in ACTIONS and cid in choices:
+                from .discovery.openings import MANAGERS
+                if cid in MANAGERS:
+                    self._opening_kind=MANAGERS[cid]
+                    self._opening_action=action
+                    return await self.async_step_opening_select()
                 self._binding_group=cid
                 self._binding_action=action
                 if action=="edit":
@@ -215,6 +223,124 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
             vol.Required("group"):vol.In(choices),
             vol.Required("action",default="edit"):vol.In({k:localized(v,zh) for k,v in ACTIONS.items()}),
         }),errors=errors)
+
+    async def async_step_opening_select(self,user_input=None):
+        from .discovery.openings import opening_choices
+        from .core.bindings import BindingDisposition
+        from .binding_labels import chinese
+        if getattr(self,"_binding_category",None)!="home" or not hasattr(self,"_opening_kind"):
+            return self.async_abort(reason="binding_unavailable")
+        zh=chinese(self.hass)
+        action=self._opening_action
+        saved,candidates=opening_choices(self._binding_view.snapshot,self._binding_view.inventory,
+                                         self._opening_kind,manual=action!="candidate")
+        choices={}
+        for key,b in saved.items():
+            excluded=b.disposition==BindingDisposition.EXCLUDED
+            if action=="restore" and excluded or action in ("edit","exclude") and not excluded:
+                refs=b.excluded_refs if excluded else b.roles[0].entities
+                choices[key]=b.name+" · "+refs[0].entity_id+("（已排除）" if excluded and zh else " (Excluded)" if excluded else "（已绑定）" if zh else " (Bound)")
+        if action in ("edit","candidate","exclude"):
+            choices.update({key:c.name+" · "+c.ref.entity_id for key,c in candidates.items()})
+        if not choices:
+            return self.async_abort(reason="binding_no_candidates")
+        errors={}
+        if user_input is not None:
+            key=user_input.get("opening")
+            if type(key) is str and key in choices:
+                self._opening_selected=key
+                if action in ("exclude","restore"):
+                    return await self.async_step_opening_decision()
+                return await self.async_step_opening_edit()
+            errors["base"]="binding_invalid"
+        return self.async_show_form(step_id="opening_select",data_schema=vol.Schema({
+            vol.Required("opening"):vol.In(choices)}),errors=errors)
+
+    async def async_step_opening_edit(self,user_input=None):
+        from .discovery.openings import opening_choices,selectable_openings,ContactSemantics,OpeningPurpose
+        from .binding_labels import chinese
+        from .core.bindings import BindingDisposition
+        from .discovery.resolver import IdentityResolver
+        kind=self._opening_kind
+        manual=self._opening_action=="edit"
+        if self._opening_action not in ("edit","candidate"):
+            return self.async_abort(reason="binding_unavailable")
+        view=self._binding_view
+        saved,candidates=opening_choices(view.snapshot,view.inventory,kind,manual=manual)
+        old=saved.get(self._opening_selected)
+        candidate=candidates.get(self._opening_selected)
+        if old is None and candidate is None or old and old.disposition!=BindingDisposition.ACTIVE:
+            return self.async_abort(reason="binding_unavailable")
+        opts=dict(old.options) if old else {}
+        role="cover" if kind.value=="curtain" else "contact"
+        current=IdentityResolver(view.inventory).resolve(old.entities_for(role)[0]).resolved if old else candidate.ref
+        selectable={c.ref.entity_id:c.name+" · "+c.ref.entity_id
+                    for c in selectable_openings(view.inventory,kind,manual=manual)
+                    if c.target.id in candidates or old and c.target==old.target}
+        if not selectable:
+            return self.async_abort(reason="binding_no_candidates")
+        name=old.name if old else candidate.name
+        default=current.entity_id if current and current.entity_id in selectable else next(iter(selectable))
+        fields={vol.Required("entity",default=default):vol.In(selectable),
+                vol.Required("name",default=name):str,
+                vol.Required("include_overview",default=opts.get("include_overview",True)):bool}
+        contact=kind.value=="contact"
+        if contact:
+            zh=chinese(self.hass)
+            purposes=dict(zip((p.value for p in OpeningPurpose),
+                ("窗户","门","马桶盖","柜门","抽屉","车库门","自定义用途") if zh else
+                ("Window","Door","Toilet lid","Cabinet","Drawer","Garage door","Custom")))
+            # Suggested device class is deliberately not a confirmed purpose.
+            purpose=opts.get("purpose")
+            fields[vol.Required("purpose",default=purpose) if purpose else vol.Required("purpose")]=vol.In(purposes)
+            fields[vol.Optional("custom_purpose",default=opts.get("custom_purpose",""))]=str
+            fields[vol.Required("open_value",default=opts.get("open_value","on"))]=str
+            fields[vol.Required("closed_value",default=opts.get("closed_value","off"))]=str
+            fields[vol.Required("include_safety",default=opts.get("include_safety",False))]=bool
+        fields[vol.Required("confirm",default=False)]=bool
+        errors={}
+        if user_input is not None:
+            if user_input.get("confirm") is not True:
+                errors["base"]="binding_confirm_required"
+            else:
+                try:
+                    semantics=None
+                    if contact:
+                        purpose=OpeningPurpose(user_input["purpose"])
+                        custom=user_input.get("custom_purpose","")
+                        if type(custom) is not str or (purpose!=OpeningPurpose.CUSTOM and custom.strip()):
+                            raise ValueError("Invalid custom purpose")
+                        semantics=ContactSemantics(purpose,user_input["open_value"],user_input["closed_value"],
+                                    custom.strip() if purpose==OpeningPurpose.CUSTOM else None)
+                    entity=user_input["entity"]
+                    if entity not in selectable or type(user_input["name"]) is not str:
+                        raise ValueError("Invalid entity selection")
+                    # Discovery confirmation cannot substitute a different device.
+                    if not manual and entity!=default:
+                        raise ValueError("Candidate changed")
+                    await self._binding_editor().async_save_opening(view,kind,entity,
+                        previous=old.target.id if old else None,name=user_input["name"].strip(),
+                        semantics=semantics,include_overview=user_input["include_overview"],
+                        include_safety=user_input.get("include_safety",False),manual=manual)
+                    return self._binding_done()
+                except (KeyError,ValueError,TypeError,RuntimeError,OSError):
+                    errors["base"]="binding_save_failed"
+        return self.async_show_form(step_id="opening_edit",data_schema=vol.Schema(fields),errors=errors)
+
+    async def async_step_opening_decision(self,user_input=None):
+        errors={}
+        if user_input is not None:
+            if user_input.get("confirm") is not True:
+                errors["base"]="binding_confirm_required"
+            else:
+                try:
+                    await self._binding_editor().async_opening_decision(self._binding_view,self._opening_kind,
+                        self._opening_selected,self._opening_action)
+                    return self._binding_done()
+                except (ValueError,TypeError,RuntimeError,OSError):
+                    errors["base"]="binding_save_failed"
+        return self.async_show_form(step_id="opening_decision",data_schema=vol.Schema({
+            vol.Required("confirm",default=False):bool}),errors=errors)
 
     async def async_step_binding_review(self,user_input=None):
         from .discovery.provider_editor import plan_discovery,import_details,ImportPreviewChanged

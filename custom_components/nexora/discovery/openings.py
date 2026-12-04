@@ -292,3 +292,40 @@ async def commit_opening_migration(storage, *, expected_revision):
     if planned==current:
         return current
     return await storage.async_commit(planned,expected_revision=expected_revision)
+
+
+MANAGERS={"opening_manager_curtain":OpeningKind.CURTAIN,
+          "opening_manager_contact":OpeningKind.CONTACT}
+
+def legacy_opening_refs(snapshot):
+    """Do not offer a second binding while legacy roles are still active."""
+    return {e.identity for b in snapshot.bindings
+            if b.target.id.startswith("native:") and
+            b.target.id.removeprefix("native:") in (_LEGACY_CURTAINS|{_LEGACY_LID})
+            for e in (b.excluded_refs if b.disposition==BindingDisposition.EXCLUDED
+                      else tuple(e for r in b.roles for e in r.entities))}
+
+def selectable_openings(inventory,kind,*,manual=False):
+    """Manual confirmation also permits vendor text sensors and untyped covers."""
+    if not isinstance(kind,OpeningKind):
+        raise ValueError("Invalid opening kind")
+    found={c.target:c for c in discover_openings(inventory) if c.kind==kind}
+    if manual:
+        for e in inventory.entities:
+            if e.disabled or e.hidden or e.category=="diagnostic" or e.platform=="group":
+                continue
+            permitted=(e.domain=="cover" and e.device_class in (None,"","shutter")
+                       if kind==OpeningKind.CURTAIN else
+                       e.domain=="sensor" or e.domain=="binary_sensor" and e.device_class in (None,""))
+            if permitted:
+                c=OpeningCandidate(kind,e.ref,e.name,e.area_id,e.device_id,e.available)
+                found.setdefault(c.target,c)
+    return tuple(sorted(found.values(),key=lambda c:(c.name,c.ref.entity_id)))
+
+def opening_choices(snapshot,inventory,kind,*,manual=False):
+    blocked=legacy_opening_refs(snapshot)
+    saved={b.target.id:b for b in snapshot.bindings if is_opening_binding(b)
+           and b.kind=="opening."+kind.value}
+    candidates={c.target.id:c for c in selectable_openings(inventory,kind,manual=manual)
+                if c.ref.identity not in blocked and c.target.id not in saved}
+    return saved,candidates

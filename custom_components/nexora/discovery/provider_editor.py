@@ -352,6 +352,86 @@ class ProviderEditor:
             target=GROUPS[cid].target
             return await self._commit(current,[b for b in current.bindings if b.target!=target],self._scan())
 
+    async def async_save_opening(self,view,kind,entity_id,*,previous=None,name=None,
+                                 semantics=None,include_overview=True,include_safety=False,
+                                 manual=False):
+        from .openings import (opening_choices,selectable_openings,opening_binding,
+                               validate_opening_binding,legacy_opening_refs)
+        async with self._lock:
+            current=self._current(view)
+            inventory=self._scan()
+            saved,candidates=opening_choices(current,view.inventory,kind,manual=manual)
+            old=saved.get(previous) if previous is not None else None
+            if previous is not None and (old is None or old.disposition!=BindingDisposition.ACTIVE):
+                raise ValueError("Unknown active opening")
+            reviewed={c.ref.entity_id:c for c in selectable_openings(view.inventory,kind,manual=manual)
+                      if c.target.id in candidates or old and c.target==old.target}
+            choice=reviewed.get(entity_id)
+            if choice is None or choice.ref.identity in legacy_opening_refs(current):
+                raise ValueError("Unreviewed opening")
+            fresh=next((c for c in selectable_openings(inventory,kind,manual=manual)
+                        if c.target==choice.target and c.ref==choice.ref),None)
+            if fresh is None:
+                raise ImportPreviewChanged("Opening identity changed")
+            chosen=opening_binding(fresh,name=name,semantics=semantics,
+                                   origin=BindingOrigin.MANUAL if manual else BindingOrigin.CONFIRMED,
+                                   include_overview=include_overview,include_safety=include_safety)
+            # Editing a migrated lid may not silently discard its verified
+            # event strategy; changing its primary entity is a separate decision.
+            if old and dict(old.options).get("event_strategy"):
+                if chosen.target!=old.target or dict(chosen.options).get("purpose")!="lid":
+                    raise ValueError("Legacy lid event requires explicit future reassignment")
+                opts=dict(chosen.options)
+                opts.update((k,v) for k,v in old.options if k in ("legacy_target","event_strategy"))
+                chosen=validate_opening_binding(replace(chosen,options=tuple(opts.items()),
+                        roles=chosen.roles+tuple(r for r in old.roles if r.role=="lid_event")))
+            elif old and dict(old.options).get("legacy_target"):
+                chosen=validate_opening_binding(replace(chosen,options=chosen.options+(
+                    ("legacy_target",dict(old.options)["legacy_target"]),)))
+            if any(b.target==chosen.target and (old is None or b.target!=old.target)
+                   for b in current.bindings):
+                raise ValueError("Opening already configured or excluded")
+            rows=[chosen if old and b.target==old.target else b for b in current.bindings]
+            if old is None:
+                rows.append(chosen)
+            return await self._commit(current,rows,inventory)
+
+    async def async_opening_decision(self,view,kind,target_id,action):
+        from .openings import opening_choices,opening_binding,ContactSemantics,OpeningPurpose,validate_opening_binding
+        async with self._lock:
+            current=self._current(view)
+            inventory=self._scan()
+            saved,candidates=opening_choices(current,view.inventory,kind,manual=True)
+            old=saved.get(target_id)
+            if action=="restore":
+                if old is None or old.disposition!=BindingDisposition.EXCLUDED:
+                    raise ValueError("Unknown exclusion")
+                rows=[b for b in current.bindings if b.target!=old.target]
+            elif action=="exclude":
+                if old is None:
+                    c=candidates.get(target_id)
+                    if c is None:
+                        raise ValueError("Unknown candidate")
+                    fresh_saved,fresh_candidates=opening_choices(current,inventory,kind,manual=True)
+                    fresh=fresh_candidates.get(target_id)
+                    if fresh is None or fresh.ref!=c.ref:
+                        raise ImportPreviewChanged("Opening identity changed")
+                    # Excluding an unclassified contact does not assign it a
+                    # real purpose; the non-executable tombstone uses a generic
+                    # custom category solely to satisfy the storage contract.
+                    semantics=ContactSemantics(OpeningPurpose.CUSTOM,custom_purpose="unassigned") if kind.value=="contact" else None
+                    old=opening_binding(fresh,semantics=semantics,origin=BindingOrigin.MANUAL)
+                if old.disposition!=BindingDisposition.ACTIVE:
+                    raise ValueError("Opening is not active")
+                role="cover" if kind.value=="curtain" else "contact"
+                options=tuple((k,v) for k,v in old.options if k!="event_strategy")
+                chosen=validate_opening_binding(replace(old,roles=(),disposition=BindingDisposition.EXCLUDED,
+                            excluded_refs=old.entities_for(role),options=options))
+                rows=[b for b in current.bindings if b.target!=old.target]+[chosen]
+            else:
+                raise ValueError("Unknown opening action")
+            return await self._commit(current,rows,inventory)
+
     async def async_confirm_discovery(self,view):
         """Atomic, explicit confirmation of a fresh, unchanged reviewed batch."""
         async with self._lock:

@@ -228,6 +228,32 @@
       "runtime_diagnostics": {
         "title": "运行诊断",
         "description": "{report}\n\n仅统计本次集成加载以来的内存数据。阶段计时可能包含其他阶段，不能相加。完成表示调用返回，不代表数据完整；业务失败另行计数。"
+      },
+      "opening_select": {
+        "title": "选择开合设备",
+        "data": {
+          "opening": "设备"
+        }
+      },
+      "opening_edit": {
+        "title": "开合设备配置",
+        "data": {
+          "entity": "实体",
+          "name": "显示名称",
+          "include_overview": "参与全屋概况",
+          "purpose": "实际用途",
+          "custom_purpose": "自定义用途",
+          "open_value": "打开时的原始状态",
+          "closed_value": "关闭时的原始状态",
+          "include_safety": "参与安全及异常",
+          "confirm": "确认设备及状态映射"
+        }
+      },
+      "opening_decision": {
+        "title": "确认设备决定",
+        "data": {
+          "confirm": "确认"
+        }
       }
     },
     "error": {

@@ -178,7 +178,7 @@ class ProviderOptionsTests(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(seen.intersection(choices))
             seen.update(choices)
             self.assertTrue(all(k not in v for k,v in choices.items()))
-        self.assertEqual(seen,set(GROUPS))
+        self.assertEqual(seen,set(GROUPS)|{"opening_manager_curtain","opening_manager_contact"})
         choices=group_choices(self.flow._binding_view,"lights",True)
         self.assertIn("待确认",choices[CID])
         self.assertIn("未配置",choices["lights.living_spot"])
@@ -361,7 +361,7 @@ class ProviderOptionsTests(unittest.IsolatedAsyncioTestCase):
                     check(form)
                     choices=form["data_schema"][("group",None)]
                     expected=[k for k in GROUPS if k.startswith(category+".")]
-                    self.assertEqual(list(choices),expected)
+                    self.assertEqual(list(choices),expected+(["opening_manager_curtain","opening_manager_contact"] if category=="home" else []))
                     for cid in expected:
                         form=await self.flow.async_step_binding_action({"group":cid,"action":"edit"})
                         check(form,dynamic=True)
@@ -377,6 +377,17 @@ class ProviderOptionsTests(unittest.IsolatedAsyncioTestCase):
                         for role,domain in spec.domains:
                             self.assertEqual(schema[("role_"+role,None)],
                                 ("entity",domain.split("|"),role in spec.multiple),cid)
+                self.inventory=inventory(ent("cover.test",name="窗帘",device_class="curtain"),
+                                         ent("binary_sensor.contact",name="接触传感器",device_class="opening"),
+                                         ent("light.test",name="客厅吸顶灯",area_id="living"))
+                await self.flow.async_step_bindings()
+                check(await self.flow.async_step_binding_home())
+                check(await self.flow.async_step_binding_action({"group":"opening_manager_contact","action":"candidate"}))
+                choices=(await self.flow.async_step_opening_select())["data_schema"][("opening",None)]
+                key=next(iter(choices))
+                check(await self.flow.async_step_opening_select({"opening":key}))
+                check(await self.flow.async_step_binding_action({"group":"opening_manager_contact","action":"exclude"}))
+                check(await self.flow.async_step_opening_select({"opening":key}))
                 check(await self.flow.async_step_binding_lights())
                 check(await self.flow.async_step_binding_action({"group":CID,"action":"candidate"}))
                 check(await self.flow.async_step_binding_candidate({"candidate":"0"}))

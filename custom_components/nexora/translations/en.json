@@ -228,6 +228,32 @@
       "runtime_diagnostics": {
         "title": "Runtime diagnostics",
         "description": "{report}\n\nIn-memory counters since agent setup. Stages can overlap and must not be summed. Completion means the call returned, not complete data; business failures are counted separately."
+      },
+      "opening_select": {
+        "title": "Select opening device",
+        "data": {
+          "opening": "Device"
+        }
+      },
+      "opening_edit": {
+        "title": "Opening device settings",
+        "data": {
+          "entity": "Entity",
+          "name": "Display name",
+          "include_overview": "Include in home overview",
+          "purpose": "Actual purpose",
+          "custom_purpose": "Custom purpose",
+          "open_value": "Raw state when open",
+          "closed_value": "Raw state when closed",
+          "include_safety": "Include in safety and exceptions",
+          "confirm": "Confirm device and state mapping"
+        }
+      },
+      "opening_decision": {
+        "title": "Confirm device decision",
+        "data": {
+          "confirm": "Confirm"
+        }
       }
     },
     "error": {
