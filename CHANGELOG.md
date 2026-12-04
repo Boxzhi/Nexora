@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.0.0-rc.6 — release candidate (pre-release)
+
+- 全屋概况独立展示「🔒 入户门锁」，窗帘与马桶盖归入「🪟 开合状态」。
+- 无确认家电活动时隐藏家电区块；未知运行状态归入安全及异常。有活动时保留运行、暂停、预约及未知状态信息。
+- 独立家电查询、设备绑定、Native 业务计算及能力 ID 不变；保留 RC.5 的四项修正。
+- 新增 RC.6 版本化只读验收及格式回归。保留 443 项注册能力、150 个设计场景、83 个角色组、Schema 1 和现有运行依赖。
+
+[发布说明](docs/rc6-release-notes.zh-CN.md) · [实机验收](docs/rc6-release-acceptance.md)
+
 ## v1.0.0-rc.5 — release candidate (pre-release)
 
 - 全屋概况统一为“入户门状态”，保留门锁状态与历史事件边界。
