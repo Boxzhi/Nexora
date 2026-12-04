@@ -17,6 +17,7 @@ class EditorView:
     inventory:object
     preview:object
     owner:object=None
+    dynamic_openings:bool=False
 
 @dataclass(frozen=True,slots=True)
 class ImportIssue:
@@ -245,12 +246,13 @@ def import_details(report):
     return "\n".join(lines) or "—"
 
 class ProviderEditor:
-    def __init__(self,storage,scan,sources):
+    def __init__(self,storage,scan,sources,*,dynamic_openings=False):
         self.storage=storage
         self._scan=scan
         self._sources=sources
         self._lock=asyncio.Lock()
         self._loaded=False
+        self.dynamic_openings=dynamic_openings
         self._profiles=None
         self._owner=object()
         self._closed=False
@@ -266,21 +268,35 @@ class ProviderEditor:
         async with self._lock:
             self._profiles=None
 
+    async def _load(self):
+        from .openings import commit_opening_migration
+        if not self._loaded:
+            await self.storage.async_load()
+            if self.dynamic_openings:
+                await commit_opening_migration(self.storage,expected_revision=self.storage.snapshot.revision)
+            self._loaded=True
+
+    def _review_preview(self,snapshot,preview):
+        if not self.dynamic_openings:
+            return preview
+        from .openings import legacy_opening_group
+        retained={b.target.id for b in snapshot.bindings}
+        return replace(preview,proposals=tuple(b for b in preview.proposals
+            if not legacy_opening_group(b.target.id.removeprefix("native:")) or b.target.id in retained))
+
     async def async_open(self):
         async with self._lock:
             self._require_open()
-            if not self._loaded:
-                await self.storage.async_load()
-                self._loaded=True
+            await self._load()
             try:
                 saved=self.storage.snapshot
             except RuntimeError:
                 # Reopening after ambiguous I/O is an explicit reload.
                 saved=await self.storage.async_load()
             inventory=self._scan()
-            preview=await self._sources(inventory)
+            preview=self._review_preview(saved,await self._sources(inventory))
             self._require_open()
-            return EditorView(saved,inventory,preview,self._owner)
+            return EditorView(saved,inventory,preview,self._owner,self.dynamic_openings)
 
     async def async_profiles(self,*,history_config=None):
         """Refresh independent projections from the same confirmed storage.
@@ -291,15 +307,14 @@ class ProviderEditor:
         from .provider_profiles import project
         async with self._lock:
             self._require_open()
-            if not self._loaded:
-                await self.storage.async_load()
-                self._loaded=True
+            await self._load()
             self._require_open()
             current=self.storage.snapshot
             with phase('registry_scan'):
                 inventory=self._scan()
             with phase('binding_projection'):
-                profile=project(current,inventory,previous=self._profiles,history_config=history_config)
+                profile=project(current,inventory,previous=self._profiles,history_config=history_config,
+                                dynamic_openings=self.dynamic_openings)
             self._profiles=profile
             return profile
 
@@ -314,7 +329,10 @@ class ProviderEditor:
 
     async def _commit(self,current,bindings,inventory):
         self._require_open()
+        from .openings import plan_opening_migration
         check_collisions(bindings,inventory)
+        if self.dynamic_openings:
+            bindings=plan_opening_migration(BindingSnapshot(current.revision,tuple(bindings))).bindings
         if tuple(bindings)==current.bindings:
             return current
         return await self.storage.async_commit(BindingSnapshot(current.revision+1,tuple(bindings)),
@@ -324,6 +342,9 @@ class ProviderEditor:
         async with self._lock:
             current=self._current(view)
             inventory=self._scan()
+            from .openings import legacy_opening_group
+            if self.dynamic_openings and legacy_opening_group(cid_for(binding)) and current.get(binding.target) is None:
+                raise ValueError("Use opening management for new bindings")
             # Non-manual confirmation must be from the displayed preview.
             if binding.origin!=BindingOrigin.MANUAL and binding not in discovery_candidates(view.preview):
                 raise ValueError("Unknown candidate")
@@ -406,7 +427,17 @@ class ProviderEditor:
             if action=="restore":
                 if old is None or old.disposition!=BindingDisposition.EXCLUDED:
                     raise ValueError("Unknown exclusion")
-                rows=[b for b in current.bindings if b.target!=old.target]
+                if dict(old.options).get("event_strategy")=="legacy_lid":
+                    # Restore the explicitly retained pair, rather than losing
+                    # the dedicated event source on a generic clear decision.
+                    from ..core.bindings import RoleBinding
+                    chosen=validate_opening_binding(replace(old,
+                        disposition=BindingDisposition.ACTIVE,excluded_refs=(),
+                        roles=(RoleBinding("contact",(old.excluded_refs[0],)),
+                               RoleBinding("lid_event",(old.excluded_refs[1],)))))
+                    rows=[chosen if b.target==old.target else b for b in current.bindings]
+                else:
+                    rows=[b for b in current.bindings if b.target!=old.target]
             elif action=="exclude":
                 if old is None:
                     c=candidates.get(target_id)
@@ -424,9 +455,8 @@ class ProviderEditor:
                 if old.disposition!=BindingDisposition.ACTIVE:
                     raise ValueError("Opening is not active")
                 role="cover" if kind.value=="curtain" else "contact"
-                options=tuple((k,v) for k,v in old.options if k!="event_strategy")
                 chosen=validate_opening_binding(replace(old,roles=(),disposition=BindingDisposition.EXCLUDED,
-                            excluded_refs=old.entities_for(role),options=options))
+                            excluded_refs=old.entities_for(role)+old.entities_for("lid_event")))
                 rows=[b for b in current.bindings if b.target!=old.target]+[chosen]
             else:
                 raise ValueError("Unknown opening action")
@@ -439,7 +469,7 @@ class ProviderEditor:
             original=discovery_candidates(view.preview)
             reviewed=plan_discovery(view)
             inventory=self._scan()
-            fresh=await self._sources(inventory)
+            fresh=self._review_preview(current,await self._sources(inventory))
             self._require_open()
             if original!=discovery_candidates(fresh) or view.preview.issues!=fresh.issues:
                 raise ImportPreviewChanged("Discovery preview changed")
@@ -464,7 +494,7 @@ def get_editor(hass,entry_id):
         async def sources(inventory):
             return await hass.async_add_executor_job(lambda:discover_configured_roles(inventory))
 
-        editors[entry_id]=ProviderEditor(create_storage(hass,entry_id),lambda:async_scan(hass),sources)
+        editors[entry_id]=ProviderEditor(create_storage(hass,entry_id),lambda:async_scan(hass),sources,dynamic_openings=True)
     return editors[entry_id]
 
 

@@ -129,6 +129,9 @@ _LEGACY_LID = "home.lid"
 _PURPOSE_OPTIONS = frozenset(("purpose","open_value","closed_value","custom_purpose"))
 _COMMON_OPTIONS = frozenset(("include_overview","include_safety","legacy_target","event_strategy"))
 
+def legacy_opening_group(cid):
+    return cid in (_LEGACY_CURTAINS|{_LEGACY_LID})
+
 def is_opening_binding(binding):
     return (binding.target.id.startswith("opening:") or
             binding.adapter_id == _DYNAMIC_ADAPTER or
@@ -188,11 +191,17 @@ def validate_opening_binding(binding):
     role="cover" if kind==OpeningKind.CURTAIN else "contact"
     domains={"cover"} if kind==OpeningKind.CURTAIN else {"sensor","binary_sensor"}
     if binding.disposition==BindingDisposition.EXCLUDED:
-        if len(binding.excluded_refs)!=1:
+        if len(binding.excluded_refs) not in (1,2):
             raise ValueError("Invalid opening exclusion")
         ref=binding.excluded_refs[0]
         if "event_strategy" in options:
-            raise ValueError("Excluded opening has event strategy")
+            if (kind!=OpeningKind.CONTACT or legacy!=_LEGACY_LID or options.get("purpose")!="lid"
+                    or options["event_strategy"]!="legacy_lid" or len(binding.excluded_refs)!=2
+                    or not binding.excluded_refs[1].entity_id.startswith("event.")
+                    or binding.excluded_refs[1].attribute is not None):
+                raise ValueError("Invalid excluded lid event")
+        elif len(binding.excluded_refs)!=1:
+            raise ValueError("Unexpected excluded event")
     elif binding.disposition==BindingDisposition.ACTIVE:
         refs=binding.entities_for(role)
         if len(refs)!=1:
@@ -219,14 +228,21 @@ def validate_opening_snapshot(snapshot):
     if not isinstance(snapshot, BindingSnapshot):
         raise ValueError("Invalid opening snapshot")
     claimed=set()
+    aliases=set()
+    legacy_refs=legacy_opening_refs(snapshot)
     for b in snapshot.bindings:
         if not is_opening_binding(b):
             continue
         validate_opening_binding(b)
+        alias=dict(b.options).get("legacy_target")
+        if alias:
+            if alias in aliases or any(x.target.id=="native:"+alias and x.disposition==BindingDisposition.ACTIVE for x in snapshot.bindings):
+                raise ValueError("Duplicate legacy opening alias")
+            aliases.add(alias)
         refs=b.excluded_refs if b.disposition==BindingDisposition.EXCLUDED else tuple(
             ref for role in b.roles for ref in role.entities)
         for ref in refs:
-            if ref.identity in claimed:
+            if ref.identity in claimed or ref.identity in legacy_refs:
                 raise ValueError("Duplicate opening source")
             claimed.add(ref.identity)
     return snapshot
@@ -284,7 +300,7 @@ def plan_opening_migration(snapshot):
     return validate_opening_snapshot(BindingSnapshot(snapshot.revision+1,bindings))
 
 async def commit_opening_migration(storage, *, expected_revision):
-    """Explicit migration transaction; do not invoke during legacy startup."""
+    """Explicit atomic migration transaction used on first v1.1 load."""
     current=storage.snapshot
     if type(expected_revision) is not int or current.revision!=expected_revision:
         raise ValueError("Stale opening migration revision")

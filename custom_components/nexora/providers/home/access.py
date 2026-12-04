@@ -65,7 +65,7 @@ def dynamic_curtains(d):
 def opening_overview_rows(d):
     """Selected configured openings, sorted by category; no duplicate legacy aliases."""
     rows=d.get("openings",{})
-    if not rows:
+    if not rows and not d.get("dynamic_openings"):
         return None
     migrated={row["legacy_target"] for row in rows.values() if row["legacy_target"]}
     selected=[]

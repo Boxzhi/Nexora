@@ -76,6 +76,10 @@ def group_choices(view,category,zh):
         if cid.split(".",1)[0]!=category:
             continue
         saved=view.snapshot.get(spec.target)
+        if getattr(view,"dynamic_openings",False):
+            from .discovery.openings import legacy_opening_group
+            if legacy_opening_group(cid) and saved is None:
+                continue
         count=sum(b.target==spec.target for b in candidates)
         status=("excluded" if saved.disposition==BindingDisposition.EXCLUDED else "saved") if saved else (
             "ambiguous" if count>1 else "candidate" if count else "unconfigured")

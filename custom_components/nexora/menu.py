@@ -75,7 +75,7 @@ OPENING_DEVICES=OPENING_PARENT+".dynamic_devices"
 def opening_menu(profile):
     """Request-local overlay, never added to the fixed capability registry."""
     rows=profile.home.data.get("openings",{})
-    if not rows:
+    if not rows and not profile.home.data.get("dynamic_openings"):
         return None
     items={}
     requests={}
@@ -91,7 +91,8 @@ def opening_menu(profile):
         leaf(OPENING_PARENT+".dynamic_doors","房门状态",40,"opening_doors")
     if any(row["kind"]=="contact" and row["purpose"] not in ("window","door","garage") for row in rows.values()):
         leaf(OPENING_PARENT+".dynamic_other","其他开合设备",50,"opening_other")
-    items[OPENING_DEVICES]=Item(OPENING_DEVICES,"单个设备查询",OPENING_PARENT,60,"menu")
+    if rows:
+        items[OPENING_DEVICES]=Item(OPENING_DEVICES,"单个设备查询",OPENING_PARENT,60,"menu")
     ordered=sorted(rows.items(),key=lambda item:(item[1]["kind"],item[1]["name"],item[0]))
     counts={}
     for _,row in ordered:

@@ -99,7 +99,7 @@ def _home_shape(one,many,options):
     d["utility"]={n:one("home.utility",r) for n,r in zip(labels,("e1","e2","g","w"))}
     return d
 
-def project(snapshot,inventory,*,previous=None,history_config=None):
+def project(snapshot,inventory,*,previous=None,history_config=None,dynamic_openings=False):
     if history_config is not None and not isinstance(history_config,SourceConfig):
         raise ValueError("Invalid source configuration")
     if not isinstance(snapshot,BindingSnapshot):
@@ -217,6 +217,7 @@ def project(snapshot,inventory,*,previous=None,history_config=None):
     # Names are presentation metadata, not entity references or room IDs.
     hd["curtain_names"]={n:groups.get("home.curtain."+n,(n+"窗帘",{}))[0] for n in hb.CLIMATE}
     hd["openings"]=opening_rows
+    hd["dynamic_openings"]=dynamic_openings
     hd["legacy_opening_groups"]=tuple(cid for cid in groups if cid.startswith("home.curtain.") or cid=="home.lid")
     # Keep fixed aliases operational for already migrated records. Do not
     # replace unrelated legacy bindings or synthesize new room identities.
@@ -341,7 +342,7 @@ def assess(p,cap):
         if q=="windows":
             keys=tuple((key,"contact") for key,row in dynamic.items() if row["purpose"]=="window")
             return opening_assessment(p,keys)
-        if q=="curtains" and any(row["kind"]=="curtain" for row in dynamic.values()):
+        if q=="curtains" and (p.home.data.get("dynamic_openings") or any(row["kind"]=="curtain" for row in dynamic.values())):
             keys=tuple((key,"cover") for key,row in dynamic.items() if row["kind"]=="curtain")
             keys+=tuple((cid,"cover") for cid in p.groups if cid.startswith("home.curtain."))
             return opening_assessment(p,keys)
