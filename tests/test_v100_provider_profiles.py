@@ -205,7 +205,16 @@ class ProfilesTests(unittest.IsolatedAsyncioTestCase):
                 req=HomeRequest(slots["luxe_home_query"],slots["luxe_home_target"])
                 expected=await home.evaluate(req,original,reader)
                 actual=await home.evaluate(req,projected.home,reader)
-                self.assertEqual(actual.speech,expected.speech,(mode,c["id"]))
+                expected_speech=expected.speech
+                if req.query=="lid":
+                    # RC.5 deliberately standardizes the standalone wording
+                    # with the overview; the legacy reference has no event role.
+                    expected_speech={
+                        "马桶盖：打开。":"马桶盖：已打开",
+                        "马桶盖：关闭。":"马桶盖：已合上",
+                        "马桶盖：状态无法确认。":"马桶盖：状态未知",
+                    }[expected_speech]
+                self.assertEqual(actual.speech,expected_speech,(mode,c["id"]))
 
     async def test_full_utility_projection_preserves_all_original_replies(self):
         from test_v100_utility_parity import Reader as UReader,profile,NOW,slots_for

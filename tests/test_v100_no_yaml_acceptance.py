@@ -178,7 +178,7 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
                 for heading in ("👨‍👩‍👧‍👦 家庭成员（Wi-Fi）","🔒 门锁及开合状态","💡 灯光","🤖 家电","🌡️ 室内环境"):
                     self.assertIn("\n\n"+heading+"\n",numeric)
                 for fact in ("已连接：爸爸、奶奶","未配置：爷爷","主卧窗帘：已关闭","次卧窗帘：已关闭",
-                             "客餐厅窗帘：已关闭","马桶盖：已关闭","暂无家电运行"):
+                             "客餐厅窗帘：已关闭","马桶盖：已合上","暂无家电运行"):
                     self.assertIn(fact,numeric)
                 for unwanted in ("安全及异常","以上为家庭 Wi-Fi 连接状态","未监测：","燃气热水器","（2人）"):
                     self.assertNotIn(unwanted,numeric)
