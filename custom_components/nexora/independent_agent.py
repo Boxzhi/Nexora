@@ -10,7 +10,7 @@ from .agent import ConversationRouter,intent
 from .router import Route,RouteDecision
 from .menu import Reply
 from .data_access.ha_reader import HAEntityReader
-from .independent import alias_options
+from .independent import alias_options,curtain_aliases
 from .natural_language import surface
 from .followup import OTHER_ACCOUNT
 from .performance import Performance,collect,phase,measured,failure
@@ -179,7 +179,7 @@ class IndependentAgent(ConversationRouter):
         guard=copy(self.fallback_guard)
         fixtures,accounts=alias_options(session.profile,self.runtime.settings)
         terms=set(guard.terms)
-        for label,_ in (*fixtures,*accounts):
+        for label,_ in (*fixtures,*accounts,*curtain_aliases(session.profile)):
             value=re.sub(r"\s+","",label.casefold())
             if value:
                 terms.add(value)

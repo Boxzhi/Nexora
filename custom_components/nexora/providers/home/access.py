@@ -33,11 +33,14 @@ def lockreply(d,r,op):
     result="已开启" if l=="已上锁" and key+"：1" in s else "未开启" if l=="已上锁" and key+"：0" in s else "状态无法确认"
     return "门锁"+key+"："+result+"。"
 
+def curtain_name(d,n):
+    return d.get("curtain_names",{}).get(n,n+"窗帘")
+
 def curtain(d,r,n,pos=False):
     eid=d["curtains"][n]
     state=r.state(eid)
     label={"open":"打开","closed":"关闭","opening":"正在打开","closing":"正在关闭"}
-    text=n+"窗帘："+label.get(state,"状态无法确认")
+    text=curtain_name(d,n)+"："+label.get(state,"状态无法确认")
     if pos and state in label:
         text+="，设备报告开合位置"+fmt(r.attr(eid,"current_position"),"%",0,100)
     return text+"。"

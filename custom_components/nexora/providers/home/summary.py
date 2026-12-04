@@ -113,7 +113,7 @@ def _overview_family(d,r):
     return [label+"："+"、".join(names) for label,names in groups.values() if names]
 
 def _overview_access(d,r):
-    from .access import lockstate
+    from .access import lockstate,curtain_name
     from .readings import fmt
     lock=lockstate(d,r)
     lines=["入户门状态："+("未知" if lock=="状态无法确认" else lock)]
@@ -132,7 +132,7 @@ def _overview_access(d,r):
                 label+="（位置"+fmt(pos,"%",0,100)+"，状态与位置不一致）"
             elif state in ("opening","closing") or 0<amount<100:
                 label+="（"+fmt(pos,"%",0,100)+"）"
-        lines.append(n+"窗帘："+label)
+        lines.append(curtain_name(d,n)+"："+label)
     lines.append("马桶盖："+{"关着":"已打开","开着":"已关闭"}.get(r.state(d["lid"]),"状态未知"))
     return lines
 

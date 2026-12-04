@@ -178,6 +178,8 @@ def project(snapshot,inventory,*,previous=None,history_config=None):
         elif isinstance(value,str) and value in reader.refs:
             home_refs[value]=reader.refs[value]
     collect(hd)
+    # Names are presentation metadata, not entity references or room IDs.
+    hd["curtain_names"]={n:groups.get("home.curtain."+n,(n+"窗帘",{}))[0] for n in hb.CLIMATE}
     home=hb.Bindings(_freeze(hd),MappingProxyType(home_refs))
     symbolic=_freeze(_home_shape(lambda c,r:(c,r),lambda c,r:((c,r),),opts))
 

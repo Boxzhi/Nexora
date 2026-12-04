@@ -11,7 +11,7 @@ from pathlib import Path
 from types import MappingProxyType
 import hashlib
 import json
-from .recognition import Rule, SentenceIndex, Candidate, compile_template
+from .recognition import Rule, SentenceIndex, Candidate, compile_template, literal
 from .menu import PARAMETERS, parse_parameter, FutureDateError
 from .semantic_lexicon import UTILITY_NOUNS, utility_noun_phrases
 
@@ -204,10 +204,32 @@ def utility_noun_rules():
             extra.append(Rule("LuxeUtilityQuery",scoped,"{luxe_utility_property}[的]"+phrase))
     return tuple(extra)
 
+def curtain_name_rules(rules,aliases):
+    """Extend only existing curtain query signatures; no new capability."""
+    extra=[]
+    targets={"主卧","次卧","客餐厅"}
+    for name,target in _aliases(aliases,targets):
+        try:
+            literal(name)
+        except ValueError:
+            continue
+        if len(name)>48 or any(c in name for c in "：:；;。！？?!，,、"):
+            continue
+        prefix=target+"窗帘"
+        if name==prefix:
+            continue
+        for rule in rules:
+            slots=dict(rule.slots)
+            if (rule.intent=="LuxeHomeQuery" and slots.get("luxe_home_target")==target
+                    and slots.get("luxe_home_query") in {"curtain","curtain_pos"}
+                    and rule.template.startswith(prefix)):
+                extra.append(Rule(rule.intent,rule.slots,name+rule.template[len(prefix):]))
+    return tuple(extra)
+
 class RegisteredRecognizer:
-    def __init__(self,**local_aliases):
+    def __init__(self,*,curtain_aliases=(),**local_aliases):
         base=load_rules()
-        self.rules=base+terse_bill_rules(base)+utility_noun_rules()+tuple(Rule("LuxeHomeQuery",(("luxe_home_query","battery_low"),("luxe_home_target","all")),s) for s in EXTRA_BATTERY)
+        self.rules=base+curtain_name_rules(base,curtain_aliases)+terse_bill_rules(base)+utility_noun_rules()+tuple(Rule("LuxeHomeQuery",(("luxe_home_query","battery_low"),("luxe_home_target","all")),s) for s in EXTRA_BATTERY)
         self.index=SentenceIndex(self.rules,lists_for(**local_aliases))
         self.catalog=CapabilityIndex()
 

@@ -46,6 +46,10 @@ def alias_options(profile,settings):
         add(accounts,settings.get(key,""),target)
     return tuple(sorted(set(fixtures))),tuple(sorted(set(accounts)))
 
+def curtain_aliases(profile):
+    return tuple(sorted((label,cid.split(".")[-1]) for cid,(label,_) in profile.groups.items()
+                        if cid.startswith("home.curtain.")))
+
 @dataclass(frozen=True,slots=True)
 class Session:
     profile:object
@@ -86,10 +90,10 @@ class IndependentRuntime:
             raise ValueError("Runtime closed")
         with phase('profile'):
             profile=await self.editor.async_profiles(history_config=self.config)
-        key=alias_options(profile,self.settings)
+        key=(*alias_options(profile,self.settings),curtain_aliases(profile))
         async with self._lock:
             if key!=self._alias_key:
-                build=partial(self._recognizer_factory,fixture_aliases=key[0],account_aliases=key[1])
+                build=partial(self._recognizer_factory,fixture_aliases=key[0],account_aliases=key[1],**({'curtain_aliases':key[2]} if key[2] else {}))
                 with phase('recognizer_index'):
                     index=await self._index_executor(build) if self._index_executor else build()
                 self._recognizer=index
