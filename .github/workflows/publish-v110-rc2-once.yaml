@@ -36,7 +36,7 @@ jobs:
           gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs" | jq -e '[.jobs[] | select(.status=="completed" and .conclusion=="success") | .name] | sort == ["hacs","hassfest","tests"]'
           test "$(gh api repos/$GH_REPO/git/ref/heads/dev/v1.1.0 --jq '.object.sha')" = "$TARGET"
           test "$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq '[.[] | select(.ref=="refs/tags/v1.1.0-rc.2")] | length')" = 0
-          gh api "repos/$GH_REPO/contents/custom_components/nexora/manifest.json?ref=$TARGET" --jq .content | base64 -d | jq -e '.version=="1.1.0-rc.1" and .domain=="nexora"'
+          gh api "repos/$GH_REPO/contents/custom_components/nexora/manifest.json?ref=$TARGET" --jq .content | base64 -d | jq -e '.version=="1.1.0-rc.2" and .domain=="nexora"'
       - name: Publish exact verified pre-release
         shell: bash
         run: |
