@@ -1,5 +1,5 @@
 """Electricity current readings; dates are source metadata, never inferred."""
-from .readings import fmt,valid,stamp,debt
+from .readings import fmt,valid,balance_stamp,debt
 
 def evaluate(req,b,r,now):
     name=b.labels[req.property]
@@ -9,7 +9,7 @@ def evaluate(req,b,r,now):
     if m=="debt":
         return name+"电费："+debt(r.state(balance),True)+"。"
     if m=="update":
-        return name+"电费余额记录更新时间："+stamp(r.safe_attr(balance,"last_reset"),now)+"。"
+        return name+"电费余额记录更新时间："+balance_stamp(r,balance,now)+"。"
     d=b.electric[m]
     text=name+d[0]+"："+fmt(r.state(prefix+m),d[3],d[2],m!="balance")
     if d[4]:

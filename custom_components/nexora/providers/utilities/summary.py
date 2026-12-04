@@ -1,5 +1,5 @@
 """Scope-preserving aggregate account replies."""
-from .readings import fmt,number,debt,stamp
+from .readings import fmt,number,debt,stamp,balance_stamp
 from .water import water_debt,water_update
 
 def roles(req):
@@ -34,7 +34,7 @@ def evaluate(req,b,r,now):
         elif m=="low":
             entries.append(low(name,v))
         elif m=="updates":
-            entries.append(name+"余额记录更新时间："+stamp(r.safe_attr(role,"last_reset"),now))
+            entries.append(name+"余额记录更新时间："+balance_stamp(r,role,now))
         else:
             raise ValueError("Unknown aggregate metric")
     if req.property=="j" or req.period=="all":

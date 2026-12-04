@@ -42,6 +42,13 @@ def stamp(v,now):
         return "数据不可用"
     return (d.astimezone(now.tzinfo) if d.tzinfo else d).strftime("%Y-%m-%d %H:%M:%S")
 
+def balance_stamp(r,role,now):
+    """Prefer a supplier-confirmed collection timestamp, never HA write time."""
+    fetched=parse_stamp(r.safe_attr(role,"last_fetched_at"))
+    if fetched is not None and fetched.utcoffset() is not None and fetched<=now:
+        return stamp(fetched,now)
+    return stamp(r.safe_attr(role,"last_reset"),now)
+
 def debt(v,negative_balance=False):
     x=number(v,False)
     if x is None:
@@ -64,7 +71,7 @@ class Readings:
     def safe_attr(self,role,key):
         return self.attr(role,key) if self.available(role) else None
 
-ATTRIBUTES=frozenset(("last_reset","arrears","last_successful_fetch","usage","charge","read_date","end_meter","billing_month","recent_bills","last_success","daily","monthly"))
+ATTRIBUTES=frozenset(("last_fetched_at","last_reset","arrears","last_successful_fetch","usage","charge","read_date","end_meter","billing_month","recent_bills","last_success","daily","monthly"))
 
 async def read_roles(reader,bindings,roles):
     roles=tuple(dict.fromkeys(roles))

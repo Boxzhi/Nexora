@@ -52,10 +52,12 @@ async def evaluate(req,bindings,reader,now,*,history_session=None,presentation=F
         raise ValueError("Empty utility reply")
     display={}
     if presentation and req.metric=="balance" and req.kind in {"e","w","g"}:
-        from .readings import stamp
-        raw=(readings.safe_attr("e."+req.property+".balance","last_reset") if req.kind=="e" else
-             readings.safe_attr("w.balance","last_successful_fetch") if req.kind=="w" else readings.state("g.update"))
-        display["balance_update"]=stamp(raw,now)
+        from .readings import stamp,balance_stamp
+        if req.kind=="e":
+            display["balance_update"]=balance_stamp(readings,"e."+req.property+".balance",now)
+        else:
+            raw=readings.safe_attr("w.balance","last_successful_fetch") if req.kind=="w" else readings.state("g.update")
+            display["balance_update"]=stamp(raw,now)
     if presentation and req.kind=="g" and req.metric in {"year_pay","year_pay_count"}:
         # These registered metrics are the supplier's current-year payment statistics.
         display["stat_year"]=req.year
