@@ -47,11 +47,16 @@ def select(req,d):
         return family,family_ids(d)
     if q=="person":
         return family,d["family"][t]
+    if q=="windows" and "openings" in d or q in ("opening_state","opening_position","opening_doors","opening_other","opening_all"):
+        rows=access.opening_selection(req,d)
+        return access,tuple(row.get(key) for row in rows for key in ("cover","contact","lid_event"))
     if q in ("lock","door","deadbolt","childlock","windows"):
         return access,(d["lock"],d["lockevent"]) if q=="lock" else (d["lock"],)
     if q in ("curtain","curtain_pos"):
         return access,(d["curtains"][t],)
     if q=="curtains":
+        if any(row["kind"]=="curtain" for row in d.get("openings",{}).values()):
+            return access,tuple(eid for _,eid in access.dynamic_curtains(d))
         return access,tuple(d["curtains"].values())
     if q=="lid":
         return access,(d["lid"],d["lid_event"]) if "lid_event" in d else (d["lid"],)

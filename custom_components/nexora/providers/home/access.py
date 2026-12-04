@@ -51,15 +51,81 @@ def curtain_status(state,position=None,*,explicit_position=False):
         return label+"（"+position_text+"）"
     return label
 
+def dynamic_curtains(d):
+    """One list per actual device; migrated aliases are not repeated."""
+    rows=d.get("openings",{})
+    migrated={row["legacy_target"] for row in rows.values()
+              if row["kind"]=="curtain" and row["legacy_target"]}
+    result=[(curtain_name(d,n),eid) for n,eid in d["curtains"].items()
+            if eid is not None and "home.curtain."+n not in migrated]
+    result.extend((row["name"],row.get("cover")) for row in rows.values()
+                  if row["kind"]=="curtain")
+    return tuple(result)
+
+def opening_selection(req,d):
+    """Validated dynamic target selection. Never accept an entity ID as target."""
+    rows=d.get("openings",{})
+    q,t=req.query,req.target
+    if q in ("opening_state","opening_position"):
+        if t not in rows or q=="opening_position" and rows[t]["kind"]!="curtain":
+            raise ValueError("Unconfigured opening target")
+        return (rows[t],)
+    if t!="all":
+        raise ValueError("Invalid opening aggregate target")
+    if q=="windows":
+        return tuple(row for row in rows.values() if row["purpose"]=="window")
+    if q=="opening_doors":
+        return tuple(row for row in rows.values() if row["purpose"] in ("door","garage"))
+    if q=="opening_other":
+        return tuple(row for row in rows.values() if row["kind"]=="contact" and
+                     row["purpose"] not in ("window","door","garage"))
+    if q=="opening_all":
+        return tuple(rows.values())
+    raise ValueError("Unsupported opening query")
+
+def opening_label(row,r,*,explicit_position=False):
+    if row["kind"]=="curtain":
+        eid=row.get("cover")
+        return curtain_status(r.state(eid),r.attr(eid,"current_position"),
+                              explicit_position=explicit_position)
+    state=r.state(row.get("contact"))
+    if row.get("event_strategy")=="legacy_lid" and row.get("lid_event"):
+        eid=row["lid_event"]
+        when=timestamp(r.state(eid))
+        value=r.attr(eid,"工作状态")
+        # The special event contract is retained only while its state is
+        # available; an unknown event is not evidence of a live contact.
+        if (when is not None and when<=datetime.now(timezone.utc).timestamp()
+                and r.attr(eid,"event_type")=="开/关"
+                and type(value) in (int,str) and str(value).strip() in ("1","2")):
+            return "已打开" if str(value).strip()=="1" else "已合上"
+    if state==row.get("open_value"):
+        return "已打开"
+    if state==row.get("closed_value"):
+        return "已合上" if row["purpose"]=="lid" else "已关闭"
+    return "状态未知"
+
+def opening_reply(req,d,r):
+    selected=opening_selection(req,d)
+    q=req.query
+    if not selected:
+        return {"windows":"未配置窗户开合传感器","opening_doors":"未配置房门开合传感器",
+                "opening_other":"未配置其他开合设备","opening_all":"未配置开合设备"}[q]
+    lines=[row["name"]+"："+opening_label(row,r,explicit_position=q=="opening_position") for row in selected]
+    title={"windows":"已监测窗户状态","opening_doors":"已监测房门状态",
+           "opening_other":"其他开合设备","opening_all":"开合设备状态"}.get(q)
+    return (title+"\n\n" if title else "")+"\n".join(lines)
+
 def curtain_presentation(req,d,r):
     """Structured presentation derived from the same selected snapshot."""
     if req.query not in ("curtains","curtain","curtain_pos"):
         return None
     names=d["curtains"] if req.query=="curtains" else (req.target,)
+    selected=dynamic_curtains(d) if req.query=="curtains" and any(
+        row["kind"]=="curtain" for row in d.get("openings",{}).values()) else tuple(
+        (curtain_name(d,n),d["curtains"][n]) for n in names)
     rows=[]
-    for n in names:
-        eid=d["curtains"][n]
-        name=curtain_name(d,n)
+    for name,eid in selected:
         state=r.state(eid)
         position=r.attr(eid,"current_position")
         rows.append((name+"："+curtain_status(state,position),
@@ -94,12 +160,25 @@ def evaluate(req,d,r):
     if q in ("lock","door","deadbolt","childlock"):
         return lockreply(d,r,q)
     if q=="windows":
+        if "openings" in d:
+            return opening_reply(req,d,r)
+        # Retain isolated historical parity fixtures; production projections
+        # always contain the opening registry and never infer windows from locks.
         return "未配置窗户开合传感器，无法确认窗户状态。"+lockreply(d,r,"door")
+    if q in ("opening_state","opening_position","opening_doors","opening_other","opening_all"):
+        return opening_reply(req,d,r)
     if q=="curtains":
+        if any(row["kind"]=="curtain" for row in d.get("openings",{}).values()):
+            return "全屋窗帘状态\n\n"+"\n".join(name+"："+curtain_status(
+                r.state(eid),r.attr(eid,"current_position")) for name,eid in dynamic_curtains(d))
         return "".join(curtain(d,r,n) for n in d["curtains"])
     if q in ("curtain","curtain_pos"):
         return curtain(d,r,t,q=="curtain_pos")
     if q=="lid":
+        migrated=next((row for row in d.get("openings",{}).values()
+                       if row["legacy_target"]=="home.lid"),None)
+        if migrated:
+            return migrated["name"]+"："+opening_label(migrated,r)
         if "lid_event" in d:
             return "马桶盖："+lid_label(d,r)
         # The isolated legacy parity fixture has no event role.

@@ -25,6 +25,7 @@ from ..providers.utilities.provider import select as utility_select,direct_histo
 from .provider_roles import GROUPS,HOME_LIGHT_KEYS,LIGHT_ROOMS,SCOPES,E_METRICS,G_METRICS
 from .provider_editor import cid_for,options_for,check_collisions
 from .resolver import IdentityResolver,ResolutionStatus
+from .openings import is_opening_binding,validate_opening_snapshot,legacy_opening_refs
 
 @dataclass(frozen=True,slots=True)
 class Role:
@@ -151,6 +152,39 @@ def project(snapshot,inventory,*,previous=None,history_config=None):
         role=get(cid,r)
         return tuple(e.entity_id for e in role.refs)+(None,)*(len(role.statuses)-len(role.refs))
 
+    # Dynamic opening identities are separate from the fixed capability groups.
+    # Resolve only confirmed roles, retaining missing targets as unknown rows.
+    validate_opening_snapshot(snapshot)
+    blocked=legacy_opening_refs(snapshot)
+    opening_rows={}
+    for b in snapshot.bindings:
+        if not is_opening_binding(b) or b.disposition!=BindingDisposition.ACTIVE:
+            continue
+        kind=b.kind.removeprefix("opening.")
+        primary="cover" if kind=="curtain" else "contact"
+        ref=b.entities_for(primary)[0]
+        if ref.identity in blocked:
+            raise ValueError("Duplicate legacy and dynamic opening source")
+        opts=dict(b.options)
+        row={"name":b.name,"kind":kind,"area_id":b.area_id,
+             "purpose":opts.get("purpose"),"custom_purpose":opts.get("custom_purpose"),
+             "open_value":opts.get("open_value"),"closed_value":opts.get("closed_value"),
+             "include_overview":opts["include_overview"],"include_safety":opts["include_safety"],
+             "legacy_target":opts.get("legacy_target"),"event_strategy":opts.get("event_strategy")}
+        cid=b.target.id
+        for role in b.roles:
+            ref=role.entities[0]
+            result=resolver.resolve(ref)
+            resolved=result.resolved
+            if resolved and (resolved.identity!=ref.identity or
+                    resolved.entity_id.partition(".")[0]!=ref.entity_id.partition(".")[0]):
+                resolved=None
+            roles[cid,role.role]=Role(True,(resolved,) if resolved else (),
+                (result.status if resolved or result.status==ResolutionStatus.DISABLED else ResolutionStatus.MISSING,))
+            row[role.role]=resolved.entity_id if resolved else None
+            if role.role==primary and resolved:
+                row["area_id"]=info[resolved.identity].area_id
+        opening_rows[cid]=row
     reader=_Reader(ref for role in roles.values() for ref in role.refs)
     rows=[];targets={}
     for k in LIGHT_ROOMS:
@@ -180,6 +214,22 @@ def project(snapshot,inventory,*,previous=None,history_config=None):
     collect(hd)
     # Names are presentation metadata, not entity references or room IDs.
     hd["curtain_names"]={n:groups.get("home.curtain."+n,(n+"窗帘",{}))[0] for n in hb.CLIMATE}
+    hd["openings"]=opening_rows
+    # Keep fixed aliases operational for already migrated records. Do not
+    # replace unrelated legacy bindings or synthesize new room identities.
+    for row in opening_rows.values():
+        legacy=row["legacy_target"]
+        if row["kind"]=="curtain" and legacy:
+            n=legacy.removeprefix("home.curtain.")
+            hd["curtains"][n]=row.get("cover")
+            hd["curtain_names"][n]=row["name"]
+        elif legacy=="home.lid":
+            hd["lid"]=row.get("contact")
+            hd["lid_event"]=row.get("lid_event")
+        for key in ("cover","contact","lid_event"):
+            eid=row.get(key)
+            if eid is not None:
+                home_refs[eid]=reader.refs[eid]
     home=hb.Bindings(_freeze(hd),MappingProxyType(home_refs))
     symbolic=_freeze(_home_shape(lambda c,r:(c,r),lambda c,r:((c,r),),opts))
 
@@ -223,6 +273,15 @@ def _assess(p,keys,*,all_required=False):
     ready=all(r.ready for r in values) if all_required else any(r.ready for r in selected)
     return Assessment("visible" if ready else "temporary",
                       "configured" if not partial else "partial_or_unavailable",partial,readable)
+
+def opening_assessment(p,keys):
+    if not keys:
+        return Assessment("hidden","not_configured")
+    # Missing and disabled confirmed targets must still be reportable as
+    # unknown. Read only identities which resolved; never query recycled IDs.
+    ready=any(p.roles.get(key,EMPTY).ready for key in keys)
+    return Assessment("visible" if ready else "temporary",
+                      "configured" if ready else "partial_or_unavailable",False,True)
 
 def _utility_key(role):
     if role.startswith("h."):
@@ -275,8 +334,20 @@ def assess(p,cap):
         return _assess(p,tuple((cid,r) for r in roles))
     if intent=="LuxeHomeQuery":
         q,t=slots["luxe_home_query"],slots["luxe_home_target"]
+        dynamic=p.home.data.get("openings",{})
         if q=="windows":
-            return Assessment("hidden","unsupported_window_query")
+            keys=tuple((key,"contact") for key,row in dynamic.items() if row["purpose"]=="window")
+            return opening_assessment(p,keys)
+        if q=="curtains" and any(row["kind"]=="curtain" for row in dynamic.values()):
+            keys=tuple((key,"cover") for key,row in dynamic.items() if row["kind"]=="curtain")
+            keys+=tuple((cid,"cover") for cid in p.groups if cid.startswith("home.curtain."))
+            return opening_assessment(p,keys)
+        if q in ("curtain","curtain_pos","lid"):
+            legacy="home.lid" if q=="lid" else "home.curtain."+t
+            keys=tuple((key,"contact" if q=="lid" else "cover") for key,row in dynamic.items()
+                       if row["legacy_target"]==legacy)
+            if keys:
+                return opening_assessment(p,keys)
         if q.startswith("duration"):
             kind=p.home_requirements["rooms"][t]["kind"]
             if kind=="es5":
