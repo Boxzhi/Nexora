@@ -124,7 +124,10 @@ def _overview_lock(d,r):
 
 def _overview_access(d,r):
     """Non-lock openings; keep room roles and lid event priority unchanged."""
-    from .access import curtain_name,curtain_status,lid_label
+    from .access import curtain_name,curtain_status,lid_label,opening_overview_rows,opening_label
+    selected=opening_overview_rows(d)
+    if selected is not None:
+        return [row["name"]+"："+(lid_label(d,r) if row["kind"]=="legacy_lid" else opening_label(row,r)) for row in selected]
     lines=[]
     for n in d["curtains"]:
         eid=d["curtains"][n]
@@ -241,4 +244,4 @@ def overview(d,r,remaining,*,member_lines=None):
         u=list(dict.fromkeys([*u,*unknown]))
     if a or u:
         sections.append(("🛡️ 安全及异常",[*a,*(["无法确认："+"、".join(u)] if u else [])]))
-    return "全屋概况\n\n"+"\n\n".join("\n".join([heading,*lines]) for heading,lines in sections)
+    return "全屋概况\n\n"+"\n\n".join("\n".join([heading,*lines]) for heading,lines in sections if lines)

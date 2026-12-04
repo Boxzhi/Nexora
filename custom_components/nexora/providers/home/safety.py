@@ -1,5 +1,5 @@
 """Scope-aware safety and fault summaries, distinguishing unknown from normal."""
-from .access import lockstate
+from .access import lockstate,opening_safety_rows,opening_label
 from .readings import BAD,fmt,number,valid
 
 def wet(d,r,n):
@@ -22,6 +22,12 @@ def alert_items(d,r,kind):
                 a.append("入户门锁"+l)
             elif l=="状态无法确认":
                 u.append("入户门锁")
+            for row in opening_safety_rows(d):
+                label=opening_label(row,r)
+                if label=="已打开":
+                    a.append(row["name"]+"未关闭")
+                elif label=="状态未知":
+                    u.append(row["name"]+"开合状态")
         for eid,n,ok in ((A["b"]["fault"],"浴霸","No Faults"),(A["a"]["fault"],"晾衣机","无故障"),(d["protector"],"总进线保护器","无故障")):
             s=r.state(eid)
             if s in BAD:
@@ -81,7 +87,10 @@ def alerts(d,r,kind):
     text="需要注意："+"；".join(a) if a else "未确认到异常，但部分项目无法核实" if u else no_alert[kind]
     text+=("；数据不可用："+"、".join(dict.fromkeys(u)) if u else "")+"。"
     if kind in ("all","safety"):
-        text+="未监测窗户、实时烟雾和燃气泄漏；洗衣机关机时不判断故障。"
+        if any(row["purpose"]=="window" for row in opening_safety_rows(d)):
+            text+="未监测实时烟雾和燃气泄漏；洗衣机关机时不判断故障。"
+        else:
+            text+="未监测窗户、实时烟雾和燃气泄漏；洗衣机关机时不判断故障。"
     elif kind=="faults":
         text+="洗衣机提示不代表完整故障诊断，关机时不判断故障。"
     return text

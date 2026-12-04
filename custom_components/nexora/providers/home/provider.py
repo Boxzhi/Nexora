@@ -32,6 +32,8 @@ def alert_ids(d,kind):
         if kind!="faults":
             ids.extend(d["water"].values())
             ids.append(d["lock"])
+            ids.extend(row.get(key) for row in access.opening_safety_rows(d)
+                       for key in ("contact","lid_event"))
         ids.extend((A["b"]["fault"],A["a"]["fault"],d["protector"],A["p"]["fault"],A["p"]["bits"],
                     A["w"]["power"],A["w"]["phase"],A["w"]["message"]))
     if kind in ("utility","all"):
@@ -96,7 +98,7 @@ def select(req,d):
         return summary,app_ids(d,q=="apps_running")
     if q=="overview":
         return summary,[*family_ids(d),d["lock"],d["lockevent"],*d["lights"].values(),*app_ids(d,True),
-                        *climate_ids(d,("temp","hum")),*alert_ids(d,"all"),*d["curtains"].values(),d["lid"],*([d["lid_event"]] if "lid_event" in d else [])]
+                        *climate_ids(d,("temp","hum")),*alert_ids(d,"all"),*access.opening_overview_ids(d)]
     raise ValueError("Unsupported home query")
 
 async def evaluate(req,bindings,reader):

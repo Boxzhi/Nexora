@@ -217,6 +217,7 @@ def project(snapshot,inventory,*,previous=None,history_config=None):
     # Names are presentation metadata, not entity references or room IDs.
     hd["curtain_names"]={n:groups.get("home.curtain."+n,(n+"窗帘",{}))[0] for n in hb.CLIMATE}
     hd["openings"]=opening_rows
+    hd["legacy_opening_groups"]=tuple(cid for cid in groups if cid.startswith("home.curtain.") or cid=="home.lid")
     # Keep fixed aliases operational for already migrated records. Do not
     # replace unrelated legacy bindings or synthesize new room identities.
     for row in opening_rows.values():
@@ -370,6 +371,16 @@ def assess(p,cap):
             keys=tuple(k for k in keys if p.roles.get(k,EMPTY).eligible)
         elif q=="overview" and not p.roles.get(("home.lid","lid_event"),EMPTY).eligible:
             keys=tuple(k for k in keys if k!=("home.lid","lid_event"))
+        if q in ("overview","safety","alerts"):
+            chosen=tuple((key,role) for key,row in dynamic.items()
+                         if row["include_safety"] or (q=="overview" and row["include_overview"])
+                         for role in ("cover","contact","lid_event") if role in row)
+            if chosen:
+                result=_assess(p,(*keys,*chosen))
+                if not result.readable:
+                    # Confirmed missing devices are still reportable as unknown.
+                    return Assessment("temporary","partial_or_unavailable",True,True)
+                return result
         return _assess(p,keys)
     if intent=="LuxeUtilityQuery":
         req=UtilityRequest(slots["utility_kind"],slots["utility_metric"],slots["luxe_utility_property"],slots.get("utility_period",""))

@@ -62,6 +62,41 @@ def dynamic_curtains(d):
                   if row["kind"]=="curtain")
     return tuple(result)
 
+def opening_overview_rows(d):
+    """Selected configured openings, sorted by category; no duplicate legacy aliases."""
+    rows=d.get("openings",{})
+    if not rows:
+        return None
+    migrated={row["legacy_target"] for row in rows.values() if row["legacy_target"]}
+    selected=[]
+    for n,eid in d["curtains"].items():
+        cid="home.curtain."+n
+        if cid in d.get("legacy_opening_groups",()) and cid not in migrated:
+            selected.append({"name":curtain_name(d,n),"kind":"curtain","cover":eid})
+    for row in rows.values():
+        if row["include_overview"] and row["kind"]=="curtain":
+            selected.append(row)
+    for category in ("window","door","garage","other"):
+        for row in rows.values():
+            if not row["include_overview"] or row["kind"]!="contact":
+                continue
+            purpose=row["purpose"]
+            if purpose==category or category=="other" and purpose not in ("window","door","garage"):
+                selected.append(row)
+    if "home.lid" in d.get("legacy_opening_groups",()) and "home.lid" not in migrated:
+        selected.append({"name":"马桶盖","kind":"legacy_lid","contact":d["lid"],"lid_event":d.get("lid_event")})
+    return tuple(selected)
+
+def opening_overview_ids(d):
+    rows=opening_overview_rows(d)
+    if rows is None:
+        return (*d["curtains"].values(),d["lid"],*([d["lid_event"]] if "lid_event" in d else []))
+    return tuple(row.get(key) for row in rows for key in ("cover","contact","lid_event"))
+
+def opening_safety_rows(d):
+    return tuple(row for row in d.get("openings",{}).values()
+                 if row["kind"]=="contact" and row["include_safety"])
+
 def opening_selection(req,d):
     """Validated dynamic target selection. Never accept an entity ID as target."""
     rows=d.get("openings",{})

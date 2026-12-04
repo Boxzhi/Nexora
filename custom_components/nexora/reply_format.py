@@ -577,6 +577,8 @@ def _home_style(value,ids,presentation=None):
         value=value.replace("未确认到异常，但部分项目无法核实；数据不可用：","暂未确认到异常\n\n无法确认：")
         value=value.replace("未监测窗户、实时烟雾和燃气泄漏；洗衣机关机时不判断故障。",
                             "未监测：窗户、实时烟雾、燃气泄漏\n洗衣机关机时不判断故障")
+        value=value.replace("未监测实时烟雾和燃气泄漏；洗衣机关机时不判断故障。",
+                            "未监测：实时烟雾、燃气泄漏\n洗衣机关机时不判断故障")
         value=value.replace("。未监测：","\n未监测：")
         value=value.replace("已监测设备未报告故障。洗衣机提示不代表完整故障诊断，关机时不判断故障。",
                             "已监测设备未报告故障\n洗衣机关机时不判断故障；设备提示不代表完整故障诊断")
