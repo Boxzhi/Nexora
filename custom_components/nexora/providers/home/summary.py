@@ -116,7 +116,7 @@ def _overview_access(d,r):
     from .access import lockstate
     from .readings import fmt
     lock=lockstate(d,r)
-    lines=["门锁状态："+("未知" if lock=="状态无法确认" else lock)]
+    lines=["入户门状态："+("未知" if lock=="状态无法确认" else lock)]
     if lock=="状态无法确认":
         a=str(r.attr(d["lockevent"],"锁动作"))
         if a in ("1","2") and timestamp(r.state(d["lockevent"])) is not None:

@@ -31,7 +31,7 @@ class RC3Overview(unittest.IsolatedAsyncioTestCase):
         d=self.data
         got=await self.render(updates={d["heater"]:("on",{})})
         expected=("全屋概况\n\n👨‍👩‍👧‍👦 家庭成员（Wi-Fi）\n已连接：爸爸、奶奶\n未连接：妈妈\n未配置：爷爷"
-                  "\n\n🔒 门锁及开合状态\n门锁状态：已上锁\n主卧窗帘：已关闭\n次卧窗帘：已关闭\n客餐厅窗帘：已关闭\n马桶盖：已关闭"
+                  "\n\n🔒 门锁及开合状态\n入户门状态：已上锁\n主卧窗帘：已关闭\n次卧窗帘：已关闭\n客餐厅窗帘：已关闭\n马桶盖：已关闭"
                   "\n\n💡 灯光\n15组灯具均已关闭\n\n🤖 家电\n暂无家电运行"
                   "\n\n🌡️ 室内环境\n平均温度：20.8℃\n平均湿度：55%")
         self.assertEqual(got,expected)
@@ -41,13 +41,13 @@ class RC3Overview(unittest.IsolatedAsyncioTestCase):
     async def test_unknown_lock_history_and_sensor_mapping(self):
         d=self.data
         got=await self.render("lock_history",{d["lid"]:("关着",{})})
-        self.assertIn("门锁状态：未知\n最近记录：上锁",got)
+        self.assertIn("入户门状态：未知\n最近记录：上锁",got)
         self.assertIn("马桶盖：已打开",got)
         self.assertTrue(got.endswith("🛡️ 安全及异常\n无法确认：入户门锁"))
         for unwanted in ("仅供参考","不代表当前状态","暂未确认到异常","未监测","洗衣机关机时"):
             self.assertNotIn(unwanted,got)
         got=await self.render("invalid")
-        self.assertIn("门锁状态：未知",got)
+        self.assertIn("入户门状态：未知",got)
         self.assertNotIn("最近记录",got)
 
     async def test_curtain_individual_partial_moving_and_unknown(self):
