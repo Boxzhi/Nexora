@@ -1,0 +1,74 @@
+name: Publish verified Nexora RC.6
+on:
+  push:
+    branches:
+      - release/rc6-publish
+    paths:
+      - .github/workflows/publish-rc6-once.yaml
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: nexora-rc6-publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'Boxzhi/Nexora'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: Boxzhi/Nexora
+      TARGET: a608061720c70e1347e6d6c6024f060879bbfd02
+      TAG: v1.0.0-rc.6
+      RUN_ID: "47266350748"
+    steps:
+      - name: Wait for exact candidate validation and enforce release gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 60); do
+            run="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID")"
+            test "$(jq -r .head_sha <<< "$run")" = "$TARGET"
+            test "$(jq -r .head_branch <<< "$run")" = "dev/v1.0.0-rc.6"
+            test "$(jq -r .name <<< "$run")" = "Nexora validation"
+            if test "$(jq -r .status <<< "$run")" = completed; then
+              test "$(jq -r .conclusion <<< "$run")" = success
+              break
+            fi
+            sleep 10
+          done
+          test "$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq '.status')" = completed
+          test "$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq '.conclusion')" = success
+          gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs" | jq -e '[.jobs[] | select(.status=="completed" and .conclusion=="success") | .name] | sort == ["hacs","hassfest","tests"]'
+          test "$(gh api repos/$GH_REPO/git/ref/heads/dev/v1.0.0-rc.6 --jq '.object.sha')" = "$TARGET"
+          test "$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq 'length')" = 0
+          gh api "repos/$GH_REPO/contents/custom_components/nexora/manifest.json?ref=$TARGET" --jq .content | base64 -d | jq -e '.version=="1.0.0-rc.6" and .domain=="nexora"'
+      - name: Create pre-release from verified commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/rc6-notes.md" <<'NOTES'
+          ## 全屋概况展示优化
+
+          - 入户门锁独立展示；窗帘与马桶盖归入「🪟 开合状态」。
+          - 无确认家电活动时隐藏家电区块；未知运行状态转入安全及异常，不把未知误认为停机。
+          - 有家电活动时保留运行、暂停、预约等信息，独立家电查询不变。
+          - 保留 RC.5 的采集时间、窗帘自定义名称、马桶盖事件优先级与家庭成员等功能。
+
+          ## 回归及安装
+
+          - 固定候选提交通过 Python、JavaScript、发布包完整性、HACS 和 Hassfest 验证。
+          - 保留 443 项注册能力、150 个设计场景、83 个角色组、Schema 1 和既有运行依赖。
+          - 最低 HA Core：2026.11.3。通过 HACS 自定义仓库选择此预发行版本，安装后重启并执行实机验收。
+          - 固定提交：a608061720c70e1347e6d6c6024f060879bbfd02
+
+          [完整 CI](https://github.com/Boxzhi/Nexora/actions/runs/47266350748) · [发布说明](https://github.com/Boxzhi/Nexora/blob/a608061720c70e1347e6d6c6024f060879bbfd02/docs/rc6-release-notes.zh-CN.md) · [实机验收](https://github.com/Boxzhi/Nexora/blob/a608061720c70e1347e6d6c6024f060879bbfd02/docs/rc6-release-acceptance.md)
+          NOTES
+          gh release create "$TAG" --target "$TARGET" --title "Nexora $TAG" --notes-file "$RUNNER_TEMP/rc6-notes.md" --prerelease --latest=false
+      - name: Verify release and tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$GH_REPO/git/ref/tags/$TAG --jq '.object.sha')" = "$TARGET"
+          gh release view "$TAG" --json tagName,isPrerelease,isDraft,url,targetCommitish | jq -e '.tagName=="v1.0.0-rc.6" and .isPrerelease and (.isDraft|not)'
