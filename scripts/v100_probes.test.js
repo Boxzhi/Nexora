@@ -5,7 +5,7 @@ const vm=require('node:vm');
 const path=require('node:path');
 const read=p=>fs.readFileSync(path.join(__dirname,p),'utf8');
 const full=read('v100_full_probe.js'),follow=read('v100_followup_probe.js');
-const manifest=JSON.parse(read('../custom_components/nexora/manifest.json'));
+const manifest=JSON.parse(read('fixtures/v100_manifest.json'));
 const VERSION='1.0.0';
 const opts={primary:'测试东宅',secondary:'测试西宅',firstMonth:'2026-10',secondMonth:'2026-11'};
 const marker=' let agent,ids={};';

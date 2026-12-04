@@ -494,6 +494,16 @@ def _presence_style(value,ids):
     return value
 
 def _home_style(value,ids):
+    if ids == {"home.access.curtains.curtains_all"}:
+        raw = value.strip()
+        rows = raw.split("。")
+        if rows[-1] == "":
+            rows.pop()
+        parsed = [re.fullmatch(r"([^：；。\n]{1,256})：(打开|关闭|正在打开|正在关闭|状态无法确认)", row.strip()) for row in rows]
+        if parsed and all(parsed):
+            labels = {"打开": "已打开", "关闭": "已关闭", "状态无法确认": "状态未知"}
+            return render_section("全屋窗帘状态",
+                                  [m[1] + "：" + labels.get(m[2], m[2]) for m in parsed])
     # RC.3 overview is already composed from verified role readings.
     if "home.overview.overview_all" in ids and value.startswith("全屋概况\n\n👨‍👩‍👧‍👦 家庭成员（Wi-Fi）\n"):
         return value
@@ -535,10 +545,7 @@ def _home_style(value,ids):
         raw=body.splitlines()
         rows=[re.fullmatch(r"([^：；。\n]+)窗帘：(打开|关闭|正在打开|正在关闭)，设备报告开合位置(\d+(?:\.\d+)?%)。",line) for line in raw]
         if rows and all(rows) and len(set(m[1] for m in rows))==len(rows):
-            states={m[2] for m in rows};positions={m[3] for m in rows}
-            if len(rows)==3 and ((states=={"打开"} and positions=={"100%"}) or (states=={"关闭"} and positions=={"0%"})):
-                return render_section("全屋窗帘",["3组窗帘均已"+rows[0][2]+"（"+rows[0][3]+"）"])
-            return render_section("全屋窗帘",[m[1]+"："+("已" if m[2] in ("打开","关闭") else "")+m[2]+"（"+m[3]+"）" for m in rows]+["（位置为设备上报值）"])
+            return render_section("全屋窗帘状态",[m[1]+"窗帘："+("已" if m[2] in ("打开","关闭") else "")+m[2]+"（"+m[3]+"）" for m in rows]+["（位置为设备上报值）"])
         value=value.replace(head,"全屋窗帘",1)
     if any(i.startswith("home.safety.") for i in ids) or "home.overview.overview_all" in ids:
         value=value.replace("未确认到异常，但部分项目无法核实；数据不可用：","暂未确认到异常\n\n无法确认：")
