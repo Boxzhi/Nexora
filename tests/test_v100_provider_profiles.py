@@ -214,6 +214,10 @@ class ProfilesTests(unittest.IsolatedAsyncioTestCase):
                         "马桶盖：关闭。":"马桶盖：已合上",
                         "马桶盖：状态无法确认。":"马桶盖：状态未知",
                     }[expected_speech]
+                if req.query=="windows":
+                    # v1.1.0 windows are independent of entry-door locks.
+                    expected_speech="未配置窗户开合传感器"
+                    self.assertEqual(reader.calls[-1][0],())
                 self.assertEqual(actual.speech,expected_speech,(mode,c["id"]))
 
     async def test_full_utility_projection_preserves_all_original_replies(self):

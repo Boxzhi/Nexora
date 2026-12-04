@@ -165,12 +165,12 @@ def project(snapshot,inventory,*,previous=None,history_config=None):
         ref=b.entities_for(primary)[0]
         if ref.identity in blocked:
             raise ValueError("Duplicate legacy and dynamic opening source")
-        opts=dict(b.options)
+        opening_opts=dict(b.options)
         row={"name":b.name,"kind":kind,"area_id":b.area_id,
-             "purpose":opts.get("purpose"),"custom_purpose":opts.get("custom_purpose"),
-             "open_value":opts.get("open_value"),"closed_value":opts.get("closed_value"),
-             "include_overview":opts["include_overview"],"include_safety":opts["include_safety"],
-             "legacy_target":opts.get("legacy_target"),"event_strategy":opts.get("event_strategy")}
+             "purpose":opening_opts.get("purpose"),"custom_purpose":opening_opts.get("custom_purpose"),
+             "open_value":opening_opts.get("open_value"),"closed_value":opening_opts.get("closed_value"),
+             "include_overview":opening_opts["include_overview"],"include_safety":opening_opts["include_safety"],
+             "legacy_target":opening_opts.get("legacy_target"),"event_strategy":opening_opts.get("event_strategy")}
         cid=b.target.id
         for role in b.roles:
             ref=role.entities[0]
