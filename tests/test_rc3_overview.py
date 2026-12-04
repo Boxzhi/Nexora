@@ -27,12 +27,12 @@ class RC3Overview(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn(self.data["heater"],{r.entity_id for r in self.reader.calls[0][0]})
         return result.speech
 
-    async def test_normal_five_sections_and_no_powered_on_heater(self):
+    async def test_normal_five_sections_no_idle_appliances_or_powered_on_heater(self):
         d=self.data
         got=await self.render(updates={d["heater"]:("on",{})})
         expected=("全屋概况\n\n👨‍👩‍👧‍👦 家庭成员（Wi-Fi）\n已连接：爸爸、奶奶\n未连接：妈妈\n未配置：爷爷"
-                  "\n\n🔒 门锁及开合状态\n入户门状态：已上锁\n主卧窗帘：已关闭\n次卧窗帘：已关闭\n客餐厅窗帘：已关闭\n马桶盖：已合上"
-                  "\n\n💡 灯光\n15组灯具均已关闭\n\n🤖 家电\n暂无家电运行"
+                  "\n\n🔒 入户门锁\n入户门状态：已上锁\n\n🪟 开合状态\n主卧窗帘：已关闭\n次卧窗帘：已关闭\n客餐厅窗帘：已关闭\n马桶盖：已合上"
+                  "\n\n💡 灯光\n15组灯具均已关闭"
                   "\n\n🌡️ 室内环境\n平均温度：20.8℃\n平均湿度：55%")
         self.assertEqual(got,expected)
         self.assertEqual(polish_native_reply(got,{"home.overview.overview_all","home.overview.apps_on_all"}),got)
@@ -74,6 +74,9 @@ class RC3Overview(unittest.IsolatedAsyncioTestCase):
             self.assertIn(fact,got)
         self.assertNotIn("燃气热水器",got)
         self.assertNotIn("安全及异常",got)
+        self.assertIn("\n\n🤖 家电\n",got)
+        self.assertLess(got.index("💡 灯光"),got.index("🤖 家电"))
+        self.assertLess(got.index("🤖 家电"),got.index("🌡️ 室内环境"))
 
     async def test_washer_paused_reserved_completed_and_bad_time(self):
         got=await self.render("washer_paused",{HH:("0",{}),MM:("0",{})})
@@ -86,7 +89,8 @@ class RC3Overview(unittest.IsolatedAsyncioTestCase):
         self.assertIn("洗衣机：已暂停（洗涤）",got)
         self.assertNotIn("剩余",got)
         got=await self.render(updates={w["power"]:("on",{}),w["phase"]:("结束",{}),w["message"]:("无",{})})
-        self.assertIn("暂无家电运行",got)
+        self.assertNotIn("🤖 家电",got)
+        self.assertNotIn("暂无家电运行",got)
         self.assertNotIn("洗衣机：",got)
 
     async def test_no_cross_washer_remaining_or_guessed_time(self):
@@ -99,7 +103,10 @@ class RC3Overview(unittest.IsolatedAsyncioTestCase):
 
     async def test_idle_unknown_airer_direction_and_stop(self):
         got=await self.render("ac_idle")
-        self.assertIn("暂未确认有家电运行\n无法确认：次卧空调",got)
+        self.assertNotIn("🤖 家电",got)
+        self.assertNotIn("暂未确认有家电运行",got)
+        self.assertIn("🛡️ 安全及异常",got)
+        self.assertIn("次卧空调",got.split("🛡️ 安全及异常",1)[1])
         self.assertNotIn("主卧空调：",got)
         got=await self.render("airer_motion")
         self.assertIn("晾衣机：下降中",got)
@@ -124,6 +131,24 @@ class RC3Overview(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("暂无家电运行",got)
         self.assertIn("温度数据不可用",got)
         self.assertIn("安全及异常",got)
+
+    async def test_rc6_sections_and_unknown_with_active_appliance(self):
+        d=self.data
+        a=d["app"]
+        got=await self.render("lock_history",{
+            a["m"]["main"]:("cool",{"hvac_action":"cooling","temperature":26}),
+            a["s"]["main"]:("unavailable",{}),
+        })
+        parts=got.split("\n\n")
+        self.assertEqual([x.split("\n",1)[0] for x in parts],[
+            "全屋概况","👨‍👩‍👧‍👦 家庭成员（Wi-Fi）","🔒 入户门锁","🪟 开合状态",
+            "💡 灯光","🤖 家电","🌡️ 室内环境","🛡️ 安全及异常"])
+        self.assertEqual(parts[2],"🔒 入户门锁\n入户门状态：未知\n最近记录：上锁")
+        self.assertIn("马桶盖：",parts[3])
+        self.assertNotIn("入户门",parts[3])
+        self.assertIn("主卧空调：制冷中（26℃）",parts[5])
+        self.assertIn("无法确认：次卧空调",parts[5])
+        self.assertNotIn("暂无家电运行",got)
 
     async def test_standalone_queries_keep_rc2_contract(self):
         self.reader.values=profile(self.data,"all_on")

@@ -112,15 +112,21 @@ def _overview_family(d,r):
         groups[wifi(d,r,n)][1].append(n)
     return [label+"："+"、".join(names) for label,names in groups.values() if names]
 
-def _overview_access(d,r):
-    from .access import lockstate,curtain_name,lid_label
-    from .readings import fmt
+def _overview_lock(d,r):
+    from .access import lockstate
     lock=lockstate(d,r)
     lines=["入户门状态："+("未知" if lock=="状态无法确认" else lock)]
     if lock=="状态无法确认":
         a=str(r.attr(d["lockevent"],"锁动作"))
         if a in ("1","2") and timestamp(r.state(d["lockevent"])) is not None:
             lines.append("最近记录："+("上锁" if a=="1" else "开锁"))
+    return lines
+
+def _overview_access(d,r):
+    """Non-lock openings; keep room roles and lid event priority unchanged."""
+    from .access import curtain_name,lid_label
+    from .readings import fmt
+    lines=[]
     for n in d["curtains"]:
         eid=d["curtains"][n]
         state=r.state(eid)
@@ -215,11 +221,7 @@ def _overview_apps(d,r,remaining):
         lines.append("净水器：制水中")
     elif p!="待机中":
         unknown.append("净水器")
-    if not lines:
-        lines.append("暂未确认有家电运行" if unknown else "暂无家电运行")
-    if unknown:
-        lines.append("无法确认："+"、".join(unknown))
-    return lines
+    return lines,unknown
 
 def overview(d,r,remaining,*,member_lines=None):
     from .safety import alert_items
@@ -233,11 +235,19 @@ def overview(d,r,remaining,*,member_lines=None):
     if lights.endswith("。"):
         lights=lights[:-1]
     sections=[("👨‍👩‍👧‍👦 家庭成员（Wi-Fi）",_overview_family(d,r) if member_lines is None else member_lines),
-              ("🔒 门锁及开合状态",_overview_access(d,r)),
-              ("💡 灯光",[lights]),
-              ("🤖 家电",_overview_apps(d,r,remaining)),
-              ("🌡️ 室内环境",env)]
+              ("🔒 入户门锁",_overview_lock(d,r)),
+              ("🪟 开合状态",_overview_access(d,r)),
+              ("💡 灯光",[lights])]
+    active,unknown=_overview_apps(d,r,remaining)
+    if active:
+        sections.append(("🤖 家电",[*active,*(
+            ["无法确认："+"、".join(unknown)] if unknown else [])]))
+    sections.append(("🌡️ 室内环境",env))
     a,u=alert_items(d,r,"all")
+    # No confirmed activity means no appliance section, not proof of inactivity.
+    # Keep unknown operational states visible in safety instead.
+    if not active:
+        u=list(dict.fromkeys([*u,*unknown]))
     if a or u:
         sections.append(("🛡️ 安全及异常",[*a,*(["无法确认："+"、".join(u)] if u else [])]))
     return "全屋概况\n\n"+"\n\n".join("\n".join([heading,*lines]) for heading,lines in sections)
