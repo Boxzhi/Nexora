@@ -1,0 +1,70 @@
+name: Publish verified Nexora v1.0.0
+on:
+  push:
+    branches:
+      - release/v1.0.0-publish
+    paths:
+      - .github/workflows/publish-v100-once.yaml
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: nexora-v100-publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'Boxzhi/Nexora'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: Boxzhi/Nexora
+      TARGET: 4a19a8fec6215e18f141fc49f77df45bfc4b4184
+      TAG: v1.0.0
+      RUN_ID: "47269730837"
+    steps:
+      - name: Verify frozen candidate and completed validation
+        shell: bash
+        run: |
+          set -euo pipefail
+          run="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID")"
+          test "$(jq -r .head_sha <<< "$run")" = "$TARGET"
+          test "$(jq -r .head_branch <<< "$run")" = "dev/v1.0.0"
+          test "$(jq -r .name <<< "$run")" = "Nexora validation"
+          test "$(jq -r .status <<< "$run")" = completed
+          test "$(jq -r .conclusion <<< "$run")" = success
+          gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs" | jq -e '[.jobs[] | select(.status=="completed" and .conclusion=="success") | .name] | sort == ["hacs","hassfest","tests"]'
+          test "$(gh api repos/$GH_REPO/git/ref/heads/dev/v1.0.0 --jq '.object.sha')" = "$TARGET"
+          test "$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq '[.[] | select(.ref=="refs/tags/v1.0.0")] | length')" = 0
+          gh api "repos/$GH_REPO/contents/custom_components/nexora/manifest.json?ref=$TARGET" --jq .content | base64 -d | jq -e '.version=="1.0.0" and .domain=="nexora"'
+      - name: Create stable release from verified commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/v100-notes.md" <<'NOTES'
+          ## Nexora 1.0.0
+
+          首个正式版。基于 RC.6 冻结运行行为：四大 Native 查询、数字菜单、自然语言及连续追问、设备绑定、历史数据源和全屋概况。运行时 113 个文件中仅 Manifest 版本号变化，其余 112 个文件与已发布 RC.6 完全一致。
+
+          - 443 项注册能力、150 个设计场景、83 个角色组、Schema 1。
+          - 无新增运行依赖、后台轮询、数据库或设备控制。
+          - 最低 HA Core 2026.11.3；通过 HACS 自定义仓库安装正式版，RC.6 可原位升级，下载后重启 HA，无需重新绑定。
+
+          ## 验证
+
+          - 正式候选：Python 860/860、JavaScript 92/92、合成 Native 441 项、数字菜单和自然语言各 149/149，HACS、Hassfest、发布包及运行代码冻结审计全部通过。
+          - RC.6 实机：概况 8/8，数字及自然语言各 149/149，别名 4/4，连续追问 29/29（历史值 8/8），微信 9/9。
+          - 已知限制及发布后补验：有家电活动时恢复区块的实机验证、SGCC 新采集时间 last_fetched_at、马桶盖动态开合、实际 HA 资源占用测量；入户门源状态未知时保留提示，窗户查询尚未实现。上述未完成项目不标记为已通过。正式版安装后的实机验收仍待执行。
+
+          固定提交：4a19a8fec6215e18f141fc49f77df45bfc4b4184
+
+          [中文指南](https://github.com/Boxzhi/Nexora/blob/4a19a8fec6215e18f141fc49f77df45bfc4b4184/docs/user-guide.zh-CN.md) · [English guide](https://github.com/Boxzhi/Nexora/blob/4a19a8fec6215e18f141fc49f77df45bfc4b4184/docs/user-guide.md) · [实机验收](https://github.com/Boxzhi/Nexora/blob/4a19a8fec6215e18f141fc49f77df45bfc4b4184/docs/v1.0.0-release-acceptance.md) · [完整 CI](https://github.com/Boxzhi/Nexora/actions/runs/47269730837)
+          NOTES
+          gh release create "$TAG" --target "$TARGET" --title "Nexora v1.0.0" --notes-file "$RUNNER_TEMP/v100-notes.md" --latest
+      - name: Verify stable release and tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$GH_REPO/git/ref/tags/$TAG --jq '.object.sha')" = "$TARGET"
+          gh release view "$TAG" --json tagName,isPrerelease,isDraft,url,targetCommitish | jq -e '.tagName=="v1.0.0" and (.isPrerelease|not) and (.isDraft|not)'
+          test "$(gh api repos/$GH_REPO/releases/latest --jq .tag_name)" = "$TAG"
