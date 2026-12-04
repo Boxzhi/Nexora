@@ -149,6 +149,7 @@
           "role_moisture": "水浸",
           "role_cover": "窗帘",
           "role_event": "门锁事件",
+          "role_lid_event": "马桶盖开合事件",
           "role_contact": "接触传感器",
           "role_e1": "电费账户一",
           "role_e2": "电费账户二",

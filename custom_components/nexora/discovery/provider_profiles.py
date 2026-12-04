@@ -88,7 +88,7 @@ def _home_shape(one,many,options):
     d["lights"]={n:one("home.light."+k,"light") for n,k in HOME_LIGHT_KEYS}
     d["app"]={k:{r:one("home.appliance."+k,r) for r in roles} for k,roles in hb.APP.items()}
     d["phases"]=hb.PHASES
-    for key,cid,role in (("lock","home.lock","lock"),("lockevent","home.lock","event"),("lid","home.lid","contact"),
+    for key,cid,role in (("lock","home.lock","lock"),("lockevent","home.lock","event"),("lid","home.lid","contact"),("lid_event","home.lid","lid_event"),
                           ("heater","home.heater","main"),("protector","home.protector","fault"),("gasdebt","home.gasdebt","debt")):
         d[key]=one(cid,role)
     o=options("home.utility")
@@ -292,6 +292,11 @@ def assess(p,cap):
                 return _assess(p,((cid,"presence"),(cid,"present"),(cid,"absent")))
             return _assess(p,((cid,"presence"),(cid,"present" if q=="duration_present" else "absent")),all_required=True)
         _,keys=home_select(HomeRequest(q,t),p.home_requirements)
+        # The event is an optional alternative, not an additional required role.
+        if q=="lid":
+            keys=tuple(k for k in keys if p.roles.get(k,EMPTY).eligible)
+        elif q=="overview" and not p.roles.get(("home.lid","lid_event"),EMPTY).eligible:
+            keys=tuple(k for k in keys if k!=("home.lid","lid_event"))
         return _assess(p,keys)
     if intent=="LuxeUtilityQuery":
         req=UtilityRequest(slots["utility_kind"],slots["utility_metric"],slots["luxe_utility_property"],slots.get("utility_period",""))

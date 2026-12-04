@@ -52,7 +52,9 @@ def select(req,d):
         return access,(d["curtains"][t],)
     if q=="curtains":
         return access,tuple(d["curtains"].values())
-    if q in ("lid","heater"):
+    if q=="lid":
+        return access,(d["lid"],d["lid_event"]) if "lid_event" in d else (d["lid"],)
+    if q=="heater":
         return access,(d[q],)
     if q=="temp" and t=="卫生间":
         return environment,(d["app"]["b"]["main"],)
@@ -88,7 +90,7 @@ def select(req,d):
         return summary,app_ids(d,q=="apps_running")
     if q=="overview":
         return summary,[*family_ids(d),d["lock"],d["lockevent"],*d["lights"].values(),*app_ids(d,True),
-                        *climate_ids(d,("temp","hum")),*alert_ids(d,"all"),*d["curtains"].values(),d["lid"]]
+                        *climate_ids(d,("temp","hum")),*alert_ids(d,"all"),*d["curtains"].values(),d["lid"],*([d["lid_event"]] if "lid_event" in d else [])]
     raise ValueError("Unsupported home query")
 
 async def evaluate(req,bindings,reader):

@@ -5,7 +5,7 @@ from math import isfinite
 from types import MappingProxyType
 from ...data_access.entity_reader import EntitySnapshot
 
-ATTRS=frozenset(("current_temperature","current_position","hvac_action","event_type","当前位置（事件上报用）","锁动作","arrears"))
+ATTRS=frozenset(("current_temperature","current_position","hvac_action","event_type","当前位置（事件上报用）","锁动作","工作状态","arrears"))
 BAD=("unknown","unavailable","未知","不可用","",None)
 
 def number(v):

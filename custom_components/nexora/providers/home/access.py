@@ -1,5 +1,5 @@
 """Door and curtain state; historical events are never current state."""
-from datetime import datetime
+from datetime import datetime,timezone
 from .readings import fmt
 
 def timestamp(v):
@@ -45,6 +45,20 @@ def curtain(d,r,n,pos=False):
         text+="，设备报告开合位置"+fmt(r.attr(eid,"current_position"),"%",0,100)
     return text+"。"
 
+def lid_state(d,r):
+    """Latched open/close event, then the verified reverse contact mapping."""
+    eid=d.get("lid_event")
+    when=timestamp(r.state(eid)) if eid else None
+    value=r.attr(eid,"工作状态")
+    if (when is not None and when<=datetime.now(timezone.utc).timestamp()
+            and r.attr(eid,"event_type")=="开/关"
+            and type(value) in (int,str) and str(value).strip() in ("1","2")):
+        return "open" if str(value).strip()=="1" else "closed"
+    return {"关着":"open","开着":"closed"}.get(r.state(d["lid"]),"unknown")
+
+def lid_label(d,r):
+    return {"open":"已打开","closed":"已合上","unknown":"状态未知"}[lid_state(d,r)]
+
 def evaluate(req,d,r):
     q,t=req.query,req.target
     if q in ("lock","door","deadbolt","childlock"):
@@ -56,7 +70,10 @@ def evaluate(req,d,r):
     if q in ("curtain","curtain_pos"):
         return curtain(d,r,t,q=="curtain_pos")
     if q=="lid":
-        return "马桶盖："+{"关着":"打开","开着":"关闭"}.get(r.state(d["lid"]),"状态无法确认")+"。"
+        if "lid_event" in d:
+            return "马桶盖："+lid_label(d,r)
+        # The isolated legacy parity fixture has no event role.
+        return "马桶盖："+{"open":"打开","closed":"关闭","unknown":"状态无法确认"}[lid_state(d,r)]+"。"
     if q=="heater":
         return "燃气热水器："+{"on":"已开启（不代表燃烧中）","off":"已关闭"}.get(r.state(d["heater"]),"状态无法确认")+"。"
     raise ValueError("Unknown access query")

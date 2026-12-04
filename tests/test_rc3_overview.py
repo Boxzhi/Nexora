@@ -31,7 +31,7 @@ class RC3Overview(unittest.IsolatedAsyncioTestCase):
         d=self.data
         got=await self.render(updates={d["heater"]:("on",{})})
         expected=("全屋概况\n\n👨‍👩‍👧‍👦 家庭成员（Wi-Fi）\n已连接：爸爸、奶奶\n未连接：妈妈\n未配置：爷爷"
-                  "\n\n🔒 门锁及开合状态\n入户门状态：已上锁\n主卧窗帘：已关闭\n次卧窗帘：已关闭\n客餐厅窗帘：已关闭\n马桶盖：已关闭"
+                  "\n\n🔒 门锁及开合状态\n入户门状态：已上锁\n主卧窗帘：已关闭\n次卧窗帘：已关闭\n客餐厅窗帘：已关闭\n马桶盖：已合上"
                   "\n\n💡 灯光\n15组灯具均已关闭\n\n🤖 家电\n暂无家电运行"
                   "\n\n🌡️ 室内环境\n平均温度：20.8℃\n平均湿度：55%")
         self.assertEqual(got,expected)

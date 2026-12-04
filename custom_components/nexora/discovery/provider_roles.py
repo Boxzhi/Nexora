@@ -57,7 +57,7 @@ def _groups():
     for n in home.BATTERIES:add("home.battery."+n,n,{"battery":"sensor"})
     for n in ("厨房","阳台"):add("home.water."+n,n+"水浸",{"moisture":"sensor"})
     for n in home.CLIMATE:add("home.curtain."+n,n+"窗帘",{"cover":"cover"})
-    for k,n,d in (("lock","入户门锁",{"lock":"sensor","event":"event"}),("lid","马桶盖",{"contact":"sensor"}),("heater","燃气热水器",{"main":"water_heater"}),("protector","总进线保护器",{"fault":"sensor"}),("gasdebt","燃气欠费",{"debt":"sensor"})):
+    for k,n,d in (("lock","入户门锁",{"lock":"sensor","event":"event"}),("lid","马桶盖",{"contact":"sensor","lid_event":"event"}),("heater","燃气热水器",{"main":"water_heater"}),("protector","总进线保护器",{"fault":"sensor"}),("gasdebt","燃气欠费",{"debt":"sensor"})):
         add("home."+k,n,d)
     for n,k in HOME_LIGHT_KEYS:add("home.light."+k,n,{"light":"light"},TargetKind.FIXTURE)
     for k,roles in home.APP.items():add("home.appliance."+k,APP_NAMES[k],roles)
@@ -155,6 +155,18 @@ def _metadata(inventory):
     for n in home.BATTERIES:
         for e in es:
             if e.domain=="sensor" and e.device_class=="battery" and e.unit=="%" and norm(e.name)==norm(n):put("home.battery."+n,{"battery":(e.ref,)})
+    # Require an explicit toilet-lid device name and unique matching roles on
+    # that device. A generic door sensor in the bathroom is not sufficient.
+    for device in inventory.devices:
+        if device.disabled or norm(device.name) not in {"马桶盖","马桶盖传感器","toilet lid","toilet lid sensor"}:
+            continue
+        members=[e for e in es if e.device_id==device.id and e.category!="diagnostic"]
+        contacts=[e.ref for e in members if e.domain=="sensor" and norm(e.name) in
+                  {"工作状态","门窗传感器 工作状态","领普门窗传感器  门窗传感器 工作状态","contact state"}]
+        events=[e.ref for e in members if e.domain=="event" and norm(e.name) in
+                {"开/关","门窗传感器 开/关","领普门窗传感器  门窗传感器 开/关","open/close"}]
+        if len(contacts)==1 and len(events)<=1:
+            put("home.lid",{"contact":tuple(contacts),"lid_event":tuple(events)},options=(("invert_contact",True),))
     return matches
 
 def discover_provider_roles(inventory,*,adapters=(),adapter_targets=()):

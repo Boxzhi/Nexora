@@ -149,6 +149,7 @@
           "role_moisture": "moisture",
           "role_cover": "cover",
           "role_event": "event",
+          "role_lid_event": "Toilet lid open/close event",
           "role_contact": "contact",
           "role_e1": "e1",
           "role_e2": "e2",
