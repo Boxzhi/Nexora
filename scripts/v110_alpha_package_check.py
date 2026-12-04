@@ -14,7 +14,7 @@ import tarfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "custom_components/nexora/"
-VERSION = "1.1.0-rc.3"
+VERSION = "1.1.0"
 MIN_HA = "2026.11.3"
 CATALOGS = {"utility": 136, "lights": 144, "appliance": 78, "home": 85}
 EXTENSIONS = {"py":103,"png":2,"json":9}
@@ -25,6 +25,7 @@ DOCS = (
     "docs/v1.1.0-rc.1-release-notes.zh-CN.md", "docs/v1.1.0-rc.1-release-notes.md",
     "docs/v1.1.0-rc.2-release-notes.zh-CN.md", "docs/v1.1.0-rc.2-release-notes.md", "docs/v1.1.0-rc.2-acceptance.md",
     "docs/v1.1.0-rc.3-release-notes.zh-CN.md", "docs/v1.1.0-rc.3-release-notes.md", "docs/v1.1.0-rc.3-acceptance.md",
+    "docs/v1.1.0-release-notes.zh-CN.md", "docs/v1.1.0-release-notes.md", "docs/v1.1.0-release-acceptance.md",
     "docs/rc1-user-guide.md", "docs/rc1-user-guide.zh-CN.md",
     "docs/user-guide.md", "docs/user-guide.zh-CN.md",
     "docs/v1.0.0-release-audit.zh-CN.md",
@@ -184,6 +185,20 @@ def main():
     require(all(s in probe2 for s in ("\x271.1.0-rc.2\x27","manifest/get","version_verified","conversation/process","manual_value_review_required")),"Missing RC.2 live probe gates")
     probe3=files["scripts/v110_rc3_openings_probe.js"].decode("utf-8")
     require(all(s in probe3 for s in ("\x271.1.0-rc.3\x27","manifest/get","version_verified","conversation/process","manual_value_review_required")),"Missing RC.3 live probe gates")
+    stable_probe=files["scripts/v110_stable_openings_probe.js"].decode("utf-8")
+    require(all(s in stable_probe for s in ("\x271.1.0\x27","manifest/get","version_verified","conversation/process","manual_value_review_required")),"Missing stable live probe gates")
+    rc3="f098debb533285e3cc5ad372075cd7d932f26c88"
+    git("merge-base","--is-ancestor",rc3,"HEAD")
+    rc3_paths=set(git("ls-tree","-r","--name-only",rc3,"--",PREFIX).decode().splitlines())
+    require(rc3_paths=={PREFIX+p for p in runtime},"RC.3 runtime inventory changed")
+    for p,data in runtime.items():
+        old=git("show",rc3+":"+PREFIX+p)
+        if p=="manifest.json":
+            old_manifest=json.loads(old)
+            require(old_manifest.pop("version")=="1.1.0-rc.3","Wrong RC.3 baseline")
+            require(old_manifest=={k:v for k,v in manifest.items() if k!="version"},"RC.3 non-version manifest change")
+        else:
+            require(data==old,f"RC.3 runtime changed: {p}")
     baseline = "4a19a8fec6215e18f141fc49f77df45bfc4b4184"
     git("merge-base", "--is-ancestor", baseline, "HEAD")
     previous = json.loads(git("show", baseline+":"+PREFIX+"manifest.json"))
@@ -208,13 +223,14 @@ def main():
         "commit": git("rev-parse", "HEAD").decode().strip(),
         "version": VERSION, "minimum_ha": MIN_HA,
         "stable_ancestor_verified": True, "runtime_base": baseline,
+        "rc3_runtime_frozen": True, "rc3_baseline": rc3,
         "runtime_files": len(runtime), "runtime_bytes": sum(map(len, runtime.values())),
         "file_types": actual_extensions, "catalogs": counts, "capabilities": len(catalog_ids),
         "grammar_rows": len(grammar), "icon": icon, "icon_2x": icon2x,
         "docs_checked": len(DOCS), "rc_probes": len(PROBES),
         "historical_probes": len(HISTORICAL), "passed": True,
     }
-    print("V110_RC_PACKAGE_PREFLIGHT=" + json.dumps(report, sort_keys=True))
+    print("V110_STABLE_PACKAGE_PREFLIGHT=" + json.dumps(report, sort_keys=True))
 
 
 if __name__ == "__main__":

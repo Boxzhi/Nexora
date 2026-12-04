@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.1.0 — stable release target
+
+- 汇总 RC.1–RC.3：动态窗帘及开合设备发现、绑定、用途映射、菜单、追问、概况及安全参与。
+- 精准候选筛选、迁移兼容、真实配置异常修复，原 Schema 1 与依赖保持不变。
+- RC.3 最终实机 597 请求、153/153 数字及自然语言、13/13 专项通过。冻结 RC.3 运行代码，正式版仅修改版本、文档和验收工具。
+
+[发布说明](docs/v1.1.0-release-notes.zh-CN.md) · [验收记录](docs/v1.1.0-release-acceptance.md)
+
 ## v1.1.0-rc.3 — development candidate
 
 - 精准筛选窗帘及开合传感器候选，排除晾衣机、成对旧窗帘实体和无关传感器。

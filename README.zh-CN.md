@@ -2,9 +2,9 @@
 
 面向 Home Assistant 的本地只读家庭查询与会话交互引擎。
 
-[English](README.md) · [版本发布](https://github.com/Boxzhi/Nexora/releases) · [更新日志](CHANGELOG.md) · [用户指南](docs/user-guide.zh-CN.md) · [正式版发布说明](docs/v1.0.0-release-notes.zh-CN.md) · [实机验收](docs/v1.0.0-release-acceptance.md)
+[English](README.md) · [版本发布](https://github.com/Boxzhi/Nexora/releases) · [更新日志](CHANGELOG.md) · [用户指南](docs/user-guide.zh-CN.md) · [正式版发布说明](docs/v1.1.0-release-notes.zh-CN.md) · [实机验收](docs/v1.1.0-release-acceptance.md)
 
-> **v1.1.0-rc.3 — 开发候选。** [发布说明](docs/v1.1.0-rc.3-release-notes.zh-CN.md) · [实机验收](docs/v1.1.0-rc.3-acceptance.md)。v1.0.0 正式版保持不变。 最低 HA Core 2026.11.3。实际发布状态以 GitHub Releases 为准，开发分支不等于已发布版本。
+> **v1.1.0 — 正式版目标。** 最低 HA Core 2026.11.3。冻结已验收 RC.3 运行行为；实际发布状态以 GitHub Releases 为准。
 
 
 [RC.6 发布说明](docs/rc6-release-notes.zh-CN.md) · [RC.6 实机验收](docs/rc6-release-acceptance.md)
@@ -32,7 +32,7 @@ Nexora 直接读取 Home Assistant 实体及受支持的本地历史数据源，
 | 全屋状态 | 85 | 24 |
 | 合计 | 443 | 150 |
 
-以上是内置目录总数，并不代表每套 HA 都会显示全部查询。实际可用范围取决于已确认的绑定、设备角色及数据源。未配置能力隐藏，数据不可用时如实反馈，不虚构结果。v1.1.0 候选支持确认用途后的动态窗户查询；其他开合用途可独立配置。
+以上是内置目录总数，并不代表每套 HA 都会显示全部查询。实际可用范围取决于已确认的绑定、设备角色及数据源。未配置能力隐藏，数据不可用时如实反馈，不虚构结果。v1.1.0 支持动态窗帘与开合传感器管理、确认用途后的窗户查询及其他独立开合用途；动态菜单数量随绑定变化。
 
 ## 会话交互与路由
 
@@ -61,7 +61,7 @@ Nexora 自身只读。未匹配的普通对话可委托给已选择的备用对�
 
 具体绑定操作、历史核验、升级及故障排查参见 [完整用户指南](docs/user-guide.zh-CN.md)。
 
-仅在 GitHub Releases 已提供 v1.0.0 正式版后安装该版本。
+仅安装 GitHub Releases 实际已发布的兼容版本。
 
 ## 配置与数据管理
 
@@ -70,7 +70,7 @@ Nexora 自身只读。未匹配的普通对话可委托给已选择的备用对�
 | 入口 | 用途 |
 | --- | --- |
 | 基础配置 | 备用对话代理及账户名称 |
-| 设备绑定 | 83 个角色组、候选审核、手动绑定及排除 |
+| 设备绑定 | 固定角色组、动态窗帘/开合设备管理、候选审核、手动绑定及排除 |
 | 历史数据源 | 可选国网账户选择、华润燃气数据源核验 |
 | 运行诊断 | 内存中的耗时及请求、阶段结果分类统计 |
 
@@ -80,9 +80,9 @@ Nexora 自身只读。未匹配的普通对话可委托给已选择的备用对�
 
 ## 升级与卸载
 
-v1.0.0 保留 Schema 1 绑定及配置，可从 RC.6 原位升级。马桶盖可选绑定开合事件，编辑时保留已有接触角色；窗帘按已确认的自定义名称展示并支持相关查询别名；国网余额优先使用有效账户采集时间 `last_fetched_at`，无效时保留原兜底。家庭成员建议每人绑定对应 HA Person，动态读取当前关联的 Wi-Fi 追踪器；直接追踪器绑定仍可用，但不会自动跟随 Person 的设备增减。历史状态最长恢复 10 天，不等同于实时在家状态。
+v1.1.0 保留 Schema 1，首次加载原子迁移 v1.0.0 窗帘及马桶盖角色，保留其他绑定、历史配置和特殊事件策略。新增设备接入 HA 后重新进入设备绑定管理 → 全屋状态 → 窗帘设备管理/开合传感器管理，审核候选并确认用途与映射。不会自动绑定。缺乏可识别开合语义的未绑定设备可能不显示；没有任意实体高级选择器。家庭成员、国网采集时间及原有历史读取行为不变。
 
-升级前备份 HA。v1.0.0 发布后下载并重启 HA，核实版本、配置、绑定、历史数据源及代表性查询。不要为升级删除并重新添加 Nexora。
+升级前备份 HA 及 Nexora 私有绑定存储。v1.1.0 发布后原位升级并重启，不必卸载。若回退至 v1.0.0，需恢复迁移前的绑定备份。
 
 重载或临时禁用 Nexora 会释放运行资源并保留绑定。永久删除集成会删除当前条目专属绑定存储；重新添加从空绑定及新配置开始。Nexora 不删除国网数据库、Recorder、其他集成数据或用户原有 YAML。若需保留已确认绑定，请勿永久删除集成。
 
@@ -90,8 +90,8 @@ v1.0.0 保留 Schema 1 绑定及配置，可从 RC.6 原位升级。马桶盖可
 
 所有进入 Nexora 的请求均遵循相同查询规则，不区分调用者身份。请通过 HA 和调用渠道管理访问权限，尤其是在对外开放家庭及账单信息之前。运行诊断不持久化查询原文、账户选择值、设备 ID 或异常原文。
 
-[RC.6 基线 CI](https://github.com/Boxzhi/Nexora/actions/runs/47266350748) 已通过 860 项 Python、79 项 JavaScript、HACS、Hassfest 及归档审计；测试安装的数字菜单、自然语言、追问及微信端已验收。正式版冻结该基线的运行行为，独立 CI 和正式版实机验收仍需分别核实。未完成的设备专项见 [正式版审计](docs/v1.0.0-release-audit.zh-CN.md)。无 HA 资源实测不宣称性能提升；HACS 校验通过不等同默认目录收录。
+[v1.1.0 RC.3 CI](https://github.com/Boxzhi/Nexora/actions/runs/47305312610) 通过 898 项 Python、98 项 JavaScript、HACS/Hassfest 及包审计。实机 597 次请求，153 项数字菜单及自然语言、13 项专项检查通过。正式版独立 CI 与安装验收仍需核实。详见[验收记录](docs/v1.1.0-release-acceptance.md)。
 
 [RC.1 开发与验收记录](docs/rc1-development.md) · [目录协议](docs/catalog.md) · [角色绑定设计](docs/native-role-binding-v100.md) · [历史数据源设计](docs/native-history-sources-v100.md)
 
-历史发布文档：[Beta.2 发布说明](docs/beta2-release-notes.md) · [Beta.2 最终验收](docs/beta2-final-acceptance.md)。技术设计记录可能涉及早期实施阶段，v1.0.0 当前行为以本 README 为准。
+历史发布文档：[Beta.2 发布说明](docs/beta2-release-notes.md) · [Beta.2 最终验收](docs/beta2-final-acceptance.md)。技术设计记录可能涉及早期实施阶段，v1.1.0 当前行为以本 README 为准。

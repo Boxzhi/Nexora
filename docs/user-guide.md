@@ -2,7 +2,7 @@
 
 [简体中文](user-guide.zh-CN.md) · [Project overview](../README.md)
 
-> v1.0.0 preserves the published RC.6 runtime behavior; install only versions actually published on [GitHub Releases](https://github.com/Boxzhi/Nexora/releases). Minimum HA Core: 2026.11.3. Do not install development branches for everyday use.
+> v1.1.0 freezes the validated RC.3 runtime. Install only published GitHub Releases; minimum HA Core 2026.11.3.
 
 ## 1. Before installation
 
@@ -83,6 +83,10 @@ Prefer binding each family member to an HA Person whose associated trackers incl
 
 For a missing, disabled or replaced device, check it first in HA, then open the binding editor again and review the intended role. Offline entities may remain bound. A renamed entity with stable registry identity can still resolve; a replacement identity requires review. If a preview changes, a save fails or an old form is rejected, reopen the editor and inspect the current mapping before submitting again.
 
+### Dynamic curtains and contact sensors
+
+Open Device bindings > Home > Curtain or Contact management. Reopen binding management to refresh HA candidates; confirm display name, purpose, raw state mapping and overview/safety participation. Discovery does not bind automatically. Missing confirmed entities retain decisions and report unknown. Unrecognized new entities may not appear.
+
 ## 5. Optional history sources
 
 Live balance and latest-bill roles come from device bindings. Historical electricity and gas queries additionally require compatible source data and the corresponding optional source selectors. A label is not an account selector.
@@ -119,15 +123,15 @@ The menu uses up to 20 choices per page. Dot-separated numeric paths are relativ
 
 After binding the appropriate roles, try `全屋照明概况`, `洗衣机当前洗衣进度`, `全屋环境温湿度`, and `主账户2026年10月电费` (replace the primary account label with your configured name). For a supported second electricity account, a follow-up such as `那第二账户呢` uses the current conversation context and the configured alias. Start a fresh query if context has been reset or the follow-up is ambiguous.
 
-Nexora registers 443 capabilities and 150 designed scenes; actual visibility is installation-specific. Unconfigured capabilities are hidden, partial results are identified and unavailable data is not invented. Window queries are not implemented. Nexora does not control devices. Unmatched general conversation may be passed to the fallback agent, whose own permissions remain in effect.
+Nexora registers 443 capabilities and 150 designed scenes; actual visibility is installation-specific. Unconfigured capabilities are hidden, partial results are identified and unavailable data is not invented. Window queries use confirmed window contacts; dynamic scene counts vary with bindings. Nexora does not control devices. Unmatched general conversation may be passed to the fallback agent, whose own permissions remain in effect.
 
 The whole-home overview separates entry lock and openings (curtains and toilet lid). The appliance section appears only when activity is confirmed, including paused or reserved washer states; otherwise unknown activity is reported in safety and alerts. Independent appliance queries remain available. SGCC balance freshness prefers a valid account collection timestamp (`last_fetched_at`) and falls back to the previous timestamp when necessary.
 
 ## 7. Upgrade, reload and removal
 
-### Upgrade from RC.6 to v1.0.0
+### Upgrade from v1.0.0 or v1.1.0 RC to v1.1.0
 
-Back up the HA configuration and Nexora binding data. Once v1.0.0 is published, download the stable release through HACS and restart HA without deleting the existing entry. Verify the installed version, account labels, fallback, confirmed roles, exclusions, custom names and history selectors. Test menu, one query from each configured module, historical data, a supported follow-up and diagnostics. Existing schema-1 decisions are designed to remain intact; live acceptance is still required. This release preparation covers fresh installation and in-place RC.6 upgrade; historical Alpha/Beta migrations are not part of the supported validation matrix.
+Back up HA and the private binding store. Upgrade in place to published v1.1.0 and restart. First binding load migrates confirmed curtain/lid decisions; other bindings, schema 1 and history settings remain intact. Verify version, device management, mappings, history and representative queries. Do not uninstall. Downgrading to v1.0.0 requires the pre-migration store backup.
 
 ### Temporary disable versus permanent removal
 

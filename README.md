@@ -2,9 +2,9 @@
 
 A local, read-only household query and conversation engine for Home Assistant.
 
-[简体中文](README.zh-CN.md) · [Releases](https://github.com/Boxzhi/Nexora/releases) · [Changelog](CHANGELOG.md) · [User guide](docs/user-guide.md) · [Release notes](docs/v1.0.0-release-notes.md) · [Live acceptance](docs/v1.0.0-release-acceptance.md)
+[简体中文](README.zh-CN.md) · [Releases](https://github.com/Boxzhi/Nexora/releases) · [Changelog](CHANGELOG.md) · [User guide](docs/user-guide.md) · [Release notes](docs/v1.1.0-release-notes.md) · [Live acceptance](docs/v1.1.0-release-acceptance.md)
 
-> **v1.1.0-rc.3 — development candidate.** [Release notes](docs/v1.1.0-rc.3-release-notes.md) · [Live acceptance](docs/v1.1.0-rc.3-acceptance.md). The v1.0.0 stable release remains unchanged. Minimum HA Core 2026.11.3. Install only when the corresponding release is published on GitHub Releases; development branches are not published builds.
+> **v1.1.0 — stable release target.** Minimum HA Core 2026.11.3. Freezes validated RC.3 runtime behavior; install only published versions.
 
 
 [RC.6 release notes (Chinese)](docs/rc6-release-notes.zh-CN.md) · [RC.6 live acceptance](docs/rc6-release-acceptance.md)
@@ -32,7 +32,7 @@ Nexora answers configured household queries directly from Home Assistant entitie
 | Home | 85 | 24 |
 | Total | 443 | 150 |
 
-These are catalog totals, not a promise that every installation exposes all queries. Availability depends on confirmed bindings, supported roles and configured data sources. Unconfigured queries are hidden; unavailable readings are reported rather than invented. The v1.1.0 candidate supports dynamic window queries for confirmed window contacts and independently configured opening purposes.
+These are catalog totals, not a promise that every installation exposes all queries. Availability depends on confirmed bindings, supported roles and configured data sources. Unconfigured queries are hidden; unavailable readings are reported rather than invented. v1.1.0 supports dynamic curtain and contact management, confirmed window queries and independently configured opening purposes; visible menu counts vary with bindings.
 
 ## Conversation and routing
 
@@ -61,7 +61,7 @@ Nexora itself is read-only. Unmatched general conversation may be delegated to t
 
 See the [detailed user guide](docs/user-guide.md) for binding operations, history verification, upgrade and troubleshooting.
 
-Install v1.0.0 only after its stable release is available on GitHub Releases.
+Install only compatible versions published on GitHub Releases.
 
 ## Configuration and data
 
@@ -70,7 +70,7 @@ The configuration interface has four entry points:
 | Entry | Purpose |
 | --- | --- |
 | Basic settings | Fallback agent and account labels |
-| Device bindings | 83 defined role groups, reviewed discovery, manual mappings, exclusions |
+| Device bindings | Fixed role groups, dynamic curtain/contact management, candidate review, manual mappings and exclusions |
 | History sources | Optional SGCC account selectors, CRC gas source verification |
 | Runtime diagnostics | In-memory timings and classified request/stage outcomes |
 
@@ -80,9 +80,9 @@ Confirmed mappings, exclusions and custom names use an entry-owned HA private St
 
 ## Upgrade and removal
 
-v1.0.0 retains schema-1 bindings and settings. Upgrade in place from RC.6. For toilet-lid queries, optionally bind the open/close event; keep the existing contact role when editing. Use confirmed curtain names for display and supported query aliases. SGCC balances prefer a valid account collection timestamp (`last_fetched_at`) and retain the existing fallback. Bind each family member to the corresponding HA Person for dynamic Wi-Fi tracker membership; direct tracker bindings remain supported but do not follow Person membership automatically. Recovery can use up to ten days of history and is not proof of current physical presence.
+v1.1.0 retains schema 1 and atomically migrates v1.0.0 curtain/lid roles on first binding load. Other decisions, history settings and special event strategy are preserved. After adding devices in HA, reopen Device bindings > Home > Curtain/Contact management, review candidates and confirm purpose/mapping. Discovery never silently binds; unrecognized nonstandard entities may not appear. No unrestricted advanced picker. Existing family, SGCC freshness and history behavior remains unchanged.
 
-Back up HA before upgrading. When v1.0.0 is published, select that release, restart HA and verify the version, configuration, confirmed bindings, exclusions, custom names, history sources and representative queries. Do not delete and re-add Nexora just to upgrade.
+Back up HA and the private binding store. Upgrade in place to the published v1.1.0 and restart; do not remove the entry. Restore the pre-migration binding backup to downgrade to v1.0.0.
 
 Reloading or temporarily disabling Nexora releases the runtime and retains its saved bindings. Permanently deleting the integration removes its own entry-specific binding store; re-adding starts with empty bindings and new configuration. Nexora does not delete SGCC, Recorder, other integrations' data or user YAML files. Do not permanently delete the integration if you want to keep its binding decisions.
 
@@ -94,4 +94,4 @@ The [RC.6 baseline CI](https://github.com/Boxzhi/Nexora/actions/runs/47266350748
 
 [RC.1 development and acceptance record](docs/rc1-development.md) · [Catalog protocol](docs/catalog.md) · [Role binding design](docs/native-role-binding-v100.md) · [History source design](docs/native-history-sources-v100.md)
 
-Historical published-version documents: [Beta.2 release notes](docs/beta2-release-notes.md) · [Beta.2 final acceptance](docs/beta2-final-acceptance.md). Technical design records may describe earlier implementation stages; the current README takes precedence for v1.0.0 behavior.
+Historical published-version documents: [Beta.2 release notes](docs/beta2-release-notes.md) · [Beta.2 final acceptance](docs/beta2-final-acceptance.md). Technical design records may describe earlier implementation stages; the current README takes precedence for v1.1.0 behavior.
