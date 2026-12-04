@@ -22,6 +22,8 @@ EXPECTED_FILES = 113
 DOCS = (
     "README.md", "README.zh-CN.md", "CHANGELOG.md",
     "docs/rc1-user-guide.md", "docs/rc1-user-guide.zh-CN.md",
+    "docs/user-guide.md", "docs/user-guide.zh-CN.md",
+    "docs/v1.0.0-release-audit.zh-CN.md",
     "docs/rc1-release-notes.md", "docs/rc1-release-notes.zh-CN.md",
     "docs/rc1-release-acceptance.md", "docs/rc1-development.md",
     "docs/rc1-distribution-preflight.md", "docs/rc1-prepackaging-acceptance.md",

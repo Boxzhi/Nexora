@@ -2,7 +2,7 @@
 
 面向 Home Assistant 的本地只读家庭查询与会话交互引擎。
 
-[English](README.md) · [版本发布](https://github.com/Boxzhi/Nexora/releases) · [更新日志](CHANGELOG.md) · [用户指南](docs/rc1-user-guide.zh-CN.md) · [RC.1 发布说明](docs/rc1-release-notes.zh-CN.md) · [实机验收](docs/rc1-release-acceptance.md)
+[English](README.md) · [版本发布](https://github.com/Boxzhi/Nexora/releases) · [更新日志](CHANGELOG.md) · [用户指南](docs/user-guide.zh-CN.md) · [RC.1 发布说明](docs/rc1-release-notes.zh-CN.md) · [实机验收](docs/rc1-release-acceptance.md)
 
 > **v1.0.0-rc.6 — 候选版本（Pre-release）。** 入户门锁独立展示，窗帘与马桶盖归入开合状态；无确认家电活动时隐藏家电区块，保留未知及异常提示。最低 HA Core 2026.11.3。发布状态以 GitHub Releases 为准；不是稳定版。
 
@@ -59,7 +59,7 @@ Nexora 自身只读。未匹配的普通对话可委托给已选择的备用对�
 4. 需要历史电费或燃气查询时，按需配置历史数据源，核对数据源可用性及账户对应关系后确认。
 5. 在 Assist 或实际调用渠道选择 Nexora，测试 `help`、实际家庭查询及 `exit`。
 
-具体绑定操作、历史核验、升级及故障排查参见 [完整用户指南](docs/rc1-user-guide.zh-CN.md)。
+具体绑定操作、历史核验、升级及故障排查参见 [完整用户指南](docs/user-guide.zh-CN.md)。
 
 仅在 GitHub Releases 已提供 RC.6 预发行版后安装该版本。
 
