@@ -149,6 +149,38 @@ class IndependentRuntime:
             return result
         return result
 
+    async def execute_opening(self,session,query,target,reader,response_factory,language,*,current):
+        """Fixed read-only query kinds; dynamic targets must be in this profile."""
+        from .providers.home.access import opening_selection
+        def valid():
+            return current() and self.current(session)
+        try:
+            if not valid():
+                raise QuerySuperseded()
+            data=session.profile.home.data
+            req=hc.Request(query,target)
+            if query=="curtains":
+                if target!="all" or not any(row["kind"]=="curtain" for row in data.get("openings",{}).values()):
+                    raise ValueError("Unconfigured curtain aggregate")
+            elif query not in ("windows","opening_doors","opening_other","opening_state","opening_position","opening_all") or not opening_selection(req,data):
+                raise ValueError("Unconfigured opening query")
+            async with asyncio.timeout(5):
+                evaluation=await hp.evaluate(req,session.profile.home,reader)
+            if not valid():
+                raise QuerySuperseded()
+            response=response_factory(language=language)
+            response.async_set_speech(evaluation.speech)
+            return ExecutionResult(response=response,presentation=evaluation.presentation)
+        except QuerySuperseded:
+            failure("native_superseded")
+            return ExecutionResult(error="查询会话或设备绑定已更新，请重新发送。")
+        except TimeoutError:
+            failure("native_timeout")
+            return ExecutionResult(error="内置查询超时。")
+        except Exception:
+            failure("native_exception")
+            return ExecutionResult(error="内置查询暂时失败，请检查设备绑定及数据源。")
+
     async def execute(self,session,cap,reply,reader,response_factory,language,*,current):
         def valid():
             return current() and self.current(session)

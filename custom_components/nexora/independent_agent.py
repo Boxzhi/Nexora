@@ -8,7 +8,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 from .agent import ConversationRouter,intent
 from .router import Route,RouteDecision
-from .menu import Reply
+from .menu import Reply,opening_menu
 from .data_access.ha_reader import HAEntityReader
 from .independent import alias_options,curtain_aliases
 from .natural_language import surface
@@ -83,6 +83,8 @@ class IndependentAgent(ConversationRouter):
         # Begin the parent conversation generation before awaiting profile
         # loading. A slow earlier request must never supersede a later one.
         token=self._session.set(None)
+        overlay=getattr(self.menu,"opening_overlay",None)
+        overlay_token=overlay.set(None) if overlay is not None else None
         evidence={"events":[],"capabilities":[],"presentation":{}}
         trace_token=self._evidence.set(evidence)
         try:
@@ -95,6 +97,8 @@ class IndependentAgent(ConversationRouter):
         finally:
             self._evidence.reset(trace_token)
             self._session.reset(token)
+            if overlay is not None:
+                overlay.reset(overlay_token)
 
     def performance_snapshot(self):
         return self.performance.snapshot()
@@ -159,6 +163,9 @@ class IndependentAgent(ConversationRouter):
             failure('session_unavailable')
             raise SessionUnavailable() from err
         self._session.set(session)
+        overlay=getattr(self.menu,"opening_overlay",None)
+        if overlay is not None and "scene.home.access" in self.menu.items:
+            overlay.set(opening_menu(session.profile))
         def visible(cap):
             a=session.assessments.get(cap.get("id"))
             return a is not None and a.status!="hidden"
@@ -257,6 +264,40 @@ class IndependentAgent(ConversationRouter):
 
     def _native_backend(self,cap):
         return ("independent",self.runtime) if cap.get("id") in self.runtime.contracts else None
+
+    async def _execute_opening_query(self,reply,u,cid,key,generation,started):
+        from .menu import Reply
+        self.menu.followups.clear(key)
+        current=lambda:self._request_current(key,generation)
+        session=self._session.get()
+        overlay=self.menu.opening_overlay.get()
+        if not isinstance(reply,Reply) or overlay is None or reply.opening not in overlay.requests.values() or not current():
+            return self._reply(u,cid,"开合设备配置已更新，请发送 help 刷新菜单。")
+        query,target=reply.opening
+        # Generic execution evidence, never a capability per entity.
+        capability={"curtains":"home.access.curtains.curtains_all",
+                    "windows":"home.access.door.windows_all",
+                    "opening_doors":"home.opening.doors",
+                    "opening_other":"home.opening.other",
+                    "opening_state":"home.opening.state"}[query]
+        item={"id":capability,"status":"error"}
+        evidence=self._evidence.get()
+        if evidence is not None:
+            evidence["capabilities"].append(item)
+        with phase("native_execute"):
+            result=await self.runtime.execute_opening(session,query,target,self.reader_factory(self.hass),
+                                  intent.IntentResponse,u.language,current=current)
+        if result.error is not None:
+            self._record("native_home","error",started)
+            return self._reply(u,cid,result.error)
+        if not current():
+            self._record("native_home","error",started)
+            return self._reply(u,cid,"查询会话或设备绑定已更新，请重新发送。")
+        item["status"]="completed"
+        self._record("native_home","completed",started)
+        if evidence is not None and result.presentation:
+            evidence["presentation"][capability]=result.presentation
+        return self._reply(u,cid,result.response.as_dict()["speech"]["plain"]["speech"],query=True)
 
     async def _execute_registered(self,cap,reply,u,get_state,started,*,current=None):
         session=self._session.get()

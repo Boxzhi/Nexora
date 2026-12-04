@@ -159,6 +159,9 @@ class ConversationRouter(conversation.AbstractConversationAgent):
     def _native_backend(self,cap):
         return None
 
+    async def _execute_opening_query(self,reply,u,cid,key,generation,started):
+        return self._reply(u,cid,"该查询当前不可用，请发送 help。")
+
     async def _execute_registered(self,cap,reply,u,get_state,started,*,current=None):
         raise NotImplementedError("Backend must implement registered queries")
 
@@ -296,6 +299,8 @@ class ConversationRouter(conversation.AbstractConversationAgent):
             decision=from_reply(self.menu.select_scene(key,scene_id,visible),"local_scene_language")
         else:
             decision=measured('recognition',decide,self.menu,key,u.text,visible,today=today)
+        if decision.route is Route.LOCAL_OPENING:
+            return await self._execute_opening_query(decision.reply,u,cid,key,generation,started)
         if decision.route is Route.LOCAL_SCENE:
             if self.planner is None:
                 return self._reply(u,cid,"组合查询暂不可用，请发送 help 或直接查询具体指标。")

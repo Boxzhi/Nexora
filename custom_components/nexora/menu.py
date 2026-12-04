@@ -1,5 +1,6 @@
 """Validated declarative registry and isolated in-memory menu sessions."""
 from dataclasses import dataclass, replace
+from contextvars import ContextVar
 from datetime import date
 import re
 from string import Formatter
@@ -50,6 +51,7 @@ class Session:
     shown: tuple
     pending: str | None = None
     view: str = "detail"
+    opening_key: tuple | None = None
 
 @dataclass(frozen=True)
 class Reply:
@@ -59,6 +61,51 @@ class Reply:
     slots: dict | None = None
     scene: str | None = None
     params: tuple = ()
+    opening: tuple | None = None
+
+@dataclass(frozen=True)
+class OpeningMenu:
+    key: tuple
+    items: dict
+    requests: dict
+
+OPENING_PARENT="scene.home.access"
+OPENING_DEVICES=OPENING_PARENT+".dynamic_devices"
+
+def opening_menu(profile):
+    """Request-local overlay, never added to the fixed capability registry."""
+    rows=profile.home.data.get("openings",{})
+    if not rows:
+        return None
+    items={}
+    requests={}
+    def leaf(id,name,order,query,target="all",parent=OPENING_PARENT):
+        items[id]=Item(id,name,parent,order,"opening_query")
+        requests[id]=(query,target)
+    items[OPENING_PARENT]=Item(OPENING_PARENT,"门锁及开合设备","scene.home",50,"menu")
+    if any(row["kind"]=="curtain" for row in rows.values()):
+        leaf(OPENING_PARENT+".curtains","全屋窗帘",20,"curtains")
+    if any(row["purpose"]=="window" for row in rows.values()):
+        leaf(OPENING_PARENT+".windows","窗户状态",30,"windows")
+    if any(row["purpose"] in ("door","garage") for row in rows.values()):
+        leaf(OPENING_PARENT+".dynamic_doors","房门状态",40,"opening_doors")
+    if any(row["kind"]=="contact" and row["purpose"] not in ("window","door","garage") for row in rows.values()):
+        leaf(OPENING_PARENT+".dynamic_other","其他开合设备",50,"opening_other")
+    items[OPENING_DEVICES]=Item(OPENING_DEVICES,"单个设备查询",OPENING_PARENT,60,"menu")
+    ordered=sorted(rows.items(),key=lambda item:(item[1]["kind"],item[1]["name"],item[0]))
+    counts={}
+    for _,row in ordered:
+        counts[row["name"]]=counts.get(row["name"],0)+1
+    for i,(target,row) in enumerate(ordered):
+        name=row["name"]
+        if counts[name]>1:
+            # Distinguish equal labels without making the display name an
+            # executable identifier. The exact target remains opaque.
+            name+=" · "+str(row.get("cover") or row.get("contact") or target[-12:])
+        leaf(OPENING_DEVICES+"."+target.rsplit(":",1)[-1],name[:150],i,
+             "opening_state",target,parent=OPENING_DEVICES)
+    key=(profile.revision,tuple((i,item.name,requests.get(i)) for i,item in items.items()))
+    return OpeningMenu(key,items,requests)
 
 class FutureDateError(ValueError):
     """A valid calendar date outside the current query horizon."""
@@ -94,6 +141,7 @@ class Menu:
         self._add_shortcuts()
         self.scenes = {}
         self.scene_aliases = {}
+        self.opening_overlay=ContextVar("nexora_opening_menu",default=None)
         self.children = {key: tuple(sorted((x for x in self.items.values() if x.parent == key), key=lambda x: (x.order, x.id))) for key in self.items}
 
     def _add(self, item):
@@ -200,12 +248,35 @@ class Menu:
             return None
         return self.aliases.get(text)
 
+    def _item(self,item_id):
+        overlay=self.opening_overlay.get()
+        return overlay.items.get(item_id,self.items.get(item_id)) if overlay else self.items.get(item_id)
+
+    def _children(self,node):
+        overlay=self.opening_overlay.get()
+        rows={x.id:x for x in self.children.get(node,())}
+        if overlay:
+            rows.update({x.id:x for x in overlay.items.values() if x.parent==node})
+        return tuple(sorted(rows.values(),key=lambda x:(x.order,x.id)))
+
+    def _opening_key(self,node):
+        overlay=self.opening_overlay.get()
+        return overlay.key if overlay and node.startswith(OPENING_PARENT) else None
+
     def _parameter_cap(self, item_id):
+        overlay=self.opening_overlay.get()
+        if overlay and item_id in overlay.requests:
+            return {}
         if item_id in self.scenes:
             return self.capabilities[self.scenes[item_id].members[0]]
         return self.capabilities[item_id]
 
     def _selected(self, item_id, params):
+        overlay=self.opening_overlay.get()
+        if overlay and item_id in overlay.requests:
+            if params:
+                raise ValueError("Unexpected opening parameters")
+            return Reply(opening=overlay.requests[item_id])
         if item_id in self.scenes:
             return Reply(scene=item_id,params=tuple(sorted(params.items())))
         return self._query(item_id,params)
@@ -235,7 +306,12 @@ class Menu:
                 self.sessions.pop(key, None)
 
     def _available(self, item_id, available):
-        item = self.items[item_id]
+        item = self._item(item_id)
+        if item is None:
+            return False
+        if item.kind=="opening_query":
+            overlay=self.opening_overlay.get()
+            return overlay is not None and item_id in overlay.requests
         if item.kind == "scene":
             return any(self._available(cid,available) for cid in self.scenes[item_id].members if cid not in self.scenes[item_id].supplements)
         if item.kind == "query":
@@ -243,10 +319,10 @@ class Menu:
             if "{secondary}" in cap["sentence"] and not self.settings["secondary"]:
                 return False
             return available(cap)
-        return any(self._available(x.id, available) for x in self.children[item_id])
+        return any(self._available(x.id, available) for x in self._children(item_id))
 
     def _render(self, key, node, available, page=0):
-        items = [x for x in self.children[node] if self._available(x.id, available)]
+        items = [x for x in self._children(node) if self._available(x.id, available)]
         page = max(0, min(page, max(0, (len(items)-1)//PAGE_SIZE)))
         shown = tuple(x.id for x in items[page*PAGE_SIZE:(page+1)*PAGE_SIZE])
         if key not in self.sessions and len(self.sessions) >= self.max_sessions:
@@ -255,11 +331,11 @@ class Menu:
         view="scene" if node=="scene" else "detail" if node=="root" else prior.view if prior else "scene" if self.scenes else "detail"
         if node.startswith("scene."):
             view="scene"
-        self.sessions[key] = Session(node, page, self.clock()+self.ttl, shown, view=view)
-        current = self.items[node]
+        self.sessions[key] = Session(node, page, self.clock()+self.ttl, shown, view=view, opening_key=self._opening_key(node))
+        current = self._item(node)
         lines = [f"{current.icon} {current.name}" if current.icon else current.name, ""]
         for i, item_id in enumerate(shown, 1):
-            item = self.items[item_id]
+            item = self._item(item_id)
             lines.append(f"{i}. {item.icon} {item.name}" if item.icon else f"{i}. {item.name}")
         if not shown:
             lines.append("当前没有可用的查询能力，请检查意图库。")
@@ -310,6 +386,14 @@ class Menu:
                     return Reply("该查询当前不可用，请发送 help。")
                 return self.route(key,str(session.shown.index(node)+1),available,today)
             return self._render(key, node, available)
+        # A displayed dynamic device list is tied to the binding revision
+        # and labels, not to a mutable ordinal in a later request.
+        if s and s.node.startswith(OPENING_PARENT) and (
+                t in BACK|NEXT|PREV or t.isdecimal() or PATH_RE.fullmatch(t)):
+            if s.opening_key!=self._opening_key(s.node) or self._item(s.node) is None:
+                self.sessions.pop(key,None)
+                self.followups.clear(key)
+                return Reply("开合设备配置已更新，请发送 help 刷新菜单。")
         if s and s.pending:
             if re.fullmatch(r"[0-9]+(?:\.[0-9]+)+", t):
                 return Reply("请先完成当前参数输入，或发送0返回。")
@@ -352,7 +436,7 @@ class Menu:
             return Reply("当前没有有效菜单，请发送 help。")
         if t in BACK:
             self.followups.clear(key)
-            parent=self.items[s.node].parent or "root"
+            parent=self._item(s.node).parent or "root"
             if parent=="root" and s.view=="scene" and self.scenes:
                 parent="scene"
             return self._render(key,parent,available)
@@ -364,7 +448,7 @@ class Menu:
         cap_id = s.shown[int(t)-1]
         if not self._available(cap_id, available):
             return Reply("该查询已不可用，请发送 help 刷新菜单。")
-        if self.items[cap_id].kind == "menu":
+        if self._item(cap_id).kind == "menu":
             self.followups.clear(key)
             return self._render(key, cap_id, available)
         self.followups.clear(key)
@@ -394,7 +478,7 @@ class Menu:
             if not self._available(item_id, available):
                 self.sessions[key] = original
                 return Reply("该查询已不可用，请发送 help 刷新菜单。")
-            if self.items[item_id].kind == "menu":
+            if self._item(item_id).kind == "menu":
                 result = self._render(key, item_id, available)
                 continue
             if i != len(parts)-1:
