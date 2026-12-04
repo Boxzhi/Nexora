@@ -4,7 +4,7 @@ A local, read-only household query and conversation engine for Home Assistant.
 
 [简体中文](README.zh-CN.md) · [Releases](https://github.com/Boxzhi/Nexora/releases) · [Changelog](CHANGELOG.md) · [User guide](docs/user-guide.md) · [Release notes](docs/v1.0.0-release-notes.md) · [Live acceptance](docs/v1.0.0-release-acceptance.md)
 
-> **v1.0.0 — stable release target.** Minimum HA Core 2026.11.3. Install only when the corresponding release is published on GitHub Releases; development branches are not published builds.
+> **v1.1.0-rc.1 — development candidate.** [Release notes](docs/v1.1.0-rc.1-release-notes.md) · [Live acceptance](docs/v1.1.0-rc.1-acceptance.md). The v1.0.0 stable release remains unchanged. Minimum HA Core 2026.11.3. Install only when the corresponding release is published on GitHub Releases; development branches are not published builds.
 
 
 [RC.6 release notes (Chinese)](docs/rc6-release-notes.zh-CN.md) · [RC.6 live acceptance](docs/rc6-release-acceptance.md)
@@ -32,7 +32,7 @@ Nexora answers configured household queries directly from Home Assistant entitie
 | Home | 85 | 24 |
 | Total | 443 | 150 |
 
-These are catalog totals, not a promise that every installation exposes all queries. Availability depends on confirmed bindings, supported roles and configured data sources. Unconfigured queries are hidden; unavailable readings are reported rather than invented. Window queries are not implemented.
+These are catalog totals, not a promise that every installation exposes all queries. Availability depends on confirmed bindings, supported roles and configured data sources. Unconfigured queries are hidden; unavailable readings are reported rather than invented. The v1.1.0 candidate supports dynamic window queries for confirmed window contacts and independently configured opening purposes.
 
 ## Conversation and routing
 

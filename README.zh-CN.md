@@ -4,7 +4,7 @@
 
 [English](README.md) · [版本发布](https://github.com/Boxzhi/Nexora/releases) · [更新日志](CHANGELOG.md) · [用户指南](docs/user-guide.zh-CN.md) · [正式版发布说明](docs/v1.0.0-release-notes.zh-CN.md) · [实机验收](docs/v1.0.0-release-acceptance.md)
 
-> **v1.0.0 — 正式版目标。** 最低 HA Core 2026.11.3。实际发布状态以 GitHub Releases 为准，开发分支不等于已发布版本。
+> **v1.1.0-rc.1 — 开发候选。** [发布说明](docs/v1.1.0-rc.1-release-notes.zh-CN.md) · [实机验收](docs/v1.1.0-rc.1-acceptance.md)。v1.0.0 正式版保持不变。 最低 HA Core 2026.11.3。实际发布状态以 GitHub Releases 为准，开发分支不等于已发布版本。
 
 
 [RC.6 发布说明](docs/rc6-release-notes.zh-CN.md) · [RC.6 实机验收](docs/rc6-release-acceptance.md)
@@ -32,7 +32,7 @@ Nexora 直接读取 Home Assistant 实体及受支持的本地历史数据源，
 | 全屋状态 | 85 | 24 |
 | 合计 | 443 | 150 |
 
-以上是内置目录总数，并不代表每套 HA 都会显示全部查询。实际可用范围取决于已确认的绑定、设备角色及数据源。未配置能力隐藏，数据不可用时如实反馈，不虚构结果。窗户查询尚未实现。
+以上是内置目录总数，并不代表每套 HA 都会显示全部查询。实际可用范围取决于已确认的绑定、设备角色及数据源。未配置能力隐藏，数据不可用时如实反馈，不虚构结果。v1.1.0 候选支持确认用途后的动态窗户查询；其他开合用途可独立配置。
 
 ## 会话交互与路由
 

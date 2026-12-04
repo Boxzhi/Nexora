@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.1.0-rc.1 — development candidate
+
+- 动态窗帘与开合传感器管理、用途及状态映射、动态菜单和 Native 查询。
+- 统一逐设备换行与位置展示，按配置纳入全屋概况及安全异常。
+- 首次加载原子迁移，保留原 Schema 1、历史配置及固定能力目录。
+- 新增版本化实机验收及候选包审计；真实 HA 验收尚待完成。
+
+[发布说明](docs/v1.1.0-rc.1-release-notes.zh-CN.md) · [实机验收](docs/v1.1.0-rc.1-acceptance.md)
+
 ## v1.0.0 — stable release target
 
 - 冻结 RC.6 运行行为，正式版仅修改 Manifest 版本与分发文档、验收工具；增加逐文件运行时冻结检查。

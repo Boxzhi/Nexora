@@ -1,4 +1,4 @@
-"""Validate the exact tracked v1.0.0 distribution tree, not local build output.
+"""Validate the exact tracked v1.1.0 candidate distribution tree, not local build output.
 
 Run from any directory in the checked-out Git repository. No HA, network,
 or external Python packages are required. Does not publish or install.
@@ -14,13 +14,15 @@ import tarfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "custom_components/nexora/"
-VERSION = "1.1.0-alpha.1"
+VERSION = "1.1.0-rc.1"
 MIN_HA = "2026.11.3"
 CATALOGS = {"utility": 136, "lights": 144, "appliance": 78, "home": 85}
 EXTENSIONS = {"py":103,"png":2,"json":9}
 EXPECTED_FILES = 114
 DOCS = (
     "README.md", "README.zh-CN.md", "CHANGELOG.md",
+    "docs/v1.1.0-development.zh-CN.md", "docs/v1.1.0-rc.1-acceptance.md",
+    "docs/v1.1.0-rc.1-release-notes.zh-CN.md", "docs/v1.1.0-rc.1-release-notes.md",
     "docs/rc1-user-guide.md", "docs/rc1-user-guide.zh-CN.md",
     "docs/user-guide.md", "docs/user-guide.zh-CN.md",
     "docs/v1.0.0-release-audit.zh-CN.md",
@@ -174,6 +176,8 @@ def main():
     for p in ("scripts/rc6_full_probe.js", "scripts/rc6_followup_probe.js", "scripts/rc6_overview_probe.js"):
         require("'1.0.0-rc.6'" in files[p].decode("utf-8"),
                 f"RC.6 historical probe version changed: {p}")
+    probe=files["scripts/v110_openings_probe.js"].decode("utf-8")
+    require(all(s in probe for s in ("\x271.1.0-rc.1\x27","manifest/get","version_verified","conversation/process","manual_value_review_required")),"Missing v1.1.0 live probe gates")
     baseline = "4a19a8fec6215e18f141fc49f77df45bfc4b4184"
     git("merge-base", "--is-ancestor", baseline, "HEAD")
     previous = json.loads(git("show", baseline+":"+PREFIX+"manifest.json"))
@@ -204,7 +208,7 @@ def main():
         "docs_checked": len(DOCS), "rc_probes": len(PROBES),
         "historical_probes": len(HISTORICAL), "passed": True,
     }
-    print("V110_ALPHA_PACKAGE_PREFLIGHT=" + json.dumps(report, sort_keys=True))
+    print("V110_RC_PACKAGE_PREFLIGHT=" + json.dumps(report, sort_keys=True))
 
 
 if __name__ == "__main__":
