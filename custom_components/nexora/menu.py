@@ -107,6 +107,126 @@ def opening_menu(profile):
     key=(profile.revision,tuple((i,item.name,requests.get(i)) for i,item in items.items()))
     return OpeningMenu(key,items,requests)
 
+_OPENING_STATE_TAILS=frozenset(("", "状态","开合状态","开了吗","关了吗","打开了吗","关闭了吗",
+    "合上了吗","开着吗","关着吗","是否打开","是否关闭","有没有打开","有没有关闭","打开没","关闭没",
+    "开了没","关了没","现在状态","现在开着吗","现在关着吗","状态如何","状态怎么样","关好了吗"))
+_OPENING_POSITION_TAILS=frozenset(("开合百分比","开合百分比是多少","百分比","百分比是多少","开合位置",
+    "开合位置是多少","打开了多少","开了多少","打开多少","开合程度","开合程度是多少","开到多少"))
+_OPENING_PURPOSE_LABEL={"window":"窗户","door":"房门","lid":"马桶盖","cabinet":"柜门",
+                        "drawer":"抽屉","garage":"车库门"}
+_OPENING_AGGREGATES={
+    "curtains":("全屋窗帘","全屋窗帘状态","所有窗帘状态","家里窗帘状态","家里窗帘关了吗","窗帘状态"),
+    "windows":("全屋窗户","全屋窗户状态","窗户状态","家里窗户关了吗","家里窗户状态","所有窗户状态","窗户关了吗"),
+    "opening_doors":("房门状态","全屋房门状态","所有房门状态","房门关了吗"),
+    "opening_other":("其他开合设备","其他开合设备状态"),
+    "opening_all":("全屋开合设备","全屋开合设备状态","开合设备状态","所有开合设备状态"),
+    "windows_open":("哪些窗户没关","哪些窗户开着","哪些窗户打开了","有没有窗户没关","哪些窗户处于打开状态"),
+    "opening_open":("哪些开合设备处于打开状态","哪些开合设备打开了","哪些开合设备没关"),
+}
+def opening_surface(text):
+    from .natural_language import surface
+    return re.sub(r"\s+","",surface(text))
+
+def opening_aliases(data):
+    result={}
+    for target,row in data.get("openings",{}).items():
+        names={row["name"]}
+        area=row.get("area_name")
+        noun="窗帘" if row["kind"]=="curtain" else _OPENING_PURPOSE_LABEL.get(row["purpose"],row.get("custom_purpose"))
+        if area and noun:
+            names.update((area+noun,area+"的"+noun))
+        if area:
+            names.add(area+row["name"])
+        for name in names:
+            alias=opening_surface(name)
+            if alias and not alias.isdecimal() and alias not in RESERVED:
+                result.setdefault(alias,set()).add(target)
+    return result
+
+def opening_allowed(data,query,target):
+    rows=data.get("openings",{})
+    if query in ("opening_state","opening_position"):
+        return target in rows and (query!="opening_position" or rows[target]["kind"]=="curtain")
+    if target!="all" or not rows:
+        return False
+    if query=="curtains":
+        return any(row["kind"]=="curtain" for row in rows.values())
+    if query in ("windows","windows_open"):
+        return any(row["purpose"]=="window" for row in rows.values())
+    if query=="opening_doors":
+        return any(row["purpose"] in ("door","garage") for row in rows.values())
+    if query=="opening_other":
+        return any(row["kind"]=="contact" and row["purpose"] not in ("window","door","garage") for row in rows.values())
+    return query in ("opening_all","opening_open")
+
+def opening_language(data,text,prior=None):
+    """Finite full-match grammar; never discard unrecognized suffixes."""
+    from .natural_language import WRAPPERS
+    rows=data.get("openings",{})
+    if not rows:
+        return None
+    value=opening_surface(text)
+    for wrapper in WRAPPERS:
+        if value.startswith(wrapper):
+            value=value[len(wrapper):]
+            break
+    for prefix in ("当前","现在","目前","此刻"):
+        if value.startswith(prefix):
+            value=value[len(prefix):]
+            break
+    for q,phrases in _OPENING_AGGREGATES.items():
+        if value in phrases:
+            return Reply(opening=(q,"all")) if opening_allowed(data,q,"all") else None
+    aliases=opening_aliases(data)
+    matches=set()
+    for alias,targets in aliases.items():
+        if value.startswith(alias):
+            tail=value[len(alias):].removeprefix("的")
+            if tail in _OPENING_STATE_TAILS:
+                matches.update(("opening_state",t) for t in targets)
+            elif tail in _OPENING_POSITION_TAILS:
+                matches.update(("opening_position",t) for t in targets if rows[t]["kind"]=="curtain")
+    if prior is not None and not matches:
+        metric,target=prior
+        previous=rows.get(target)
+        if previous is not None:
+            if value in ("百分比呢","开合百分比呢","开了多少","打开了多少","位置呢","开合位置呢"):
+                if previous["kind"]=="curtain":
+                    matches.add(("opening_position",target))
+            elif value in ("状态呢","开合状态呢"):
+                matches.add(("opening_state",target))
+            elif value.endswith("呢"):
+                subject=value[:-1]
+                for prefix in ("那么","那"):
+                    if subject.startswith(prefix):
+                        subject=subject[len(prefix):]
+                        break
+                if subject:
+                    for t,row in rows.items():
+                        if (row["kind"],row["purpose"])!=(previous["kind"],previous["purpose"]):
+                            continue
+                        area=opening_surface(row.get("area_name") or "")
+                        noun="窗帘" if row["kind"]=="curtain" else _OPENING_PURPOSE_LABEL.get(row["purpose"],row.get("custom_purpose"))
+                        if t in aliases.get(subject,()) or subject==area or (
+                                noun and opening_surface(row["name"])==subject+opening_surface(noun)):
+                            matches.add((metric,t))
+    if len(matches)>1:
+        return Reply("存在多个匹配的开合设备，请明确房间及设备名称，或通过菜单选择。")
+    if matches:
+        q,t=next(iter(matches))
+        if opening_allowed(data,q,t):
+            return Reply(opening=(q,t))
+    return None
+
+def opening_control(data,text):
+    value=opening_surface(text)
+    for name in opening_aliases(data):
+        for action in ("开","关","关上","合上","拉开","拉上","打开","关闭","开启","关掉"):
+            if value in (action+name,name+action,"把"+name+action,"将"+name+action,
+                         "帮我"+action+name,"请"+action+name):
+                return True
+    return False
+
 class FutureDateError(ValueError):
     """A valid calendar date outside the current query horizon."""
 

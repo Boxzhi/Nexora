@@ -151,7 +151,7 @@ class IndependentRuntime:
 
     async def execute_opening(self,session,query,target,reader,response_factory,language,*,current):
         """Fixed read-only query kinds; dynamic targets must be in this profile."""
-        from .providers.home.access import opening_selection
+        from .menu import opening_allowed
         def valid():
             return current() and self.current(session)
         try:
@@ -159,10 +159,7 @@ class IndependentRuntime:
                 raise QuerySuperseded()
             data=session.profile.home.data
             req=hc.Request(query,target)
-            if query=="curtains":
-                if target!="all" or not any(row["kind"]=="curtain" for row in data.get("openings",{}).values()):
-                    raise ValueError("Unconfigured curtain aggregate")
-            elif query not in ("windows","opening_doors","opening_other","opening_state","opening_position","opening_all") or not opening_selection(req,data):
+            if not opening_allowed(data,query,target):
                 raise ValueError("Unconfigured opening query")
             async with asyncio.timeout(5):
                 evaluation=await hp.evaluate(req,session.profile.home,reader)

@@ -159,6 +159,12 @@ class ConversationRouter(conversation.AbstractConversationAgent):
     def _native_backend(self,cap):
         return None
 
+    def _take_opening_context(self,key):
+        return None
+
+    def _opening_query(self,u,key,prior,today):
+        return None
+
     async def _execute_opening_query(self,reply,u,cid,key,generation,started):
         return self._reply(u,cid,"该查询当前不可用，请发送 help。")
 
@@ -246,6 +252,7 @@ class ConversationRouter(conversation.AbstractConversationAgent):
         cid=u.conversation_id or uuid4().hex
         key=(u.context.user_id,u.device_id,u.satellite_id,cid)
         generation=self.menu.followups.begin(key)
+        opening_prior=self._take_opening_context(key)
         legacy_prior=self.menu.followups.take(key)
         prior=self.query_context.consume(key) if self.query_context else None
         from .menu import HELP,BACK,NEXT,PREV,PATH_RE
@@ -269,6 +276,13 @@ class ConversationRouter(conversation.AbstractConversationAgent):
                 session.pending=None
             self._record("guard","blocked",started)
             return self._reply(u,cid,preflight)
+        opening_reply=self._opening_query(u,key,opening_prior,today)
+        if opening_reply is not None:
+            self.menu.followups.clear(key)
+            if opening_reply.opening is not None:
+                return await self._execute_opening_query(opening_reply,u,cid,key,generation,started)
+            self._record("local_opening","reply",started)
+            return self._reply(u,cid,opening_reply.text)
         # An exact account-only follow-up is resolved against the request's
         # current alias inventory before generic semantic inheritance.
         account_reply=self._account_followup(u,key,visible,today)

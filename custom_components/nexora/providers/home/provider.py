@@ -47,7 +47,7 @@ def select(req,d):
         return family,family_ids(d)
     if q=="person":
         return family,d["family"][t]
-    if q=="windows" and "openings" in d or q in ("opening_state","opening_position","opening_doors","opening_other","opening_all"):
+    if q=="windows" and "openings" in d or q in ("opening_state","opening_position","opening_doors","opening_other","opening_all","windows_open","opening_open"):
         rows=access.opening_selection(req,d)
         return access,tuple(row.get(key) for row in rows for key in ("cover","contact","lid_event"))
     if q in ("lock","door","deadbolt","childlock","windows"):

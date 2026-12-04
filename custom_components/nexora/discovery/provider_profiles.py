@@ -157,6 +157,7 @@ def project(snapshot,inventory,*,previous=None,history_config=None):
     validate_opening_snapshot(snapshot)
     blocked=legacy_opening_refs(snapshot)
     opening_rows={}
+    area_names={a.id:a.name for a in inventory.areas}
     for b in snapshot.bindings:
         if not is_opening_binding(b) or b.disposition!=BindingDisposition.ACTIVE:
             continue
@@ -184,6 +185,7 @@ def project(snapshot,inventory,*,previous=None,history_config=None):
             row[role.role]=resolved.entity_id if resolved else None
             if role.role==primary and resolved:
                 row["area_id"]=info[resolved.identity].area_id
+        row["area_name"]=area_names.get(row["area_id"])
         opening_rows[cid]=row
     reader=_Reader(ref for role in roles.values() for ref in role.refs)
     rows=[];targets={}

@@ -72,14 +72,14 @@ def opening_selection(req,d):
         return (rows[t],)
     if t!="all":
         raise ValueError("Invalid opening aggregate target")
-    if q=="windows":
+    if q in ("windows","windows_open"):
         return tuple(row for row in rows.values() if row["purpose"]=="window")
     if q=="opening_doors":
         return tuple(row for row in rows.values() if row["purpose"] in ("door","garage"))
     if q=="opening_other":
         return tuple(row for row in rows.values() if row["kind"]=="contact" and
                      row["purpose"] not in ("window","door","garage"))
-    if q=="opening_all":
+    if q in ("opening_all","opening_open"):
         return tuple(rows.values())
     raise ValueError("Unsupported opening query")
 
@@ -111,6 +111,13 @@ def opening_reply(req,d,r):
     if not selected:
         return {"windows":"未配置窗户开合传感器","opening_doors":"未配置房门开合传感器",
                 "opening_other":"未配置其他开合设备","opening_all":"未配置开合设备"}[q]
+    if q in ("windows_open","opening_open"):
+        labels=[(row["name"],opening_label(row,r)) for row in selected]
+        opened=[n+"："+v for n,v in labels if v.startswith(("已打开","正在打开","正在关闭")) and "不一致" not in v]
+        uncertain=[n+"："+v for n,v in labels if v=="状态未知" or "不一致" in v]
+        title="未关闭的已监测窗户" if q=="windows_open" else "未关闭的开合设备"
+        lines=opened or ["未确认有设备打开" if uncertain else "均已关闭"]
+        return title+"\n\n"+"\n".join(lines+uncertain)
     lines=[row["name"]+"："+opening_label(row,r,explicit_position=q=="opening_position") for row in selected]
     title={"windows":"已监测窗户状态","opening_doors":"已监测房门状态",
            "opening_other":"其他开合设备","opening_all":"开合设备状态"}.get(q)
@@ -165,7 +172,7 @@ def evaluate(req,d,r):
         # Retain isolated historical parity fixtures; production projections
         # always contain the opening registry and never infer windows from locks.
         return "未配置窗户开合传感器，无法确认窗户状态。"+lockreply(d,r,"door")
-    if q in ("opening_state","opening_position","opening_doors","opening_other","opening_all"):
+    if q in ("opening_state","opening_position","opening_doors","opening_other","opening_all","windows_open","opening_open"):
         return opening_reply(req,d,r)
     if q=="curtains":
         if any(row["kind"]=="curtain" for row in d.get("openings",{}).values()):

@@ -8,7 +8,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 from .agent import ConversationRouter,intent
 from .router import Route,RouteDecision
-from .menu import Reply,opening_menu
+from .menu import Reply,opening_menu,opening_allowed,opening_language,opening_aliases,opening_control
 from .data_access.ha_reader import HAEntityReader
 from .independent import alias_options,curtain_aliases
 from .natural_language import surface
@@ -30,6 +30,7 @@ class IndependentAgent(ConversationRouter):
         self._session=ContextVar("nexora_independent_request")
         self._evidence=ContextVar("nexora_request_evidence",default=None)
         self._requests=set()
+        self._opening_contexts={}
 
     def _closed_reply(self,u):
         result=self._reply(u,u.conversation_id or uuid4().hex,"查询配置已更新，请重新发送。")
@@ -46,6 +47,7 @@ class IndependentAgent(ConversationRouter):
         if backend is not None:
             backend.close()
         self.menu.sessions.clear()
+        self._opening_contexts.clear()
         self.menu.followups.contexts.clear()
         self.menu.followups.clarifications.clear()
         self.menu.followups.generations.clear()
@@ -190,11 +192,14 @@ class IndependentAgent(ConversationRouter):
             value=re.sub(r"\s+","",label.casefold())
             if value:
                 terms.add(value)
+        terms.update(opening_aliases(session.profile.home.data))
         guard.terms=tuple(sorted(terms,key=lambda v:(-len(v),v)))
         account_terms=set(guard.account_terms)
         account_terms.update(re.sub(r"\s+","",label.casefold()) for label,_ in accounts if label.strip())
         guard.account_terms=tuple(sorted(account_terms,key=lambda v:(-len(v),v)))
         def known(q):
+            if opening_language(session.profile.home.data,q) is not None:
+                return True
             if measured('recognition',session.recognizer.recognize,q,today).status!="unmatched":
                 return True
             index=getattr(self.menu,"scene_language",None)
@@ -214,12 +219,38 @@ class IndependentAgent(ConversationRouter):
     def _preflight(self,u,today):
         recognizer=self._session.get().recognizer
         boundary=self._boundary(u.text,today)
-        if boundary.kind in ("cancelled","compound","control"):
+        if opening_control(self._session.get().profile.home.data,u.text) or boundary.kind in ("cancelled","compound","control"):
             return boundary.reply or "Nexora 仅支持只读查询，不执行设备控制。"
         match=measured('recognition',recognizer.recognize,u.text,today)
         if match.status not in ("matched","unmatched"):
             return self._recognition_issue(match)
         return None
+
+    def _take_opening_context(self,key):
+        now=self.menu.clock()
+        for k,entry in tuple(self._opening_contexts.items()):
+            if entry[2]<=now:
+                self._opening_contexts.pop(k,None)
+        return self._opening_contexts.pop(key,None)
+
+    def _opening_query(self,u,key,prior,today):
+        from .menu import RESERVED,PATH_RE
+        session=self._session.get()
+        value=surface(u.text)
+        if value in RESERVED or value.isdecimal() or PATH_RE.fullmatch(value):
+            return None
+        pending=self.menu.sessions.get(key)
+        if pending and pending.pending:
+            return None
+        data=session.profile.home.data
+        focus=prior[1] if prior and prior[0]==session.profile.revision else None
+        result=opening_language(data,u.text,focus)
+        if result is None:
+            return None
+        match=session.recognizer.recognize(u.text,today)
+        if match.status=="matched" and not match.capability.startswith(("home.access.curtains.","home.access.door.windows_","home.devices.lid_")):
+            return Reply("查询对象存在歧义，请明确设备名称或通过菜单选择。")
+        return result
 
     def _account_followup(self,u,key,visible,today):
         # Exact account-only ellipsis; never strip a prefix from a complete
@@ -270,8 +301,8 @@ class IndependentAgent(ConversationRouter):
         self.menu.followups.clear(key)
         current=lambda:self._request_current(key,generation)
         session=self._session.get()
-        overlay=self.menu.opening_overlay.get()
-        if not isinstance(reply,Reply) or overlay is None or reply.opening not in overlay.requests.values() or not current():
+        if (not isinstance(reply,Reply) or not isinstance(reply.opening,tuple) or len(reply.opening)!=2
+                or not current() or not opening_allowed(session.profile.home.data,*reply.opening)):
             return self._reply(u,cid,"开合设备配置已更新，请发送 help 刷新菜单。")
         query,target=reply.opening
         # Generic execution evidence, never a capability per entity.
@@ -279,7 +310,9 @@ class IndependentAgent(ConversationRouter):
                     "windows":"home.access.door.windows_all",
                     "opening_doors":"home.opening.doors",
                     "opening_other":"home.opening.other",
-                    "opening_state":"home.opening.state"}[query]
+                    "opening_state":"home.opening.state","opening_position":"home.opening.position",
+                    "opening_all":"home.opening.all","opening_open":"home.opening.open",
+                    "windows_open":"home.opening.windows_open"}[query]
         item={"id":capability,"status":"error"}
         evidence=self._evidence.get()
         if evidence is not None:
@@ -294,6 +327,10 @@ class IndependentAgent(ConversationRouter):
             self._record("native_home","error",started)
             return self._reply(u,cid,"查询会话或设备绑定已更新，请重新发送。")
         item["status"]="completed"
+        if query in ("opening_state","opening_position"):
+            while len(self._opening_contexts)>=self.menu.max_sessions:
+                self._opening_contexts.pop(next(iter(self._opening_contexts)))
+            self._opening_contexts[key]=(session.profile.revision,(query,target),self.menu.clock()+self.menu.ttl)
         self._record("native_home","completed",started)
         if evidence is not None and result.presentation:
             evidence["presentation"][capability]=result.presentation

@@ -117,6 +117,25 @@ class OpeningMenuTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(out,"儿童房窗帘：已打开（65%）")
         self.assertEqual(trace["capabilities"],[{"id":"home.opening.state","status":"completed"}])
         self.assertEqual([e.entity_id for e in reader.calls[-1][0]],["cover.a"])
+        for text,expected,cap in (
+            ("儿童房窗帘状态","儿童房窗帘：已打开（65%）","home.opening.state"),
+            ("儿童房窗帘开合百分比","儿童房窗帘：已打开（65%）","home.opening.position"),
+            ("厨房窗户关了吗","厨房窗户：已关闭","home.opening.state"),
+            ("房门状态","已监测房门状态\n\n房门：已打开","home.opening.doors"),
+            ("柜门关了吗","柜门：已关闭","home.opening.state"),
+            ("哪些窗户没关","未关闭的已监测窗户\n\n均已关闭","home.opening.windows_open"),
+        ):
+            out,trace=await ask(text,"language")
+            self.assertEqual(out,expected,text)
+            self.assertEqual(trace["capabilities"],[{"id":cap,"status":"completed"}],text)
+        reader.values["cover.a"]=("open",{"current_position":100})
+        self.assertEqual((await ask("儿童房窗帘状态","follow"))[0],"儿童房窗帘：已打开")
+        self.assertEqual((await ask("百分比呢","follow"))[0],"儿童房窗帘：已打开（100%）")
+        for text in ("关闭柜门","把柜门关上","关柜门","儿童房窗帘状态，然后关闭柜门"):
+            before=len(reader.calls)
+            out,trace=await ask(text,"guard")
+            self.assertEqual(trace["route"],"guard",text)
+            self.assertEqual(len(reader.calls),before,text)
         storage.snapshot=BindingSnapshot(2,(old,w,d,l))
         before=len(reader.calls)
         out,trace=await ask("1")
