@@ -12,6 +12,16 @@ def _modes(raw):
         return frozenset(raw)
     return None
 
+def _opening_pair(raw):
+    """Only retain a semantic flag, never raw state values or arbitrary options."""
+    if not isinstance(raw,(list,tuple)) or len(raw)!=2 or not all(isinstance(v,str) for v in raw):
+        return False
+    return frozenset(v.strip().casefold() for v in raw) in (
+        frozenset(("open","closed")),frozenset(("opened","closed")),
+        frozenset(("开着","关着")),frozenset(("打开","关闭")),
+        frozenset(("已打开","已关闭")),frozenset(("开启","关闭")),
+        frozenset(("开","关")),frozenset(("合上","打开")))
+
 @dataclass(frozen=True, slots=True)
 class AreaInfo:
     id: str
@@ -43,6 +53,7 @@ class EntityInfo:
     color_modes: frozenset[str] | None = None
     translation_key: str | None = None
     supported_features: int | None = None
+    opening_pair: bool = False
 
     @property
     def domain(self):
@@ -65,7 +76,7 @@ class Inventory:
                 raise ValueError("Duplicate registry identity")
 
 def scan(entity_entries,device_entries,area_entries,states):
-    """No state values, attributes other than class/unit/modes, or credentials retained."""
+    """Retain minimal metadata and an opening enum flag, not raw readings or credentials."""
     areas=tuple(sorted((AreaInfo(a.id,a.name) for a in area_entries),key=lambda a:a.id))
     area_ids={a.id for a in areas}
     devices=tuple(sorted((DeviceInfo(d.id,d.name_by_user or d.name or d.id,
@@ -82,9 +93,9 @@ def scan(entity_entries,device_entries,area_entries,states):
         attrs=s.attributes if s else {}
         d=dm.get(e.device_id)
         area=e.area_id or (d.area_id if d else None)
+        caps=e.capabilities or {}
         modes=_modes(attrs.get("supported_color_modes")) if s and s.state in {"on","off"} else None
         if modes is None:
-            caps=e.capabilities or {}
             modes=_modes(caps.get("supported_color_modes"))
         result.append(EntityInfo(EntityRef(e.entity_id,e.id),
             e.name or e.original_name or attrs.get("friendly_name") or e.entity_id,
@@ -93,7 +104,8 @@ def scan(entity_entries,device_entries,area_entries,states):
             _text(e.unit_of_measurement or attrs.get("unit_of_measurement")),
             _text(e.entity_category),e.disabled_by is not None or bool(d and d.disabled),
             e.hidden_by is not None,bool(s and s.state not in {"unknown","unavailable",""}),modes,
-            _text(getattr(e,"translation_key",None)),getattr(e,"supported_features",None)))
+            _text(getattr(e,"translation_key",None)),getattr(e,"supported_features",None),
+            _opening_pair(attrs.get("options",caps.get("options"))) if e.entity_id.startswith("sensor.") else False))
     # YAML/template entities without registry entries are candidates only.
     for eid,s in sm.items():
         if eid in registered:
@@ -102,7 +114,8 @@ def scan(entity_entries,device_entries,area_entries,states):
         result.append(EntityInfo(EntityRef(eid),attrs.get("friendly_name") or eid,
             None,None,None,_text(attrs.get("device_class")),_text(attrs.get("unit_of_measurement")),
             None,False,False,s.state not in {"unknown","unavailable",""},
-            _modes(attrs.get("supported_color_modes")) if s.state in {"on","off"} else None))
+            _modes(attrs.get("supported_color_modes")) if s.state in {"on","off"} else None,
+            opening_pair=_opening_pair(attrs.get("options")) if eid.startswith("sensor.") else False))
     return Inventory(tuple(sorted(result,key=lambda e:e.ref.entity_id)),devices,areas)
 
 def async_scan(hass):

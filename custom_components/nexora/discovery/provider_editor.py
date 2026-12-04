@@ -377,7 +377,7 @@ class ProviderEditor:
                                  semantics=None,include_overview=True,include_safety=False,
                                  manual=False):
         from .openings import (opening_choices,selectable_openings,opening_binding,
-                               validate_opening_binding,legacy_opening_refs)
+                               validate_opening_binding,legacy_opening_refs,retained_opening_refs)
         async with self._lock:
             current=self._current(view)
             inventory=self._scan()
@@ -385,13 +385,16 @@ class ProviderEditor:
             old=saved.get(previous) if previous is not None else None
             if previous is not None and (old is None or old.disposition!=BindingDisposition.ACTIVE):
                 raise ValueError("Unknown active opening")
-            reviewed={c.ref.entity_id:c for c in selectable_openings(view.inventory,kind,manual=manual)
+            retained=retained_opening_refs(old,kind)
+            reviewed={c.ref.entity_id:c for c in selectable_openings(view.inventory,kind,manual=manual,retained=retained)
                       if c.target.id in candidates or old and c.target==old.target}
             choice=reviewed.get(entity_id)
             if choice is None or choice.ref.identity in legacy_opening_refs(current):
                 raise ValueError("Unreviewed opening")
-            fresh=next((c for c in selectable_openings(inventory,kind,manual=manual)
-                        if c.target==choice.target and c.ref==choice.ref),None)
+            _,fresh_candidates=opening_choices(current,inventory,kind,manual=manual)
+            fresh=next((c for c in selectable_openings(inventory,kind,manual=manual,retained=retained)
+                        if c.target==choice.target and c.ref==choice.ref
+                        and (c.target.id in fresh_candidates or old and c.target==old.target)),None)
             if fresh is None:
                 raise ImportPreviewChanged("Opening identity changed")
             chosen=opening_binding(fresh,name=name,semantics=semantics,

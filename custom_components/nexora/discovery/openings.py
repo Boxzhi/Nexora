@@ -2,6 +2,7 @@
 from dataclasses import dataclass, replace
 from enum import StrEnum
 from hashlib import sha256
+import re
 from ..core.bindings import (EntityRef, DeviceBinding, RoleBinding, BindingSnapshot,
                              BindingOrigin, BindingDisposition)
 from ..core.targets import TargetKind, TargetRef, identifier
@@ -98,6 +99,42 @@ def candidate_name(entity):
             return cleaned[:256].rstrip()
     return entity.ref.entity_id
 
+def _eligible(e):
+    return not (e.disabled or e.hidden or e.category=="diagnostic" or e.platform=="group")
+
+def _metadata(e):
+    return " ".join((e.ref.entity_id,e.name or "",e.translation_key or "")).casefold()
+
+def _airer(e,devices):
+    d=devices.get(e.device_id)
+    model=" ".join(((d.model or ""),(d.model_id or ""))) if d else ""
+    return bool(re.search(r"(?:^|[_.\s])airer(?:[_.\s]|$)|drying[_\s-]*rack|晾衣[架机]",_metadata(e)+" "+model.casefold()))
+
+def _contact_eligible(e):
+    if e.domain not in ("sensor","binary_sensor") or e.unit:
+        return False
+    meta=_metadata(e)
+    # Appliance door/lock telemetry and lock-bolt enum are separate modules.
+    if re.search(r"筒门|washer[_\s.]*door|doorstatus|已上锁|lock[_\s.]*state|loock.*door_state|门锁状态",meta):
+        return False
+    if e.domain=="binary_sensor":
+        return e.device_class in _CONTACTS or (
+            not e.device_class and bool(re.search(r"contact|opening|window[_\s]*state|door[_\s]*state|门磁|门窗|开合|柜门|抽屉|马桶盖",meta)))
+    return e.device_class in (None,"","enum") and (
+        e.opening_pair or bool(re.search(r"contact[_\s]*state|contact[_\s]*sensor|opening[_\s]*state|window[_\s]*state|门磁|门窗.*(?:状态|开合)|开合状态|柜门状态|抽屉状态|马桶盖状态",meta)))
+
+def _curtain_pairs(inventory):
+    """Exact same-device alias pair only, never collapse independent channels."""
+    by_id={e.ref.entity_id:e for e in inventory.entities if e.domain=="cover" and _eligible(e)}
+    pairs=[]
+    for eid,e in by_id.items():
+        newer=by_id.get(eid+"_curtain")
+        if (newer and e.device_id and e.device_id==newer.device_id
+                and e.device_class==newer.device_class=="curtain"
+                and candidate_name(e)==candidate_name(newer)):
+            pairs.append((e,newer))
+    return tuple(pairs)
+
 def discover_openings(inventory, *, excluded=()):
     """Every eligible entity; no fixed area, quantity or automatic binding."""
     if not isinstance(inventory, Inventory):
@@ -107,14 +144,15 @@ def discover_openings(inventory, *, excluded=()):
         raise ValueError("Invalid exclusions")
     ignored = {ref.identity for ref in excluded}
     result = []
+    devices={d.id:d for d in inventory.devices}
+    aliases={old.ref.identity for old,new in _curtain_pairs(inventory)}
     for entity in inventory.entities:
-        if (entity.disabled or entity.hidden or entity.category == "diagnostic"
-                or entity.platform == "group" or entity.ref.identity in ignored):
+        if not _eligible(entity) or entity.ref.identity in ignored or entity.ref.identity in aliases:
             continue
-        if entity.domain == "cover" and entity.device_class in _CURTAINS:
+        if entity.domain == "cover" and entity.device_class in _CURTAINS and not _airer(entity,devices):
             kind, purpose = OpeningKind.CURTAIN, None
-        elif entity.domain == "binary_sensor" and entity.device_class in _CONTACTS:
-            kind, purpose = OpeningKind.CONTACT, _CONTACTS[entity.device_class]
+        elif _contact_eligible(entity) and (entity.domain=="binary_sensor" and entity.device_class in _CONTACTS or entity.domain=="sensor" and entity.opening_pair):
+            kind, purpose = OpeningKind.CONTACT, _CONTACTS.get(entity.device_class)
         else:
             continue
         result.append(OpeningCandidate(kind, entity.ref, candidate_name(entity),
@@ -330,27 +368,50 @@ def legacy_opening_refs(snapshot):
             for e in (b.excluded_refs if b.disposition==BindingDisposition.EXCLUDED
                       else tuple(e for r in b.roles for e in r.entities))}
 
-def selectable_openings(inventory,kind,*,manual=False):
-    """Manual confirmation also permits vendor text sensors and untyped covers."""
+def selectable_openings(inventory,kind,*,manual=False,retained=()):
+    """Filter suggestions; explicitly retained existing identities remain editable."""
     if not isinstance(kind,OpeningKind):
         raise ValueError("Invalid opening kind")
     found={c.target:c for c in discover_openings(inventory) if c.kind==kind}
-    if manual:
-        for e in inventory.entities:
-            if e.disabled or e.hidden or e.category=="diagnostic" or e.platform=="group":
-                continue
-            permitted=(e.domain=="cover" and e.device_class in (None,"","shutter")
-                       if kind==OpeningKind.CURTAIN else
-                       e.domain=="sensor" or e.domain=="binary_sensor" and e.device_class in (None,""))
-            if permitted:
-                c=OpeningCandidate(kind,e.ref,candidate_name(e),e.area_id,e.device_id,e.available)
-                found.setdefault(c.target,c)
+    devices={d.id:d for d in inventory.devices}
+    aliases={old.ref.identity for old,new in _curtain_pairs(inventory)}
+    retained=set(retained)
+    for e in inventory.entities:
+        if not _eligible(e):
+            continue
+        keep=e.ref.identity in retained and (
+            e.domain=="cover" if kind==OpeningKind.CURTAIN else e.domain in ("sensor","binary_sensor"))
+        permitted=manual and ((
+            e.domain=="cover" and e.device_class in (None,"","shutter")
+            and not _airer(e,devices) and e.ref.identity not in aliases
+            and bool(re.search(r"curtain|blind|shade|shutter|窗帘|百叶|卷帘|遮阳",_metadata(e))))
+            if kind==OpeningKind.CURTAIN else _contact_eligible(e))
+        if keep or permitted:
+            c=OpeningCandidate(kind,e.ref,candidate_name(e),e.area_id,e.device_id,e.available)
+            found.setdefault(c.target,c)
     return tuple(sorted(found.values(),key=lambda c:(c.name,c.ref.entity_id)))
 
 def opening_choices(snapshot,inventory,kind,*,manual=False):
     blocked=legacy_opening_refs(snapshot)
     saved={b.target.id:b for b in snapshot.bindings if is_opening_binding(b)
            and b.kind=="opening."+kind.value}
+    # Do not offer telemetry already owned by the lock or appliance modules.
+    blocked.update(e.identity for b in snapshot.bindings
+        if b.target.id in ("native:home.lock","native:appliance.w","native:appliance.a")
+        for e in (b.excluded_refs if b.disposition==BindingDisposition.EXCLUDED
+                  else tuple(e for r in b.roles for e in r.entities)))
+    occupied=blocked|{e.identity for b in saved.values()
+        for e in (b.excluded_refs if b.disposition==BindingDisposition.EXCLUDED
+                  else tuple(e for r in b.roles for e in r.entities))}
+    if kind==OpeningKind.CURTAIN:
+        for old,new in _curtain_pairs(inventory):
+            if old.ref.identity in occupied or new.ref.identity in occupied:
+                blocked.update((old.ref.identity,new.ref.identity))
     candidates={c.target.id:c for c in selectable_openings(inventory,kind,manual=manual)
                 if c.ref.identity not in blocked and c.target.id not in saved}
     return saved,candidates
+
+def retained_opening_refs(old,kind):
+    if old is None:
+        return ()
+    return tuple(e.identity for e in old.entities_for("cover" if kind==OpeningKind.CURTAIN else "contact"))

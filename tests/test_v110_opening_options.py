@@ -17,7 +17,7 @@ class OpeningOptions(unittest.IsolatedAsyncioTestCase):
                                  ent("cover.b",name="无类别窗帘"),
                                  ent("cover.garage",device_class="garage"),
                                  ent("binary_sensor.a",name="门磁",device_class="window"),
-                                 ent("sensor.vendor",name="厂商状态"))
+                                 ent("sensor.vendor",name="厂商开合状态"))
         async def sources(i):
             return discover_provider_roles(i)
         self.editor=ProviderEditor(BindingStorage(self.backend),lambda:self.inventory,sources)
@@ -96,8 +96,8 @@ class OpeningOptions(unittest.IsolatedAsyncioTestCase):
         self.inventory=inventory(
             ent("cover.a",name="  东窗帘\n ",device_class="curtain"),
             ent("binary_sensor.a",name=" \t门磁\r\n ",device_class="window"),
-            ent("sensor.vendor",name="X"*300),
-            ent("sensor.blank",name=" \n "))
+            ent("sensor.vendor",name="X"*300,capabilities={"options":["open","closed"]}),
+            ent("sensor.blank",name=" \n ",capabilities={"options":["开着","关着"]}))
         f=await self.choose("curtain","edit","cover.a")
         self.assertEqual(f["step_id"],"opening_edit")
         self.assertIn(("name","东窗帘"),f["data_schema"])

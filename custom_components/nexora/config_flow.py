@@ -257,7 +257,7 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
             vol.Required("opening"):vol.In(choices)}),errors=errors)
 
     async def async_step_opening_edit(self,user_input=None):
-        from .discovery.openings import opening_choices,selectable_openings,ContactSemantics,OpeningPurpose
+        from .discovery.openings import opening_choices,selectable_openings,ContactSemantics,OpeningPurpose,retained_opening_refs
         from .binding_labels import chinese
         from .core.bindings import BindingDisposition
         from .discovery.resolver import IdentityResolver
@@ -275,7 +275,7 @@ class NexoraOptionsFlow(config_entries.OptionsFlow):
         role="cover" if kind.value=="curtain" else "contact"
         current=IdentityResolver(view.inventory).resolve(old.entities_for(role)[0]).resolved if old else candidate.ref
         selectable={c.ref.entity_id:c.name+" · "+c.ref.entity_id
-                    for c in selectable_openings(view.inventory,kind,manual=manual)
+                    for c in selectable_openings(view.inventory,kind,manual=manual,retained=retained_opening_refs(old,kind))
                     if c.target.id in candidates or old and c.target==old.target}
         if not selectable:
             return self.async_abort(reason="binding_no_candidates")
