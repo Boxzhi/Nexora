@@ -141,3 +141,14 @@ class V111ReplyStyle(unittest.TestCase):
 
     def test_single_ac_off_temperature_preserves_recent_source(self):
         self.assertEqual(polish_native_reply("主卧空调设备报告室温：25.9℃（空调已关闭，读数可能未实时刷新）。",{"appliance.ac.master.temp"}),"主卧空调最近上报室温：25.9℃")
+
+
+    def test_short_name_scene_compatibility_and_conflict(self):
+        ids=washer("status","power","program","phase","remaining")
+        raw=("海尔洗衣机 · 当前洗衣进度\n\n洗衣机正在运行，程序：速洗/快速洗。\n洗衣机已开机。\n"
+             "洗衣机设备报告程序：速洗/快速洗。\n洗衣机洗涤阶段：漂洗排水。\n洗衣机正在运行，设备报告剩余时间：10分钟。")
+        self.assertEqual(polish_native_reply(raw,ids),"海尔洗衣机 · 当前洗衣进度\n\n运行状态：运行中\n洗涤程序：速洗\n当前阶段：漂洗排水\n剩余时间：10分钟")
+        conflict=raw.replace("洗衣机设备报告程序：速洗/快速洗","洗衣机设备报告程序：混合")
+        self.assertEqual(polish_native_reply(conflict,ids),conflict)
+        mixed=raw.replace("洗衣机已开机。","其他洗衣机已开机。")
+        self.assertEqual(polish_native_reply(mixed,ids),mixed)

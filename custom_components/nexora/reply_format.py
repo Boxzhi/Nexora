@@ -755,6 +755,11 @@ def _washer_active_scene(value,ids):
             return render_section(head,["本次洗衣","用水量："+m[1],"用电量："+m[2],"","累计统计","用水量："+m[3],"用电量："+m[4],"洗涤次数："+m[5]])
     return None
 
+def _whole_number(value):
+    # Preserve the measurement; only remove a zero fractional part in a
+    # recognized appliance field (not account currency or arbitrary text).
+    return re.sub(r"^(-?\d+)\.0+(℃|%|分钟|转/分钟|次|升)?$",r"\1\2",value)
+
 def _ac_active_fields(line):
     m=re.fullmatch(r"已开启，([^，。\n]+)模式，设定温度([^，。\n]+)，风速([^，。\n]+)。",line)
     return m.groups() if m else None
@@ -774,14 +779,14 @@ def _ac_scene(value,ids):
             if len(lines)==4 and lines[1]=="状态：已关闭" and lines[3]=="当前无运行参数，设备报告室温可能未实时刷新。":
                 t=re.fullmatch(r"设备报告室温：(-?\d+(?:\.\d+)?℃)",lines[2])
                 if not t: return None
-                result+=["",name,"状态：已关闭","最近上报室温："+t[1]]
+                result+=["",name,"状态：已关闭","最近上报室温："+_whole_number(t[1])]
             elif len(lines)==4:
                 a=_ac_active_fields(lines[1])
                 t=re.fullmatch(r"设备报告室温：(-?\d+(?:\.\d+)?℃)。",lines[2])
                 target=re.fullmatch(r"设定温度：([^。\n]+)。",lines[3])
                 if not a or not t or not target or target[1]!=a[1]: return None
                 on+=1
-                result+=["",name,"状态：已开启","运行模式："+a[0],"室温："+t[1],"设定温度："+a[1],"风速："+a[2]]
+                result+=["",name,"状态：已开启","运行模式："+a[0],"室温："+_whole_number(t[1]),"设定温度："+_whole_number(a[1]),"风速："+a[2]]
             else: return None
         return render_section("全部空调 · 已开启："+count[1]+"台",result[1:]) if on==int(count[1]) else None
     title=re.fullmatch(r"(主卧空调|次卧空调) · (运行状态|运行参数)",head)
@@ -830,11 +835,40 @@ def _airer_scene(value,ids):
         out.append(status.removesuffix("。"))
     else:
         return None
-    out+=["位置："+pos[1],"照明："+light[1]]
+    out+=["位置："+_whole_number(pos[1]),"照明："+light[1]]
     if fault[1]!="设备未报告故障": out.append("故障："+fault[1])
     return render_section(head,out)
 
 def _appliance_style(value,ids):
+    # The old scene composer recognizes branded display names, while newly
+    # confirmed default bindings may use the short role name. Only normalize
+    # a homogeneous, known scene prefix and only keep a successful rewrite.
+    head,sep,body=value.partition("\n\n")
+    if sep:
+        for family,heading,short in (("washer","海尔洗衣机 · ","洗衣机"),
+                ("bath","米家浴霸 · ","浴霸"),("purifier","米家净水器 · ","净水器"),
+                ("airer","米家晾衣机","晾衣机")):
+            if (head.startswith(heading) if family!="airer" else head==heading) and all(i.startswith("appliance."+family+".") for i in ids):
+                lines=body.splitlines()
+                if lines and all(line.startswith(short) for line in lines):
+                    normalized=head+sep+"\n".join(line[len(short):].lstrip("：:") for line in lines)
+                    # The composer also splits the four independent bath functions.
+                    if family=="bath" and head.endswith(" · 当前运行状态"):
+                        normalized=normalized.replace("，暖风","\n暖风").replace("，换气","\n换气").replace("，吹风","\n吹风").replace("吹风已关闭。\n","吹风已关闭\n").replace("吹风已开启。\n","吹风已开启\n")
+                    if family=="airer":
+                        rows=normalized.splitlines()
+                        m=re.fullmatch(r"([^，。\n]+)，最近上报位置(\d+(?:\.\d+)?)%。",rows[2]) if len(rows)==7 else None
+                        p=re.fullmatch(r"最近上报位置：(\d+(?:\.\d+)?)%。",rows[3]) if m else None
+                        if m and p and m[2]==p[1]:
+                            rows[2]=m[1]+"。"
+                            normalized="\n".join(rows)
+                    polished=_appliance_style_exact(normalized,ids)
+                    if polished!=normalized:
+                        return polished
+                break
+    return _appliance_style_exact(value,ids)
+
+def _appliance_style_exact(value,ids):
     head,sep,body=value.partition("\n\n")
     if all(i.startswith("appliance.washer.") for i in ids):
         active=_washer_active_scene(value,ids)
@@ -908,7 +942,7 @@ def _appliance_style(value,ids):
                 return render_section(head,[k+"："+m[i] for i,k in enumerate(("照明","暖风","换气","吹风"),1)]+["模式："+m[5]])
         if head=="米家浴霸 · 杀菌状态":
             m=re.fullmatch(r"杀菌状态：杀菌进行中。\n杀菌剩余时间：([^。\n]+)。",body)
-            if m: return render_section("浴霸杀菌状态",["状态：杀菌中","剩余时间："+m[1]])
+            if m: return render_section("浴霸杀菌状态",["状态：杀菌中","剩余时间："+_whole_number(m[1])])
         if head=="米家浴霸 · 延时关闭":
             m=re.fullmatch(r"照明延时关闭：(未启用|\d+(?:\.\d+)?分钟后关闭（设备报告）)。\n浴霸延时关闭：(未启用|\d+(?:\.\d+)?分钟后关闭（设备报告）)。",body)
             if m and (m[1],m[2])!=("未启用","未启用"):
@@ -933,7 +967,7 @@ def _appliance_style(value,ids):
     if all(i.startswith("appliance.fan.") for i in ids):
         m=re.fullmatch(r"餐厅风扇\n\n已开启，风速([^，。\n]+)，模式([^，。\n]+)。\n照明：(已关闭|已开启)。\n风速：([^。\n]+)。\n运行模式：([^。\n]+)。\n自然风场景：([^。\n]+)。",value)
         if m and m[1]==m[4] and m[2]==m[5]:
-            rows=["风扇：已开启","风速："+m[1],"运行模式："+m[2],"照明："+m[3]]
+            rows=["风扇：已开启","风速："+_whole_number(m[1]),"运行模式："+m[2],"照明："+m[3]]
             if m[2]=="自然风" or m[6]!="未处于自然风模式": rows.append("自然风场景："+m[6])
             return render_section("餐厅风扇",rows)
         m=re.fullmatch(r"餐厅风扇\n\n(已关闭|已开启)。\n照明：(已关闭|已开启)。",value)

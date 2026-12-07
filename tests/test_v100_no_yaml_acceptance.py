@@ -253,22 +253,37 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
                 out,wtrace=await ask(phrases[0],cid)
                 self.assertEqual(out,format_query_text(cid,expected),sid)
                 self.assertEqual(wtrace["capabilities"],trace["capabilities"],sid)
-        # Active washer, mixed and both-on ACs, moving airer, and fan in
-        # natural mode are deliberately exercised through the actual agent.
+        # Exercise both default short names and the original branded names
+        # actually used in the existing household's confirmed bindings.
+        # Keep failures independent so one scene cannot hide later failures.
         put("appliance.w","program","速洗/快速洗")
         put("appliance.w","phase","漂洗排水")
         put("appliance.w","hh","0")
         put("appliance.w","mm","10")
-        await scene("scene.appliance.washer.progress","海尔洗衣机 · 当前洗衣进度\n\n运行状态：运行中\n洗涤程序：速洗\n当前阶段：漂洗排水\n剩余时间：10分钟",wechat=True)
-        await scene("scene.appliance.washer.doors","海尔洗衣机 · 筒门及锁状态\n\n筒门：已关闭\n筒门锁：已锁定\n童锁：已关闭")
-        await scene("scene.appliance.washer.detergents","海尔洗衣机 · 洗涤剂余量\n\n洗涤剂：有剩余\n柔顺剂：已用完")
-        await scene("scene.appliance.ac.all","全部空调 · 已开启：2台\n\n主卧空调\n状态：已开启\n运行模式：制热\n室温：19.3℃\n设定温度：23.5℃\n风速：静音\n\n次卧空调\n状态：已开启\n运行模式：制冷\n室温：25℃\n设定温度：26℃\n风速：自动",wechat=True)
+        with self.subTest(scene="scene.appliance.washer.progress"):
+            await scene("scene.appliance.washer.progress","海尔洗衣机 · 当前洗衣进度\n\n运行状态：运行中\n洗涤程序：速洗\n当前阶段：漂洗排水\n剩余时间：10分钟",wechat=True)
+        with self.subTest(scene="scene.appliance.washer.doors"):
+            await scene("scene.appliance.washer.doors","海尔洗衣机 · 筒门及锁状态\n\n筒门：已关闭\n筒门锁：已锁定\n童锁：已关闭")
+        with self.subTest(scene="scene.appliance.washer.detergents"):
+            await scene("scene.appliance.washer.detergents","海尔洗衣机 · 洗涤剂余量\n\n洗涤剂：有剩余\n柔顺剂：已用完")
+        with self.subTest(scene="scene.appliance.ac.all"):
+            await scene("scene.appliance.ac.all","全部空调 · 已开启：2台\n\n主卧空调\n状态：已开启\n运行模式：制热\n室温：19.3℃\n设定温度：23.5℃\n风速：静音\n\n次卧空调\n状态：已开启\n运行模式：制冷\n室温：25℃\n设定温度：26℃\n风速：自动",wechat=True)
         put("appliance.s","main","off",current_temperature=26)
-        await scene("scene.appliance.ac.all","全部空调 · 已开启：1台\n\n主卧空调\n状态：已开启\n运行模式：制热\n室温：19.3℃\n设定温度：23.5℃\n风速：静音\n\n次卧空调\n状态：已关闭\n最近上报室温：26℃")
-        await scene("scene.appliance.airer","米家晾衣机\n\n正在下降\n位置：45%\n照明：已关闭")
-        await scene("scene.appliance.fan","餐厅风扇\n\n风扇：已开启\n风速：74%\n运行模式：自然风\n照明：已开启\n自然风场景：森林")
-        await scene("scene.appliance.bath.sterilization","浴霸杀菌状态\n\n状态：杀菌中\n剩余时间：3分钟")
-        await scene("scene.appliance.purifier.overview","米家净水器：净水中\n假期模式：已关闭\n出水模式：默认")
+        with self.subTest(scene="scene.appliance.ac.all"):
+            await scene("scene.appliance.ac.all","全部空调 · 已开启：1台\n\n主卧空调\n状态：已开启\n运行模式：制热\n室温：19.3℃\n设定温度：23.5℃\n风速：静音\n\n次卧空调\n状态：已关闭\n最近上报室温：26℃")
+        with self.subTest(scene="scene.appliance.airer"):
+            await scene("scene.appliance.airer","米家晾衣机\n\n正在下降\n位置：45%\n照明：已关闭")
+        with self.subTest(scene="scene.appliance.fan"):
+            await scene("scene.appliance.fan","餐厅风扇\n\n风扇：已开启\n风速：74%\n运行模式：自然风\n照明：已开启\n自然风场景：森林")
+        with self.subTest(scene="scene.appliance.bath.sterilization"):
+            await scene("scene.appliance.bath.sterilization","浴霸杀菌状态\n\n状态：杀菌中\n剩余时间：3分钟")
+        with self.subTest(scene="scene.appliance.purifier.overview"):
+            await scene("scene.appliance.purifier.overview","米家净水器：净水中\n假期模式：已关闭\n出水模式：默认")
+        names={"appliance.w":"海尔洗衣机","appliance.a":"米家晾衣机","appliance.b":"米家浴霸","appliance.p":"米家净水器"}
+        self.editor.storage.snapshot=BindingSnapshot(2,tuple(replace(b,name=names[b.target.id.removeprefix("native:")])
+            if b.target.id.removeprefix("native:") in names else b for b in self.snapshot.bindings))
+        with self.subTest(scene="branded_washer"):
+            await scene("scene.appliance.washer.progress","海尔洗衣机 · 当前洗衣进度\n\n运行状态：运行中\n洗涤程序：速洗\n当前阶段：漂洗排水\n剩余时间：10分钟",wechat=True)
         conv.async_converse.assert_not_awaited()
 
     async def test_empty_bindings_no_reads_and_configured_history_only(self):
