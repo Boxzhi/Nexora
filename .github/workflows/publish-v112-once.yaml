@@ -1,0 +1,67 @@
+name: Publish verified Nexora v1.1.2
+on:
+  push:
+    branches:
+      - release/v1.1.2-publish
+    paths:
+      - .github/workflows/publish-v112-once.yaml
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: nexora-v112-publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'Boxzhi/Nexora'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: Boxzhi/Nexora
+      TARGET: 590be3a8979c84c85702bd7efc59c5b285279318
+      TAG: v1.1.2
+      RUN_ID: "47752295397"
+    steps:
+      - name: Verify frozen candidate and completed validation
+        shell: bash
+        run: |
+          set -euo pipefail
+          run="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID")"
+          test "$(jq -r .head_sha <<< "$run")" = "$TARGET"
+          test "$(jq -r .head_branch <<< "$run")" = "release/v1.1.2"
+          test "$(jq -r .name <<< "$run")" = "Nexora validation"
+          test "$(jq -r .status <<< "$run")" = completed
+          test "$(jq -r .conclusion <<< "$run")" = success
+          gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs" | jq -e '[.jobs[] | select(.status=="completed" and .conclusion=="success") | .name] | sort == ["hacs","hassfest","tests"]'
+          test "$(gh api repos/$GH_REPO/git/ref/heads/release/v1.1.2 --jq '.object.sha')" = "$TARGET"
+          test "$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq '[.[] | select(.ref=="refs/tags/v1.1.2")] | length')" = 0
+          gh api "repos/$GH_REPO/contents/custom_components/nexora/manifest.json?ref=$TARGET" --jq .content | base64 -d | jq -e '.version=="1.1.2" and .domain=="nexora"'
+      - name: Create stable release from verified commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$GH_REPO/git/ref/heads/main --jq '.object.sha')" = "$TARGET"
+          test "$(gh api repos/$GH_REPO/releases/latest --jq .tag_name)" = "v1.1.1"
+          test "$(gh api repos/$GH_REPO/git/ref/tags/v1.1.1 --jq '.object.sha')" = "0e694bb9f269a36e176dc3c8e35dc78007dd275a"
+          test "$(gh api repos/$GH_REPO/git/ref/tags/v1.1.2-rc.1 --jq '.object.sha')" = "c864feaa8af5907c57469bc0c278fc1b1a0c073a"
+          gh api "repos/$GH_REPO/contents/docs/v1.1.2-release-notes.zh-CN.md?ref=$TARGET" --jq .content | base64 -d | sed -e "s#](v1.1.2-release-acceptance.md)#](https://github.com/Boxzhi/Nexora/blob/$TARGET/docs/v1.1.2-release-acceptance.md)#g" -e "s#](user-guide.zh-CN.md)#](https://github.com/Boxzhi/Nexora/blob/$TARGET/docs/user-guide.zh-CN.md)#g" -e "s#](v1.1.2-rc.1-release-notes.zh-CN.md)#](https://github.com/Boxzhi/Nexora/blob/$TARGET/docs/v1.1.2-rc.1-release-notes.zh-CN.md)#g" > "$RUNNER_TEMP/notes.md"
+          cat >> "$RUNNER_TEMP/notes.md" <<'NOTES'
+
+          ## 正式版独立 CI
+
+          925/925 Python、100/100 JavaScript、HACS、Hassfest、114 个运行文件及 RC.1 运行逻辑冻结审计全部通过。正式版安装后的实机冒烟验收尚未执行。
+
+          固定提交：590be3a8979c84c85702bd7efc59c5b285279318
+
+          [完整 CI](https://github.com/Boxzhi/Nexora/actions/runs/47752295397) · [English notes](https://github.com/Boxzhi/Nexora/blob/590be3a8979c84c85702bd7efc59c5b285279318/docs/v1.1.2-release-notes.md)
+          NOTES
+          gh release create "$TAG" --target "$TARGET" --title "Nexora v1.1.2" --notes-file "$RUNNER_TEMP/notes.md" --latest
+      - name: Verify stable release and tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$GH_REPO/git/ref/tags/$TAG --jq '.object.sha')" = "$TARGET"
+          test "$(gh api repos/$GH_REPO/git/ref/heads/main --jq '.object.sha')" = "$TARGET"
+          gh release view "$TAG" --json tagName,isPrerelease,isDraft,url,targetCommitish | jq -e '.tagName=="v1.1.2" and (.isPrerelease|not) and (.isDraft|not)'
+          test "$(gh api repos/$GH_REPO/releases/latest --jq .tag_name)" = "$TAG"
