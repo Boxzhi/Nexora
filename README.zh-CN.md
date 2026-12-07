@@ -2,9 +2,9 @@
 
 面向 Home Assistant 的本地只读家庭查询与会话交互引擎。
 
-[English](README.md) · [版本发布](https://github.com/Boxzhi/Nexora/releases) · [更新日志](CHANGELOG.md) · [用户指南](docs/user-guide.zh-CN.md) · [正式版发布说明](docs/v1.1.0-release-notes.zh-CN.md) · [实机验收](docs/v1.1.0-release-acceptance.md)
+[English](README.md) · [版本发布](https://github.com/Boxzhi/Nexora/releases) · [更新日志](CHANGELOG.md) · [用户指南](docs/user-guide.zh-CN.md) · [正式版发布说明](docs/v1.1.1-release-notes.zh-CN.md) · [实机验收](docs/v1.1.1-release-acceptance.md)
 
-> **v1.1.1-rc.2 — 动态菜单语法及异常文案候选版。** 保留数据读取、绑定、历史及微信传输，实际发布状态以 GitHub Releases 为准。[候选验收](docs/v1.1.1-rc.2-acceptance.md)
+> **v1.1.1 — 正式版目标。** 冻结通过实机验收的 RC.2 业务代码，精简 Native 回复并修复动态开合完整路径查询。保留数据读取、绑定、历史及微信传输，实际发布状态以 GitHub Releases 为准。
 
 
 [RC.6 发布说明](docs/rc6-release-notes.zh-CN.md) · [RC.6 实机验收](docs/rc6-release-acceptance.md)

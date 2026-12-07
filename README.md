@@ -2,9 +2,9 @@
 
 A local, read-only household query and conversation engine for Home Assistant.
 
-[简体中文](README.zh-CN.md) · [Releases](https://github.com/Boxzhi/Nexora/releases) · [Changelog](CHANGELOG.md) · [User guide](docs/user-guide.md) · [Release notes](docs/v1.1.0-release-notes.md) · [Live acceptance](docs/v1.1.0-release-acceptance.md)
+[简体中文](README.zh-CN.md) · [Releases](https://github.com/Boxzhi/Nexora/releases) · [Changelog](CHANGELOG.md) · [User guide](docs/user-guide.md) · [Release notes](docs/v1.1.1-release-notes.md) · [Live acceptance](docs/v1.1.1-release-acceptance.md)
 
-> **v1.1.1-rc.2 — scoped opening queries and unavailable gas reply candidate.** Data access, bindings, history and transport remain unchanged. Install only published versions. [Acceptance](docs/v1.1.1-rc.2-acceptance.md)
+> **v1.1.1 — stable release target.** Refined Native replies and exact dynamic opening paths, frozen from RC.2 after live acceptance. Data access, bindings, history and transport remain unchanged. Install only published versions.
 
 
 [RC.6 release notes (Chinese)](docs/rc6-release-notes.zh-CN.md) · [RC.6 live acceptance](docs/rc6-release-acceptance.md)

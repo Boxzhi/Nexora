@@ -1,4 +1,4 @@
-"""Presentation-only development guard; the stable package audit stays immutable."""
+"""Stable v1.1.1 audit: preserve RC.2 runtime byte-for-byte except the version."""
 import json
 from pathlib import Path
 import subprocess
@@ -8,6 +8,7 @@ PREFIX="custom_components/nexora/"
 ALLOWED={"manifest.json","reply_format.py","scene_layout.py","scene_language.py","menu.py"}
 RC1="f4878acb668226eada2a5c3c3937cb25136e8c02"
 RC2_ALLOWED={"manifest.json","reply_format.py","scene_language.py","menu.py"}
+RC2="3ec7e7140bbbf72c909810011faabce2aec9c780"
 
 def git(*args):
     return subprocess.check_output(["git",*args],cwd=ROOT)
@@ -25,7 +26,15 @@ def main():
     rc2_changes={p.removeprefix(PREFIX) for p in after if git("show",RC1+":"+p)!=git("show","HEAD:"+p)}
     assert rc2_changes==RC2_ALLOWED,"Unexpected RC.2 runtime changes: "+str(rc2_changes)
     assert old.pop("version")=="1.1.0"
-    assert new.pop("version")=="1.1.1-rc.2" and new==old,"Manifest changed beyond version"
+    assert new.pop("version")=="1.1.1" and new==old,"Manifest changed beyond version"
+    git("merge-base","--is-ancestor",RC2,"HEAD")
+    frozen=set(git("ls-tree","-r","--name-only",RC2,"--",PREFIX).decode().splitlines())
+    assert frozen==after,"RC.2 runtime inventory changed"
+    frozen_changes={p.removeprefix(PREFIX) for p in after if git("show",RC2+":"+p)!=git("show","HEAD:"+p)}
+    assert frozen_changes=={"manifest.json"},"RC.2 runtime not frozen: "+str(frozen_changes)
+    frozen_manifest=git("show",RC2+":"+PREFIX+"manifest.json")
+    assert frozen_manifest.count(b'"version": "1.1.1-rc.2"')==1
+    assert git("show","HEAD:"+PREFIX+"manifest.json")==frozen_manifest.replace(b'"version": "1.1.1-rc.2"',b'"version": "1.1.1"',1),"Manifest byte-level change beyond version"
     # Only the approved washer menu label and its former scoped phrases.
     old_layout=git("show",BASE+":"+PREFIX+"scene_layout.py").decode()
     new_layout=git("show","HEAD:"+PREFIX+"scene_layout.py").decode()
@@ -40,7 +49,7 @@ def main():
     new_menu=git("show","HEAD:"+PREFIX+"menu.py").decode()
     assert rc1_menu.split("class FutureDateError(ValueError):",1)[1]==new_menu.split("class FutureDateError(ValueError):",1)[1],"Unrelated menu logic changed"
     assert rc1_menu.split("def opening_menu(profile):",1)[0]==new_menu.split("def opening_device_labels(rows):",1)[0],"Unrelated menu logic changed"
-    print("V111_PRESENTATION_PREFLIGHT="+json.dumps({"base":BASE,"runtime_files":len(after),"changed":sorted(changed),"rc2_changed":sorted(rc2_changes),"passed":True}))
+    print("V111_PRESENTATION_PREFLIGHT="+json.dumps({"base":BASE,"runtime_files":len(after),"changed":sorted(changed),"rc2_changed":sorted(rc2_changes),"frozen_base":RC2,"stable_changed":sorted(frozen_changes),"passed":True}))
 
 if __name__=="__main__":
     main()
