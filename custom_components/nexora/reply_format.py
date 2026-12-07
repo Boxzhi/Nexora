@@ -347,7 +347,7 @@ def _lights_style(value,ids):
                 if not recognized:break
                 continue
             for clause in filter(None,line.split("。")):
-                m=re.fullmatch(r"(?:[^：；。\n]*?当前有|[^：；。\n]*?有|另有)(\d+)组灯具(开启|关闭|不可用|状态未知)：([^：；。\n]+)",clause)
+                m=re.fullmatch(r"(?:[^：；。\n]*?当前有|[^：；。\n]*?有|另有|离线检查：)(\d+)组灯具(开启|关闭|不可用|状态未知)：([^：；。\n]+)",clause)
                 if m:
                     recognized=record(m[2],m[1],m[3])
                 else:
@@ -759,7 +759,7 @@ def _ac_scene(value,ids):
         blocks=body.split("\n\n")
         count=re.fullmatch(r"家里已确认开启的空调有([012])台。",blocks[0])
         if not count or len(blocks)!=3: return None
-        result=["已开启："+count[1]+"台"];on=0
+        result=[];on=0
         for block,name in zip(blocks[1:],("主卧空调","次卧空调")):
             lines=block.splitlines()
             if not lines or lines[0]!=name: return None
@@ -775,7 +775,7 @@ def _ac_scene(value,ids):
                 on+=1
                 result+=["",name,"状态：已开启","运行模式："+a[0],"室温："+t[1],"设定温度："+a[1],"风速："+a[2]]
             else: return None
-        return render_section("全部空调",result) if on==int(count[1]) else None
+        return render_section("全部空调 · 已开启："+count[1]+"台",result[1:]) if on==int(count[1]) else None
     title=re.fullmatch(r"(主卧空调|次卧空调) · (运行状态|运行参数)",head)
     if not title: return None
     lines=body.splitlines()
@@ -871,7 +871,7 @@ def _appliance_style(value,ids):
         if active is not None: return active
         m=re.fullmatch(r"空调 · 全部空调\n\n家里已确认开启的空调有0台。\n\n主卧空调\n状态：已关闭\n设备报告室温：(-?\d+(?:\.\d+)?℃)\n\n次卧空调\n状态：已关闭\n设备报告室温：(-?\d+(?:\.\d+)?℃)\n\n空调关闭时无当前运行参数，设备报告室温可能未实时刷新。",value)
         if m:
-            return render_section("全部空调",["2台空调均已关闭","","最近上报室温","主卧："+m[1],"次卧："+m[2]])
+            return render_section("全部空调 · 均已关闭",["主卧："+m[1],"次卧："+m[2],"（最近上报室温）"])
         m=re.fullmatch(r"(主卧空调|次卧空调) · 运行状态\n\n已关闭。\n设备报告室温：([^。\n]+)（空调已关闭，读数可能未实时刷新）。",value)
         if m:
             return m[1]+"：已关闭\n最近上报室温："+m[2]

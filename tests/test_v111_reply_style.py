@@ -83,7 +83,7 @@ class V111ReplyStyle(unittest.TestCase):
         raw=("空调 · 全部空调\n\n家里已确认开启的空调有1台。\n\n主卧空调\n"
              "已开启，制冷模式，设定温度25℃，风速自动。\n设备报告室温：27℃。\n设定温度：25℃。\n\n"
              "次卧空调\n状态：已关闭\n设备报告室温：26℃\n当前无运行参数，设备报告室温可能未实时刷新。")
-        expected=("全部空调\n\n已开启：1台\n\n主卧空调\n状态：已开启\n运行模式：制冷\n室温：27℃\n"
+        expected=("全部空调 · 已开启：1台\n\n主卧空调\n状态：已开启\n运行模式：制冷\n室温：27℃\n"
                   "设定温度：25℃\n风速：自动\n\n次卧空调\n状态：已关闭\n最近上报室温：26℃")
         self.assertEqual(polish_native_reply(raw,ids),expected)
         self.assertEqual(polish_native_reply(raw.replace("设定温度：25℃。","设定温度：26℃。"),ids),raw.replace("设定温度：25℃。","设定温度：26℃。"))
@@ -94,3 +94,33 @@ class V111ReplyStyle(unittest.TestCase):
         self.assertEqual(polish_native_reply(raw,fan),"餐厅风扇\n\n风扇：已开启\n风速：50%\n运行模式：直吹风\n照明：已关闭")
         bath={"appliance.bath.sterilize","appliance.bath.steriletime"}
         self.assertEqual(polish_native_reply("米家浴霸 · 杀菌状态\n\n杀菌状态：杀菌进行中。\n杀菌剩余时间：15分钟。",bath),"浴霸杀菌状态\n\n状态：杀菌中\n剩余时间：15分钟")
+
+
+    def test_ac_header_and_blank_line_contract(self):
+        from nexora_menu_test.transport_format import format_query_text
+        ids={"appliance.ac.all."+m for m in ("status","count","temp","target")}
+        head="空调 · 全部空调\n\n家里已确认开启的空调有2台。\n\n"
+        a="主卧空调\n已开启，制冷模式，设定温度25℃，风速自动。\n设备报告室温：27℃。\n设定温度：25℃。"
+        b="次卧空调\n已开启，制热模式，设定温度23℃，风速低速。\n设备报告室温：20℃。\n设定温度：23℃。"
+        raw=head+a+"\n\n"+b
+        expected=("全部空调 · 已开启：2台\n\n主卧空调\n状态：已开启\n运行模式：制冷\n室温：27℃\n设定温度：25℃\n风速：自动"
+                  "\n\n次卧空调\n状态：已开启\n运行模式：制热\n室温：20℃\n设定温度：23℃\n风速：低速")
+        got=polish_native_reply(raw,ids)
+        self.assertEqual(got,expected)
+        self.assertEqual(polish_native_reply(got,ids),got)
+        wechat=format_query_text("wechat:example:example",got)
+        self.assertEqual(wechat.count("\n\n"),2)
+        self.assertIn("风速：自动\n\n次卧空调\u2028状态：已开启",wechat)
+        unknown=raw.replace("有2台。","有1台，另有1台状态无法确认。")
+        self.assertEqual(polish_native_reply(unknown,ids),unknown)
+        closed=("空调 · 全部空调\n\n家里已确认开启的空调有0台。\n\n主卧空调\n状态：已关闭\n设备报告室温：24.8℃\n\n"
+                "次卧空调\n状态：已关闭\n设备报告室温：25.6℃\n\n空调关闭时无当前运行参数，设备报告室温可能未实时刷新。")
+        self.assertEqual(polish_native_reply(closed,ids),
+                         "全部空调 · 均已关闭\n\n主卧：24.8℃\n次卧：25.6℃\n（最近上报室温）")
+
+    def test_light_abnormal_short_report_keeps_coverage(self):
+        ids={"lights.rooms.ke_ting."+m for m in ("total","list_on","list_off","offline")}
+        raw="客厅 · 照明状态\n\n灯具总数：3组\n已开启：0组\n已关闭：2组（灯A、灯B）\n离线检查：1组灯具不可用：灯C。"
+        self.assertEqual(polish_native_reply(raw,ids),"客厅照明状态\n\n灯具总数：3组\n已开启0组\n\n不可用1组：灯C")
+        inconsistent=raw.replace("不可用：灯C","不可用：灯B")
+        self.assertIn("离线检查：1组灯具不可用：灯B。",polish_native_reply(inconsistent,ids))

@@ -576,7 +576,7 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
             return out,trace
         self.reader.calls.clear()
         cases=(
-            ("scene.lights.all",("4组","已开启：1组","已关闭：1组","不可用：1组","状态未知：1组",COVERAGE_NOTE)),
+            ("scene.lights.all",("灯具总数：4组","已开启1组：客厅吸顶灯","不可用1组：客厅灯带","状态未知1组：餐厅风扇灯",COVERAGE_NOTE)),
             ("scene.home.env.whole",("主卧温度：0℃","主卧湿度：数据不可用","次卧温度：数据不可用","次卧湿度：55%","客餐厅","平均温度：0℃",COVERAGE_NOTE)),
             ("scene.home.presence.entry",("人体感应：有人","0 lx","已持续：0分钟")),
             ("scene.home.family",("已连接（1人）：爸爸","状态未知（1人）：妈妈","未配置（2人）：爷爷、奶奶","以上为家庭 Wi-Fi 连接状态")),
