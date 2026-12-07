@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.1.2 — stable release target
+
+- 燃气阶梯详情按当前阶梯展示，隐藏未进入阶梯与不可用气价；保留必要数据异常提示及独立当前阶梯查询。
+- RC.1 自动化 1025/1025，实机 21/21，微信 2/2，11 项阶梯能力一致；第二、第三阶梯为模拟测试覆盖。
+- 冻结 RC.1 的 114 个运行文件，正式版仅变更 Manifest 版本。实际发布状态以 GitHub Releases 为准。
+
+[发布说明](docs/v1.1.2-release-notes.zh-CN.md) · [Release notes](docs/v1.1.2-release-notes.md) · [验收记录](docs/v1.1.2-release-acceptance.md)
+
 ## v1.1.2-rc.1 — development candidate
 
 - 燃气阶梯详情按已进入阶梯展示，当前阶梯标题标记（当前），各阶梯之间空行。

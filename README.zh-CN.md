@@ -2,9 +2,9 @@
 
 面向 Home Assistant 的本地只读家庭查询与会话交互引擎。
 
-[English](README.md) · [版本发布](https://github.com/Boxzhi/Nexora/releases) · [更新日志](CHANGELOG.md) · [用户指南](docs/user-guide.zh-CN.md) · [正式版发布说明](docs/v1.1.1-release-notes.zh-CN.md) · [实机验收](docs/v1.1.1-release-acceptance.md)
+[English](README.md) · [版本发布](https://github.com/Boxzhi/Nexora/releases) · [更新日志](CHANGELOG.md) · [用户指南](docs/user-guide.zh-CN.md) · [正式版发布说明](docs/v1.1.2-release-notes.zh-CN.md) · [实机验收](docs/v1.1.2-release-acceptance.md)
 
-> **v1.1.2-rc.1 — 燃气阶梯展示候选版。** 仅优化阶梯详情回复，保留查询及数据逻辑，实际发布状态以 GitHub Releases 为准。[验收](docs/v1.1.2-rc.1-acceptance.md)
+> **v1.1.2 — 燃气阶梯展示优化。** RC.1 实机验收通过，正式版仅调整版本号；实际发布状态以 GitHub Releases 为准。
 
 
 [RC.6 发布说明](docs/rc6-release-notes.zh-CN.md) · [RC.6 实机验收](docs/rc6-release-acceptance.md)
