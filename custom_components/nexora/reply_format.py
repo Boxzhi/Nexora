@@ -290,6 +290,48 @@ def _utility_style(value,ids,presentation,now):
         value=render_section(title,[value.removesuffix("。")])
     return value
 
+def _gas_unavailable_style(value,ids):
+    """Only exact, complete known replies with uniform unavailable evidence."""
+    basic="utility.gas.basic."
+    pay="utility.gas.pay."
+    tier="utility.gas.tier."
+    note="\n\n"+COVERAGE_NOTE
+    if ids=={basic+"balance",basic+"debt"}:
+        raw="燃气费 · 账户余额\n\n华润燃气账户余额：数据不可用。\n华润燃气：欠费情况暂无法确认。"
+        if value in (raw,raw+note):
+            return render_section("华润燃气 · 账户余额",["余额及欠费情况暂无法确认"])
+    if ids=={basic+x for x in ("latest_usage","latest_cost","prior_usage","read","meter","settlement","year_usage")}:
+        raw=("燃气费 · 本期账单\n\n"
+             "华润燃气本期用气量：数据不可用（账单月份：数据不可用）。\n"
+             "华润燃气本期燃气账单：数据不可用（账单月份：数据不可用）。\n"
+             "华润燃气上期用气量：数据不可用（抄表日期：数据不可用）。\n"
+             "华润燃气最近抄表日期：数据不可用。\n"
+             "华润燃气本期表读数：数据不可用（账单月份：数据不可用）。\n"
+             "华润燃气本期结算状态：数据不可用（账单月份：数据不可用）。\n"
+             "华润燃气本年累计用气量：数据不可用。")
+        footer="\n\n覆盖限制适用于：本期用气量；本期燃气账单；上期用气量；燃气本期表读数；今年累计用气量。\n"+COVERAGE_NOTE
+        if value in (raw,raw+footer):
+            return render_section("华润燃气 · 本期账单",["账单及本年用气数据暂不可用"])
+    stale="数据非最新，暂无法确认"
+    if ids=={tier+x for x in ("tier","tier1_price","tier1_used","tier1_remaining","tier1_limit","tier2_price","tier2_used","tier2_remaining","tier2_limit","tier3_price","tier3_used")}:
+        groups=["\n".join([name,*[label+"："+stale for label in labels]])
+                for name,labels in (("第一阶梯",("气价","周期已用","剩余气量","总额度")),
+                                    ("第二阶梯",("气价","周期已用","剩余气量","总额度")),
+                                    ("第三阶梯",("气价","周期已用")))]
+        raw="燃气阶梯详情（最近数据）\n\n华润燃气当前阶梯暂无法确认。\n\n"+"\n\n".join(groups)
+        if value in (raw,raw+note):
+            return render_section("燃气阶梯详情",["阶梯数据非最新，暂无法确认"])
+    if ids=={pay+x for x in ("last_pay","last_pay_date","last_pay_channel","payment_update")}:
+        m=re.fullmatch(r"最近燃气缴费\n\n金额："+stale+r"\n时间："+stale+r"\n渠道："+stale+r"\n更新时间：(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})（非最新状态）",value)
+        if m:
+            return render_section("最近燃气缴费",[stale,"","更新时间："+m[1]])
+    if ids=={pay+x for x in ("year_pay","year_pay_count","payment_update")}:
+        m=re.fullmatch(r"((?:\d{4})?年度燃气缴费)\n\n累计缴费："+stale+r"\n缴费次数："+stale+r"\n\n更新时间：(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})（非最新状态）",value)
+        if m:
+            return render_section(m[1],[stale,"","更新时间："+m[2]])
+    return value
+
+
 def _lights_style(value,ids):
     head,sep,body=value.partition("\n\n")
     title=head.replace("灯光 · 全屋照明概况","全屋照明概况").replace("灯光 · 灯光异常","全屋灯光异常")
@@ -1007,7 +1049,7 @@ def polish_native_reply(value,capability_ids,*,presentation=None,now=None):
         return value
     families={i.split(".",1)[0] for i in ids}
     if families=={"utility"}:
-        return _utility_style(value,ids,presentation or {},now)
+        return _gas_unavailable_style(_utility_style(value,ids,presentation or {},now),ids)
     if families=={"lights"}:
         return _lights_style(value,ids)
     if families=={"home"}:

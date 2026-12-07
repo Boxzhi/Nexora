@@ -73,6 +73,21 @@ class OpeningMenu:
 OPENING_PARENT="scene.home.access"
 OPENING_DEVICES=OPENING_PARENT+".dynamic_devices"
 
+def opening_device_labels(rows):
+    """Share the exact menu labels with scoped language matching."""
+    ordered=sorted(rows.items(),key=lambda item:(item[1]["kind"],item[1]["name"],item[0]))
+    counts={}
+    for _,row in ordered:
+        counts[row["name"]]=counts.get(row["name"],0)+1
+    for target,row in ordered:
+        name=row["name"]
+        if counts[name]>1:
+            # Distinguish equal labels without making the display name an
+            # executable identifier. The exact target remains opaque.
+            name+=" · "+str(row.get("cover") or row.get("contact") or target[-12:])
+        yield target,name[:150]
+
+
 def opening_menu(profile):
     """Request-local overlay, never added to the fixed capability registry."""
     rows=profile.home.data.get("openings",{})
@@ -94,17 +109,8 @@ def opening_menu(profile):
         leaf(OPENING_PARENT+".dynamic_other","其他开合设备",50,"opening_other")
     if rows:
         items[OPENING_DEVICES]=Item(OPENING_DEVICES,"单个设备查询",OPENING_PARENT,60,"menu")
-    ordered=sorted(rows.items(),key=lambda item:(item[1]["kind"],item[1]["name"],item[0]))
-    counts={}
-    for _,row in ordered:
-        counts[row["name"]]=counts.get(row["name"],0)+1
-    for i,(target,row) in enumerate(ordered):
-        name=row["name"]
-        if counts[name]>1:
-            # Distinguish equal labels without making the display name an
-            # executable identifier. The exact target remains opaque.
-            name+=" · "+str(row.get("cover") or row.get("contact") or target[-12:])
-        leaf(OPENING_DEVICES+"."+target.rsplit(":",1)[-1],name[:150],i,
+    for i,(target,name) in enumerate(opening_device_labels(rows)):
+        leaf(OPENING_DEVICES+"."+target.rsplit(":",1)[-1],name,i,
              "opening_state",target,parent=OPENING_DEVICES)
     key=(profile.revision,tuple((i,item.name,requests.get(i)) for i,item in items.items()))
     hidden=frozenset(('scene.home.devices.lid',)) if any(row.get('legacy_target')=='home.lid' for row in rows.values()) else frozenset()
@@ -177,6 +183,25 @@ def opening_language(data,text,prior=None):
         if value.startswith(prefix):
             value=value[len(prefix):]
             break
+    # Match the displayed hierarchy exactly, including disambiguated names.
+    # Do not strip arbitrary prefixes, control fragments or entity IDs.
+    scoped="全屋状态·门锁及开合设备·"
+    if value.startswith(scoped):
+        tail=value[len(scoped):]
+        groups={"全屋窗帘":"curtains","窗户状态":"windows",
+                "房门状态":"opening_doors","其他开合设备":"opening_other"}
+        if tail in groups:
+            q=groups[tail]
+            return Reply(opening=(q,"all")) if opening_allowed(data,q,"all") else None
+        device="单个设备查询·"
+        if tail.startswith(device):
+            targets=[t for t,name in opening_device_labels(rows)
+                     if opening_surface(name)==tail[len(device):]]
+            if len(targets)>1:
+                return Reply("存在多个匹配的开合设备，请明确房间及设备名称，或通过菜单选择。")
+            if len(targets)==1 and opening_allowed(data,"opening_state",targets[0]):
+                return Reply(opening=("opening_state",targets[0]))
+        return None
     for q,phrases in _OPENING_AGGREGATES.items():
         if value in phrases:
             return Reply(opening=(q,"all")) if opening_allowed(data,q,"all") else None

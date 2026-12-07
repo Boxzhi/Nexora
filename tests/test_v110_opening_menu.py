@@ -128,6 +128,24 @@ class OpeningMenuTests(unittest.IsolatedAsyncioTestCase):
             out,trace=await ask(text,"language")
             self.assertEqual(out,expected,text)
             self.assertEqual(trace["capabilities"],[{"id":cap,"status":"completed"}],text)
+        prefix="全屋状态 · 门锁及开合设备 · "
+        for tail,expected,cap in (
+            ("全屋窗帘","全屋窗帘状态\n\n主卧窗帘：已关闭\n儿童房窗帘：已打开（65%）","home.access.curtains.curtains_all"),
+            ("窗户状态","已监测窗户状态\n\n厨房窗户：已关闭","home.access.door.windows_all"),
+            ("房门状态","已监测房门状态\n\n房门：已打开","home.opening.doors"),
+            ("其他开合设备","其他开合设备\n\n柜门：已关闭","home.opening.other"),
+            ("单个设备查询 · 儿童房窗帘","儿童房窗帘：已打开（65%）","home.opening.state"),
+        ):
+            out,trace=await ask(prefix+tail,"scoped")
+            self.assertEqual(out,expected,tail)
+            self.assertEqual(trace["route"],"native",tail)
+            self.assertEqual(trace["capabilities"],[{"id":cap,"status":"completed"}],tail)
+        self.assertEqual(menu.scene_language.match(prefix+"入户门状态"),"scene.home.access.door")
+        for invalid in ("单个设备查询 · 不存在的设备","单个设备查询 · 儿童房窗帘，然后关闭柜门"):
+            before=len(reader.calls)
+            out,trace=await ask(prefix+invalid,"scoped-guard")
+            self.assertEqual(trace["route"],"guard",invalid)
+            self.assertEqual(len(reader.calls),before,invalid)
         reader.values["cover.a"]=("open",{"current_position":100})
         self.assertEqual((await ask("儿童房窗帘状态","follow"))[0],"儿童房窗帘：已打开")
         self.assertEqual((await ask("百分比呢","follow"))[0],"儿童房窗帘：已打开（100%）")

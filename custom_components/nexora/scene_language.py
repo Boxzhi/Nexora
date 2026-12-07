@@ -19,6 +19,7 @@ EXPLICIT = {
     "scene.home.presence.whole": ("全屋人体感应及光照", "全屋人体感应和光照概况"),
     "scene.appliance.washer.progress": ("洗衣机当前洗衣进度", "海尔洗衣机当前洗衣进度", "洗衣机洗衣进度"),
     "scene.appliance.washer.fault": ("家电洗衣机故障状态", "家电 · 洗衣机 · 故障状态", "洗衣机故障状态", "洗衣机的故障状态"),
+    "scene.home.access.door": ("全屋状态 · 门锁及开合设备 · 入户门状态",),
     "scene.home.family": ("家庭成员概况", "家里人员情况"),
     "scene.home.overview": ("全屋概况", "全屋状态概况", "家里整体情况", "家里现在什么情况"),
 }

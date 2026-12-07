@@ -34,3 +34,20 @@ class OpeningLanguage(unittest.TestCase):
         self.assertEqual(opening_language(d,"次卧呢",("opening_state","0")).opening,("opening_state","1"))
         self.assertIsNone(opening_language(d,"厨房呢",("opening_state","0")))
         self.assertIsNone(opening_language(d,"窗户状态"))
+
+    def test_live_scoped_paths_and_duplicate_labels(self):
+        from nexora_menu_test.menu import opening_device_labels
+        d=data(("主卧窗帘","curtain",None,"主卧"),("客厅窗帘","curtain",None,"客厅"),
+               ("次卧窗帘","curtain",None,"次卧"),("马桶盖","contact","lid","卫生间"))
+        prefix="全屋状态 · 门锁及开合设备 · "
+        for i,name in enumerate(("主卧窗帘","客厅窗帘","次卧窗帘","马桶盖")):
+            self.assertEqual(opening_language(d,prefix+"单个设备查询 · "+name).opening,("opening_state",str(i)))
+        self.assertEqual(opening_language(d,prefix+"全屋窗帘").opening,("curtains","all"))
+        self.assertEqual(opening_language(d,prefix+"其他开合设备").opening,("opening_other","all"))
+        self.assertIsNone(opening_language(d,prefix+"单个设备查询 · 不存在"))
+        self.assertIsNone(opening_language(d,prefix+"单个设备查询 · 主卧窗帘关闭"))
+        self.assertIsNone(opening_language({"openings":{}},prefix+"单个设备查询 · 主卧窗帘"))
+        dup=data(("窗帘","curtain",None,"主卧"),("窗帘","curtain",None,"次卧"))
+        self.assertIsNone(opening_language(dup,prefix+"单个设备查询 · 窗帘"))
+        for target,label in opening_device_labels(dup["openings"]):
+            self.assertEqual(opening_language(dup,prefix+"单个设备查询 · "+label).opening,("opening_state",target))
