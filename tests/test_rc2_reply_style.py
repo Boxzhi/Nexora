@@ -46,9 +46,9 @@ class RC2ReplyStyleTests(unittest.TestCase):
     def test_all_off_only_when_complete(self):
         ids={"lights.rooms.ke_ting."+m for m in ("total","list_on","list_off","offline")}
         value="客厅 · 照明状态\n\n灯具总数：3组\n已开启：0组\n已关闭：3组（灯A、灯B、灯C）\n离线检查：暂未检测到不可用灯具。"
-        self.assertEqual(polish_native_reply(value,ids),"客厅照明状态\n\n3组灯具均已关闭\n未发现异常灯具")
+        self.assertEqual(polish_native_reply(value,ids),"客厅照明状态\n\n3组灯具均已关闭")
         partial=value.replace("3组（灯A、灯B、灯C）","2组（灯A、灯B）").replace("暂未检测到不可用灯具","1组灯具不可用：灯C")
-        self.assertIn("1组灯具不可用：灯C",polish_native_reply(partial,ids))
+        self.assertIn("不可用1组：灯C",polish_native_reply(partial,ids))
     def test_family_door_environment_safety_keep_scope(self):
         value=("全屋概况\n\n家庭成员\n家庭Wi-Fi：1位成员的设备已连接：成员甲；1位未连接：成员乙；状态无法确认：成员丙；未配置：成员丁。Wi-Fi仅供在家判断参考。"
                "\n\n门锁\n入户门锁：状态无法确认；最近一次事件为上锁（历史记录，不代表当前状态）。"

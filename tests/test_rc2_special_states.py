@@ -24,7 +24,7 @@ class RC2SpecialStates(unittest.TestCase):
         self.assertEqual(polish_native_reply(raw,ids),"低电量设备\n\n门锁主电池：0%（低电量）\n厨房传感器：19%（低电量）\n电量暂不可用：阳台传感器")
     def test_fully_on_and_mixed_lights(self):
         ids={"lights.rooms.ke_ting."+m for m in ("total","list_on","list_off","offline")}
-        for on,off,expected in (("2组（灯A、灯B）","0组","客厅照明状态\n\n2组灯具均已开启\n未发现异常灯具"),("1组（灯A）","1组（灯B）","客厅照明状态\n\n灯具总数：2组\n已开启：1组\n已关闭：1组\n\n已开启灯具：灯A\n\n未发现异常灯具")):
+        for on,off,expected in (("2组（灯A、灯B）","0组","客厅照明状态\n\n灯具总数：2组\n已开启2组：灯A、灯B"),("1组（灯A）","1组（灯B）","客厅照明状态\n\n灯具总数：2组\n已开启1组：灯A")):
             with self.subTest(on=on):
                 raw="客厅 · 照明状态\n\n灯具总数：2组\n已开启："+on+"\n已关闭："+off+"\n离线检查：暂未检测到不可用灯具。"
                 self.assertEqual(polish_native_reply(raw,ids),expected)

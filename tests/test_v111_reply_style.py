@@ -55,7 +55,42 @@ class V111ReplyStyle(unittest.TestCase):
     def test_lock_only_never_infers_physical_closed(self):
         ids={"home.access.door."+m for m in ("door_all","lock_all","deadbolt_all","childlock_all")}
         raw="门锁及窗帘 · 入户门状态\n\n入户门：门锁报告已上锁，未配置独立入户门磁。\n入户门锁：已上锁。\n门锁反锁：未开启。\n门锁童锁：未开启。"
-        self.assertEqual(polish_native_reply(raw,ids),"入户门状态\n\n入户门锁：已上锁\n入户门开合：无法独立确认（未配置门磁）\n反锁：未开启\n童锁：未开启")
+        self.assertEqual(polish_native_reply(raw,ids),"入户门状态\n\n入户门锁：已上锁\n反锁：未开启\n童锁：未开启")
         got=polish_native_reply(raw.replace("入户门锁：已上锁。","入户门锁：状态无法确认。"),ids)
         self.assertIn("门锁报告已上锁",got)
         self.assertIn("状态无法确认",got)
+
+
+    def test_unsupported_lamp_fields_only_hidden_in_overview(self):
+        ids={"lights.fixtures.living_ceiling."+m for m in ("single_state","brightness","temperature")}
+        raw="示例灯\n\n状态：已开启。\n亮度调节：不支持。\n色温调节：不支持。"
+        self.assertEqual(polish_native_reply(raw,ids),"示例灯：已开启")
+        self.assertEqual(polish_native_reply(raw.replace("亮度调节：不支持。","示例灯当前亮度为50%。"),ids),
+                         "示例灯\n\n状态：已开启\n亮度：50%")
+        self.assertEqual(polish_native_reply("示例灯不支持色温调节。",{"lights.fixtures.living_ceiling.temperature"}),"示例灯不支持色温调节。")
+
+    def test_airer_normal_moving_and_fault(self):
+        ids={"appliance.airer."+m for m in ("status","position","limits","light","fault")}
+        raw="米家晾衣机\n\n已升至设置的上限位（9%），电机已停止。\n最近上报位置：9%。\n行程限位：上限位9%，下限位100%。\n照明：已关闭。\n故障：设备未报告故障。"
+        self.assertEqual(polish_native_reply(raw,ids),"米家晾衣机\n\n位置：9%\n照明：已关闭")
+        moving=raw.replace("已升至设置的上限位（9%），电机已停止。","正在下降。").replace("最近上报位置：9%","最近上报位置：50%")
+        self.assertEqual(polish_native_reply(moving,ids),"米家晾衣机\n\n正在下降\n位置：50%\n照明：已关闭")
+        self.assertIn("故障：电机异常",polish_native_reply(moving.replace("设备未报告故障","电机异常"),ids))
+        self.assertEqual(polish_native_reply(raw.replace("最近上报位置：9%","最近上报位置：80%"),ids),raw.replace("最近上报位置：9%","最近上报位置：80%"))
+
+    def test_ac_mixed_blocks_and_closed_temperature(self):
+        ids={"appliance.ac.all."+m for m in ("status","count","temp","target")}
+        raw=("空调 · 全部空调\n\n家里已确认开启的空调有1台。\n\n主卧空调\n"
+             "已开启，制冷模式，设定温度25℃，风速自动。\n设备报告室温：27℃。\n设定温度：25℃。\n\n"
+             "次卧空调\n状态：已关闭\n设备报告室温：26℃\n当前无运行参数，设备报告室温可能未实时刷新。")
+        expected=("全部空调\n\n已开启：1台\n\n主卧空调\n状态：已开启\n运行模式：制冷\n室温：27℃\n"
+                  "设定温度：25℃\n风速：自动\n\n次卧空调\n状态：已关闭\n最近上报室温：26℃")
+        self.assertEqual(polish_native_reply(raw,ids),expected)
+        self.assertEqual(polish_native_reply(raw.replace("设定温度：25℃。","设定温度：26℃。"),ids),raw.replace("设定温度：25℃。","设定温度：26℃。"))
+
+    def test_active_other_appliances(self):
+        fan={"appliance.fan."+m for m in ("status","light","speed","mode","natural")}
+        raw="餐厅风扇\n\n已开启，风速50%，模式直吹风。\n照明：已关闭。\n风速：50%。\n运行模式：直吹风。\n自然风场景：未处于自然风模式。"
+        self.assertEqual(polish_native_reply(raw,fan),"餐厅风扇\n\n风扇：已开启\n风速：50%\n运行模式：直吹风\n照明：已关闭")
+        bath={"appliance.bath.sterilize","appliance.bath.steriletime"}
+        self.assertEqual(polish_native_reply("米家浴霸 · 杀菌状态\n\n杀菌状态：杀菌进行中。\n杀菌剩余时间：15分钟。",bath),"浴霸杀菌状态\n\n状态：杀菌中\n剩余时间：15分钟")
