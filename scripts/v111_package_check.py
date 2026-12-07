@@ -38,7 +38,7 @@ def main():
     assert new_language==old_language.replace('    "scene.home.family":',alias+door+'    "scene.home.family":',1),"Unexpected scene language change"
     rc1_menu=git("show",RC1+":"+PREFIX+"menu.py").decode()
     new_menu=git("show","HEAD:"+PREFIX+"menu.py").decode()
-    assert rc1_menu.split("class FutureDateError:",1)[1]==new_menu.split("class FutureDateError:",1)[1],"Unrelated menu logic changed"
+    assert rc1_menu.split("class FutureDateError(ValueError):",1)[1]==new_menu.split("class FutureDateError(ValueError):",1)[1],"Unrelated menu logic changed"
     assert rc1_menu.split("def opening_menu(profile):",1)[0]==new_menu.split("def opening_device_labels(rows):",1)[0],"Unrelated menu logic changed"
     print("V111_PRESENTATION_PREFLIGHT="+json.dumps({"base":BASE,"runtime_files":len(after),"changed":sorted(changed),"rc2_changed":sorted(rc2_changes),"passed":True}))
 
