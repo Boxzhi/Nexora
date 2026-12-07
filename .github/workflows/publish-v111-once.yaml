@@ -36,7 +36,7 @@ jobs:
           gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs" | jq -e '[.jobs[] | select(.status=="completed" and .conclusion=="success") | .name] | sort == ["hacs","hassfest","tests"]'
           test "$(gh api repos/$GH_REPO/git/ref/heads/release/v1.1.1 --jq '.object.sha')" = "$TARGET"
           test "$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq '[.[] | select(.ref=="refs/tags/v1.1.1")] | length')" = 0
-          gh api "repos/$GH_REPO/contents/custom_components/nexora/manifest.json?ref=$TARGET" --jq .content | base64 -d | jq -e '.version=="1.1.0" and .domain=="nexora"'
+          gh api "repos/$GH_REPO/contents/custom_components/nexora/manifest.json?ref=$TARGET" --jq .content | base64 -d | jq -e '.version=="1.1.1" and .domain=="nexora"'
       - name: Create stable release from verified commit
         shell: bash
         run: |
