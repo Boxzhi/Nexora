@@ -279,6 +279,17 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
             await scene("scene.appliance.bath.sterilization","浴霸杀菌状态\n\n状态：杀菌中\n剩余时间：3分钟")
         with self.subTest(scene="scene.appliance.purifier.overview"):
             await scene("scene.appliance.purifier.overview","米家净水器：净水中\n假期模式：已关闭\n出水模式：默认")
+        put("appliance.w","message","柔顺剂用完")
+        with self.subTest(scene="washer_fault_menu_and_aliases"):
+            sid="scene.appliance.washer.fault"
+            expected="海尔洗衣机 · 故障及提醒\n\n柔顺剂已用完"
+            await scene(sid,expected,wechat=True)
+            for phrase in ("洗衣机故障状态","洗衣机故障及提醒","家电 · 洗衣机 · 故障状态"):
+                await ask("exit","natural")
+                out,trace=await ask(phrase,"natural")
+                self.assertEqual(out,expected,phrase)
+                self.assertEqual(trace["route"],"native")
+                self.assertEqual([c["id"] for c in trace["capabilities"]],["appliance.washer.fault"])
         names={"appliance.w":"海尔洗衣机","appliance.a":"米家晾衣机","appliance.b":"米家浴霸","appliance.p":"米家净水器"}
         self.editor.storage.snapshot=BindingSnapshot(2,tuple(replace(b,name=names[b.target.id.removeprefix("native:")])
             if b.target.id.removeprefix("native:") in names else b for b in self.snapshot.bindings))

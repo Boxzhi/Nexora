@@ -105,7 +105,7 @@ def appliance_layout():
     b.leaf(p+".doors",p,"筒门及锁状态",30,ids(p,"door","lock","child"))
     b.leaf(p+".detergents",p,"洗涤剂余量",40,ids(p,"detergent","softener"))
     b.leaf(p+".consumption",p,"用水用电统计",50,ids(p,"water","energy","totalwater","totalenergy","cycles"))
-    b.leaf(p+".fault",p,"故障状态",60,ids(p,"fault"),anchor=p+".fault")
+    b.leaf(p+".fault",p,"故障及提醒",60,ids(p,"fault"),anchor=p+".fault")
     p="appliance.ac"
     b.group(p,"appliance","空调",20,p)
     a=p+".all"

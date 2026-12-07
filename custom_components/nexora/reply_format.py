@@ -875,7 +875,7 @@ def _appliance_style_exact(value,ids):
         if active is not None:
             return active
         if ids=={"appliance.washer.fault"}:
-            m=re.fullmatch(r"海尔洗衣机设备提示：(洗涤剂|柔顺剂)用完。",value)
+            m=re.fullmatch(r"(?:海尔洗衣机|洗衣机)设备提示：(洗涤剂|柔顺剂)用完。",value)
             if m:
                 return render_section("海尔洗衣机 · 故障及提醒",[m[1]+"已用完"])
         if value=="海尔洗衣机已关机，无法确认当前数据。" and ids=={"appliance.washer.fault"}:

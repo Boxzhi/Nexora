@@ -19,7 +19,7 @@ class ApplianceSceneTests(unittest.TestCase):
     def test_washer_menu_and_off_gate(self):
         r=self.ask("洗衣机")
         self.assertIn("1. 当前洗衣进度",r.text)
-        self.assertIn("6. 故障状态",r.text)
+        self.assertIn("6. 故障及提醒",r.text)
         self.assertNotIn("7.",r.text)
         plan=self.plan(self.ask("1"))
         self.assertEqual([s.key.metric for s in plan.primary],["status","power"])
@@ -52,3 +52,14 @@ class ApplianceSceneTests(unittest.TestCase):
         self.assertEqual([s.key.metric for s in plan.primary],["filters","days","replace"])
         self.assertEqual(len(self.m.scenes),24)
         self.assertEqual(len([cid for cid in self.m.capabilities if cid.startswith("appliance.")]),78)
+
+
+    def test_washer_fault_label_keeps_plan_and_legacy_scoped_phrases(self):
+        sid="scene.appliance.washer.fault"
+        self.assertEqual(self.m.scenes[sid].members,("appliance.washer.fault",))
+        for phrase in ("洗衣机故障及提醒","洗衣机的故障及提醒","家电 · 洗衣机 · 故障及提醒",
+                       "洗衣机故障状态","洗衣机的故障状态","家电 · 洗衣机 · 故障状态","家电洗衣机故障状态"):
+            self.assertEqual(self.m.scene_language.match(phrase),sid,phrase)
+        self.assertIsNone(self.m.scene_language.match("故障状态"))
+        self.ask("洗衣机")
+        self.assertEqual(self.ask("6").scene,sid)

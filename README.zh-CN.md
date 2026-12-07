@@ -4,7 +4,7 @@
 
 [English](README.md) · [版本发布](https://github.com/Boxzhi/Nexora/releases) · [更新日志](CHANGELOG.md) · [用户指南](docs/user-guide.zh-CN.md) · [正式版发布说明](docs/v1.1.0-release-notes.zh-CN.md) · [实机验收](docs/v1.1.0-release-acceptance.md)
 
-> **v1.1.0 — 正式版目标。** 最低 HA Core 2026.11.3。冻结已验收 RC.3 运行行为；实际发布状态以 GitHub Releases 为准。
+> **v1.1.1-rc.1 — 文案优化候选版。** 仅调整回复展示与洗衣机菜单名称，保留业务逻辑、绑定及历史数据。实际发布状态以 GitHub Releases 为准。[审查记录](docs/v1.1.1-reply-review.zh-CN.md) · [候选验收](docs/v1.1.1-rc.1-acceptance.md)
 
 
 [RC.6 发布说明](docs/rc6-release-notes.zh-CN.md) · [RC.6 实机验收](docs/rc6-release-acceptance.md)
