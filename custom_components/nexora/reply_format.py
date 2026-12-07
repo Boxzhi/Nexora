@@ -392,6 +392,14 @@ def _lights_style(value,ids):
                 m=re.fullmatch(r"(亮度|色温)：(数据不可用|暂不可用)。",line)
                 if m and m[1] not in seen:
                     seen.add(m[1]);result.append(m[1]+"：暂不可用");continue
+                m=re.fullmatch(re.escape(head)+r"当前(亮度|色温)数据不可用。",line)
+                if m and m[1] not in seen:
+                    seen.add(m[1]);result.append(m[1]+"：暂不可用");continue
+                m=re.fullmatch(re.escape(head)+r"的(亮度|色温)调节能力暂时无法确认。",line)
+                if m and m[1] not in seen:
+                    seen.add(m[1]);result.append(m[1]+"调节能力：未知");continue
+                if line==head+"当前未处于色温模式，无法获取实时色温。" and "色温" not in seen:
+                    seen.add("色温");result.append("色温：当前非色温模式");continue
                 # Unknown shapes and coverage/error notices stay untouched.
                 break
             else:
@@ -811,6 +819,10 @@ def _airer_scene(value,ids):
         if not m[2]==pos[1]==limits[1 if m[1].startswith("升") else 2]: return None
     elif status=="已停止。":
         pass
+    elif re.fullmatch(r"最近上报位置(\d+(?:\.\d+)?%)，停止状态暂无法确认。",status):
+        m=re.fullmatch(r"最近上报位置(\d+(?:\.\d+)?%)，停止状态暂无法确认。",status)
+        if m[1]!=pos[1]: return None
+        out.append("停止状态暂无法确认")
     elif status in ("正在上升。","正在下降。","正在移动。","停止状态暂无法确认。"):
         out.append(status.removesuffix("。"))
     elif status.startswith("报告故障："):
@@ -878,6 +890,9 @@ def _appliance_style(value,ids):
         m=re.fullmatch(r"(主卧空调|次卧空调) · 运行参数\n\n已关闭。",value)
         if m:
             return m[1]+"：已关闭"
+        if len(ids)==1 and next(iter(ids)).endswith(".temp"):
+            m=re.fullmatch(r"(主卧空调|次卧空调)设备报告室温：(-?\d+(?:\.\d+)?℃)（空调已关闭，读数可能未实时刷新）。",value)
+            if m: return m[1]+"最近上报室温："+m[2]
     if all(i.startswith("appliance.bath.") for i in ids):
         if head=="米家浴霸 · 取暖及温度":
             m=re.fullmatch(r"暖风：已关闭。\n暖风档位：未运行。\n设备报告温度：(-?\d+(?:\.\d+)?℃)（非独立实时室温）。\n取暖设定温度：暖风未开启。\n\n覆盖限制适用于：浴霸当前温度是多少；浴霸设定温度是多少。\n"+re.escape(COVERAGE_NOTE),body)

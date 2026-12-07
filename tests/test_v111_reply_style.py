@@ -124,3 +124,20 @@ class V111ReplyStyle(unittest.TestCase):
         self.assertEqual(polish_native_reply(raw,ids),"客厅照明状态\n\n灯具总数：3组\n已开启0组\n\n不可用1组：灯C")
         inconsistent=raw.replace("不可用：灯C","不可用：灯B")
         self.assertIn("离线检查：1组灯具不可用：灯B。",polish_native_reply(inconsistent,ids))
+
+
+    def test_actual_fixture_provider_limit_wording(self):
+        ids={"lights.fixtures.living_ceiling."+m for m in ("single_state","brightness","temperature")}
+        raw="示例灯\n\n状态：已开启。\n示例灯当前亮度数据不可用。\n色温调节：不支持。"
+        self.assertEqual(polish_native_reply(raw,ids),"示例灯\n\n状态：已开启\n亮度：暂不可用")
+        raw="示例灯\n\n状态：已开启。\n示例灯的亮度调节能力暂时无法确认。\n示例灯当前未处于色温模式，无法获取实时色温。"
+        self.assertEqual(polish_native_reply(raw,ids),"示例灯\n\n状态：已开启\n亮度调节能力：未知\n色温：当前非色温模式")
+
+    def test_airer_uncertain_stop_actual_provider_shape(self):
+        ids={"appliance.airer."+m for m in ("status","position","limits","light","fault")}
+        raw="米家晾衣机\n\n最近上报位置45%，停止状态暂无法确认。\n最近上报位置：45%。\n行程限位：上限位5%，下限位95%。\n照明：已关闭。\n故障：设备未报告故障。"
+        self.assertEqual(polish_native_reply(raw,ids),"米家晾衣机\n\n停止状态暂无法确认\n位置：45%\n照明：已关闭")
+        self.assertEqual(polish_native_reply(raw.replace("最近上报位置：45%","最近上报位置：40%"),ids),raw.replace("最近上报位置：45%","最近上报位置：40%"))
+
+    def test_single_ac_off_temperature_preserves_recent_source(self):
+        self.assertEqual(polish_native_reply("主卧空调设备报告室温：25.9℃（空调已关闭，读数可能未实时刷新）。",{"appliance.ac.master.temp"}),"主卧空调最近上报室温：25.9℃")

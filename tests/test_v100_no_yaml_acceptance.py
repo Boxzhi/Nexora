@@ -213,6 +213,64 @@ class NoYamlAcceptance(unittest.IsolatedAsyncioTestCase):
         print("V100_NO_YAML_SCENES="+json.dumps({"numeric":completed,"natural":completed,"hidden":hidden}))
         print("RC1_SCENE_ALIAS_MATRIX="+json.dumps({"visible_phrases":alias_count,"hidden_phrases":hidden_alias_count,"total":alias_count+hidden_alias_count,"exact_slots":True}))
 
+    async def test_v111_actual_agent_active_presentation(self):
+        # Real IndependentAgent + native readers + scene composer + final polish,
+        # not a hand-written preformatted reply. No HA server or device writes.
+        _,conv,it,module=load_independent()
+        Menu=__import__("nexora_adapter_test.menu",fromlist=["Menu"]).Menu
+        menu=Menu(self.cats,settings=SET)
+        layout=__import__("nexora_adapter_test.scene_layout",fromlist=["build_layout"])
+        menu.install_scene_layout(layout.build_layout(menu))
+        conv.async_converse=AsyncMock(side_effect=AssertionError("fallback"))
+        agent=module.IndependentAgent(NS(),"entry",menu,"fallback",self.runtime,
+                                      reader_factory=lambda _:self.reader,clock=lambda:NOW)
+        groups={b.target.id.removeprefix("native:"):b for b in self.snapshot.bindings}
+        def put(cid,role,value,**attrs):
+            eid=groups[cid].entities_for(role)[0].entity_id
+            self.reader.values[eid]=(value,attrs)
+        async def ask(text,cid):
+            u=NS(text=text,conversation_id=cid,context=NS(user_id=None),device_id=None,
+                 satellite_id=None,language="zh-CN",extra_system_prompt=None)
+            response=(await agent.async_process(u)).response
+            return response.speech,response.as_dict()["speech"]["plain"]["extra_data"]["nexora_execution"]
+        async def scene(sid,expected,*,wechat=False):
+            session=await self.runtime.session(NOW)
+            visible=lambda c:session.assessments[c["id"]].status!="hidden"
+            await ask("help","numeric")
+            raw,trace=await ask(path_for(menu,sid,"scene",visible),"numeric")
+            self.assertEqual(trace["route"],"native",(sid,raw))
+            self.assertEqual(raw,expected,(sid,raw))
+            phrases=sorted(q for q,target in menu.scene_language.exact.items() if target==sid)
+            self.assertTrue(phrases,sid)
+            await ask("exit","natural")
+            natural,ntrace=await ask(phrases[0],"natural")
+            self.assertEqual(natural,expected,sid)
+            self.assertEqual(ntrace["capabilities"],trace["capabilities"],sid)
+            if wechat:
+                from nexora_menu_test.transport_format import format_query_text
+                cid="wechat:example:example"
+                await ask("exit",cid)
+                out,wtrace=await ask(phrases[0],cid)
+                self.assertEqual(out,format_query_text(cid,expected),sid)
+                self.assertEqual(wtrace["capabilities"],trace["capabilities"],sid)
+        # Active washer, mixed and both-on ACs, moving airer, and fan in
+        # natural mode are deliberately exercised through the actual agent.
+        put("appliance.w","program","速洗/快速洗")
+        put("appliance.w","phase","漂洗排水")
+        put("appliance.w","hh","0")
+        put("appliance.w","mm","10")
+        await scene("scene.appliance.washer.progress","海尔洗衣机 · 当前洗衣进度\n\n运行状态：运行中\n洗涤程序：速洗\n当前阶段：漂洗排水\n剩余时间：10分钟",wechat=True)
+        await scene("scene.appliance.washer.doors","海尔洗衣机 · 筒门及锁状态\n\n筒门：已关闭\n筒门锁：已锁定\n童锁：已关闭")
+        await scene("scene.appliance.washer.detergents","海尔洗衣机 · 洗涤剂余量\n\n洗涤剂：有剩余\n柔顺剂：已用完")
+        await scene("scene.appliance.ac.all","全部空调 · 已开启：2台\n\n主卧空调\n状态：已开启\n运行模式：制热\n室温：19.3℃\n设定温度：23.5℃\n风速：静音\n\n次卧空调\n状态：已开启\n运行模式：制冷\n室温：25℃\n设定温度：26℃\n风速：自动",wechat=True)
+        put("appliance.s","main","off",current_temperature=26)
+        await scene("scene.appliance.ac.all","全部空调 · 已开启：1台\n\n主卧空调\n状态：已开启\n运行模式：制热\n室温：19.3℃\n设定温度：23.5℃\n风速：静音\n\n次卧空调\n状态：已关闭\n最近上报室温：26℃")
+        await scene("scene.appliance.airer","米家晾衣机\n\n正在下降\n位置：45%\n照明：已关闭")
+        await scene("scene.appliance.fan","餐厅风扇\n\n风扇：已开启\n风速：74%\n运行模式：自然风\n照明：已开启\n自然风场景：森林")
+        await scene("scene.appliance.bath.sterilization","浴霸杀菌状态\n\n状态：杀菌中\n剩余时间：3分钟")
+        await scene("scene.appliance.purifier.overview","米家净水器：净水中\n假期模式：已关闭\n出水模式：默认")
+        conv.async_converse.assert_not_awaited()
+
     async def test_empty_bindings_no_reads_and_configured_history_only(self):
         self.editor.storage.snapshot=BindingSnapshot(2,())
         session=await self.runtime.session(NOW)
