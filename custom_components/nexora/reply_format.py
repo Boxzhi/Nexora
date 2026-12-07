@@ -241,7 +241,7 @@ def _utility_style(value,ids,presentation,now):
     if m:
         return render_section("当前用气阶梯",["当前阶梯："+("第一","第二","第三")[int(m[1])-1]+"阶梯","第一阶梯剩余："+m[2]+"立方米","第二阶梯剩余："+m[3]+"立方米"])
     if value.startswith("华润燃气 · 阶梯详情\n\n"):
-        value=value.replace("华润燃气 · 阶梯详情\n\n","燃气阶梯详情（最近数据）\n",1)
+        value=value.replace("华润燃气 · 阶梯详情\n\n","燃气阶梯详情（最近数据）\n\n",1)
         value=re.sub(r"按最近阶梯数据处于第([123])阶梯。",lambda m:"当前阶梯："+("第一","第二","第三")[int(m[1])-1]+"阶梯",value)
         value=re.sub(r"(?m)^周期累计已用：(\d+(?:\.\d+)?)立方米\n剩余气量：(\d+(?:\.\d+)?)立方米\n总额度：(\d+(?:\.\d+)?)立方米$",r"周期已用：\1 / \3立方米\n剩余：\2立方米",value)
         value=value.replace("气价：数据不可用","气价：暂不可用").replace("周期累计已用：","周期已用：")
@@ -377,6 +377,28 @@ def _lights_style(value,ids):
             return title+"：已关闭"
         if body=="状态：已开启。":
             return title+"：已开启"
+    # Preserve confirmed on-state, parameter support, and unknown readings.
+    # A fixture scene may report actual parameters with a repeated device name.
+    if sep and any(i.startswith("lights.fixtures.") and i.endswith(".single_state") for i in ids):
+        rows=body.splitlines()
+        if rows and rows[0]=="状态：已开启。":
+            result=["状态：已开启"];seen=set()
+            for line in rows[1:]:
+                m=re.fullmatch(re.escape(head)+r"当前(亮度|色温)为(\d+(?:\.\d+)?(?:%| K))。",line)
+                if m and m[1] not in seen and ((m[1]=="亮度" and m[2].endswith("%")) or (m[1]=="色温" and m[2].endswith(" K"))):
+                    seen.add(m[1]);result.append(m[1]+"："+m[2])
+                    continue
+                m=re.fullmatch(r"(亮度|色温)调节：不支持。",line)
+                if m and m[1] not in seen:
+                    seen.add(m[1]);result.append(m[1]+"调节：不支持");continue
+                m=re.fullmatch(r"(亮度|色温)：(数据不可用|暂不可用)。",line)
+                if m and m[1] not in seen:
+                    seen.add(m[1]);result.append(m[1]+"：暂不可用");continue
+                # Unknown shapes and coverage/error notices stay untouched.
+                break
+            else:
+                if seen:
+                    return render_section(head,result)
     if body=="灯光异常：暂未检测到不可用灯具，所有灯具状态正常。":
         return render_section(title,["未发现异常灯具"])
     # Unknown/partial lists keep their source text; never hide unknowns
@@ -573,6 +595,10 @@ def _home_style(value,ids,presentation=None):
         if m:
             return render_section("入户门状态",["入户门、门锁、反锁、童锁状态均未知","","最近门锁记录："+m[1],"（不代表当前状态）"])
         value=value.replace("当前状态：未知","门锁：状态未知").replace("门锁反锁：","反锁：").replace("门锁童锁：","童锁：")
+    if ids=={"home.access.door."+m for m in ("door_all","lock_all","deadbolt_all","childlock_all")}:
+        m=re.fullmatch(r"入户门状态\n\n入户门：门锁报告已上锁，未配置独立入户门磁。\n入户门锁：已上锁。\n反锁：(已开启|未开启|已关闭|状态无法确认)。\n童锁：(已开启|未开启|已关闭|状态无法确认)。",value)
+        if m:
+            return render_section("入户门状态",["入户门锁：已上锁","入户门开合：无法独立确认（未配置门磁）","反锁："+m[1],"童锁："+m[2]])
     if any(i.startswith("home.safety.") for i in ids) or "home.overview.overview_all" in ids:
         value=value.replace("未确认到异常，但部分项目无法核实；数据不可用：","暂未确认到异常\n\n无法确认：")
         value=value.replace("未监测窗户、实时烟雾和燃气泄漏；洗衣机关机时不判断故障。",
@@ -644,9 +670,92 @@ def _home_style(value,ids,presentation=None):
         return value.removesuffix("。")
     return value
 
+def _washer_program(value):
+    return "速洗" if value=="速洗/快速洗" else value
+
+def _washer_active_scene(value,ids):
+    """Known presentation contracts only; conflicting snapshots stay visible."""
+    head,sep,body=value.partition("\n\n")
+    if not sep:
+        return None
+    prefix="appliance.washer."
+    metrics={i.removeprefix(prefix) for i in ids}
+    lines=body.splitlines()
+    if head=="海尔洗衣机 · 当前洗衣进度" and {"status","power"}<=metrics<= {"status","power","program","phase","remaining"}:
+        a=re.fullmatch(r"(正在运行|已暂停|预约等待|已完成|待机)(?:，程序：([^。\n]+))?。",lines[0]) if lines else None
+        if not a:
+            return None
+        status=a[1];program=a[2];phase=None;remaining=None;time_label=None
+        power_seen=False;program_seen=False;status_seen=False
+        for line in lines[1:]:
+            p=re.fullmatch(r"(当前选定程序|设备报告程序)：([^。\n]+)。",line)
+            h=re.fullmatch(r"洗涤阶段：([^。\n]+)。",line)
+            t=re.fullmatch(re.escape(status)+r"，(设备报告剩余时间|预约剩余时间)：([^。\n]+)。",line)
+            if p and not program_seen:
+                if "program" not in metrics or (program is not None and program!=p[2]):
+                    return None
+                program=p[2];program_seen=True
+            elif h and phase is None and "phase" in metrics:
+                phase=h[1]
+            elif t and remaining is None and "remaining" in metrics:
+                if (status=="预约等待")!=(t[1]=="预约剩余时间") or status not in ("正在运行","已暂停","预约等待"):
+                    return None
+                time_label="预约剩余时间" if status=="预约等待" else "剩余时间"
+                remaining=t[2]
+            elif line=="已开机。" and not power_seen:
+                power_seen=True
+            elif line==status+"。" and not status_seen:
+                status_seen=True
+            else:
+                return None
+        # A claimed active/finished state and a power-off or abnormal line
+        # are never compressed. A missing field is not filled in.
+        if not power_seen:
+            return None
+        result=["运行状态："+{"正在运行":"运行中","预约等待":"预约等待中","已完成":"已完成","已暂停":"已暂停","待机":"待机"}[status]]
+        if program is not None:
+            result.append(("选定程序：" if status=="待机" else "洗涤程序：")+_washer_program(program))
+        if phase is not None:
+            result.append("当前阶段："+phase)
+        if remaining is not None:
+            result.append(time_label+"："+remaining)
+        return render_section(head,result)
+    specs={
+        "海尔洗衣机 · 洗涤参数":({"temp","spin","rinse"},(
+            ("设定洗涤水温","设定水温",{"未加热设置":"不加热"}),
+            ("设定脱水转速","脱水转速",{}),("剩余漂洗","剩余漂洗",{}))),
+        "海尔洗衣机 · 筒门及锁状态":({"door","lock","child"},(
+            ("筒门","筒门",{"打开":"已打开","关闭":"已关闭"}),("筒门锁","筒门锁",{}),("童锁","童锁",{}))),
+        "海尔洗衣机 · 洗涤剂余量":({"detergent","softener"},(
+            ("洗涤剂余量","洗涤剂",{"有":"有剩余"}),("柔顺剂余量","柔顺剂",{"有":"有剩余"}))),
+    }
+    if head in specs and metrics==specs[head][0]:
+        rules=specs[head][1]
+        if len(lines)==len(rules):
+            result=[]
+            for line,(old,new,mapping) in zip(lines,rules):
+                m=re.fullmatch(re.escape(old)+r"：([^。\n]+)。",line)
+                if not m:
+                    break
+                result.append(new+"："+mapping.get(m[1],m[1]))
+            else:
+                return render_section(head,result)
+    if head=="海尔洗衣机 · 用水用电统计" and metrics=={"water","energy","totalwater","totalenergy","cycles"}:
+        m=re.fullmatch(r"本次周期用水：([^。\n]+)。\n本次周期用电：([^。\n]+)。\n设备报告累计用水：([^。\n]+)。\n设备报告累计用电：([^。\n]+)。\n设备报告累计洗涤周期：([^。\n]+)。",body)
+        if m:
+            return render_section(head,["本次洗衣","用水量："+m[1],"用电量："+m[2],"","累计统计","用水量："+m[3],"用电量："+m[4],"洗涤次数："+m[5]])
+    return None
+
 def _appliance_style(value,ids):
     head,sep,body=value.partition("\n\n")
     if all(i.startswith("appliance.washer.") for i in ids):
+        active=_washer_active_scene(value,ids)
+        if active is not None:
+            return active
+        if ids=={"appliance.washer.fault"}:
+            m=re.fullmatch(r"海尔洗衣机设备提示：(洗涤剂|柔顺剂)用完。",value)
+            if m:
+                return render_section("海尔洗衣机 · 故障及提醒",[m[1]+"已用完"])
         if value=="海尔洗衣机已关机，无法确认当前数据。" and ids=={"appliance.washer.fault"}:
             return "海尔洗衣机：已关机\n关机时无法确认故障状态"
         if head=="海尔洗衣机 · 当前洗衣进度":
