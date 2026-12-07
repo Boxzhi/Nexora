@@ -332,6 +332,72 @@ def _gas_unavailable_style(value,ids):
     return value
 
 
+def _gas_entered_tiers(value,ids):
+    """Project the verified full tier reply, never infer a missing reading."""
+    from decimal import Decimal
+    tier="utility.gas.tier."
+    if ids!={tier+x for x in ("tier","tier1_price","tier1_used","tier1_remaining","tier1_limit","tier2_price","tier2_used","tier2_remaining","tier2_limit","tier3_price","tier3_used")}:
+        return value
+    sections=value.split("\n\n")
+    if len(sections) not in (5,6) or sections[0]!="燃气阶梯详情（最近数据）":
+        return value
+    names=("第一阶梯","第二阶梯","第三阶梯")
+    current=re.fullmatch(r"当前阶梯：(第一阶梯|第二阶梯|第三阶梯)",sections[1])
+    if not current:
+        return value
+    level=names.index(current[1])
+    num=r"\d+(?:\.\d+)?"
+    groups=[]
+    missing_prices=[]
+    for i,name in enumerate(names):
+        lines=sections[i+2].split("\n")
+        if not lines or lines[0]!=name:
+            return value
+        if len(lines)!=(4 if i<2 else 3):
+            return value
+        price=re.fullmatch(r"气价：("+num+r")元/立方米",lines[1])
+        if not price and lines[1]!="气价：暂不可用":
+            return value
+        if not price:
+            missing_prices.append("燃气"+name+"气价")
+        if i<2:
+            used=re.fullmatch(r"周期已用：("+num+r") / ("+num+r")立方米",lines[2])
+            remaining=re.fullmatch(r"剩余：("+num+r")立方米",lines[3])
+            if not used or not remaining:
+                return value
+            u,limit,rest=map(Decimal,(used[1],used[2],remaining[1]))
+            # The provider rounds display quantities to 0.001; never
+            # repair discrepancies or assume unknown later consumption is zero.
+            if limit<=0 or abs(u+rest-limit)>Decimal("0.0015"):
+                return value
+            if i<level and (rest!=0 or u!=limit):
+                return value
+            if i==level and rest<=0:
+                return value
+            if i>level and (u!=0 or rest!=limit):
+                return value
+            usage="已用："+used[1]+" / "+used[2]+" m³"
+        else:
+            used=re.fullmatch(r"周期已用：("+num+r")立方米",lines[2])
+            if not used or (i>level and Decimal(used[1])!=0):
+                return value
+            usage="已用："+used[1]+" m³"
+        out=[name+("（当前）" if i==level else "")]
+        if price:
+            out.append("气价："+price[1]+"元/m³")
+        out.append(usage)
+        if i==level and i<2:
+            out.append("剩余："+remaining[1]+" m³")
+        groups.append("\n".join(out))
+    if len(sections)==6:
+        # Only suppress the exact coverage footer for omitted unavailable
+        # prices; any other warning remains untouched.
+        expected="覆盖限制适用于："+"；".join(missing_prices)+"。\n"+COVERAGE_NOTE
+        if not missing_prices or sections[5]!=expected:
+            return value
+    return "燃气阶梯详情\n\n"+"\n\n".join(groups[:level+1])
+
+
 def _lights_style(value,ids):
     head,sep,body=value.partition("\n\n")
     title=head.replace("灯光 · 全屋照明概况","全屋照明概况").replace("灯光 · 灯光异常","全屋灯光异常")
@@ -1049,7 +1115,7 @@ def polish_native_reply(value,capability_ids,*,presentation=None,now=None):
         return value
     families={i.split(".",1)[0] for i in ids}
     if families=={"utility"}:
-        return _gas_unavailable_style(_utility_style(value,ids,presentation or {},now),ids)
+        return _gas_entered_tiers(_gas_unavailable_style(_utility_style(value,ids,presentation or {},now),ids),ids)
     if families=={"lights"}:
         return _lights_style(value,ids)
     if families=={"home"}:
